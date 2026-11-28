@@ -10,7 +10,7 @@ await ctx.route('https://script.google.com/**', async r => { posted = JSON.parse
 await page.goto(URL); await page.waitForSelector('text=Open workout');
 await page.screenshot({ path: 'test/shot-home.png' });
 // settings
-await page.click('text=Settings');
+await page.click('.navb >> text=Profile');
 await page.fill('input >> nth=0', 'https://script.google.com/macros/s/TEST/exec'); await page.fill('input >> nth=1', 'tajna');
 await page.click('.navb >> text=Home');
 await page.click('text=Open workout'); await page.click('text=Start workout');
@@ -44,10 +44,14 @@ await page.click('text=Save and close');
 await page.waitForTimeout(800);
 ok(posted && posted.token === 'tajna' && posted.cell === 'G9' && posted.tab === 'Ciklus 1', 'posted to sheet with cell G9');
 ok(posted && posted.rows[6].name === 'Cucanj sa sipkom' && posted.rows[6].values[0] === 87.5, 'squat row sent: ' + JSON.stringify(posted && posted.rows[6]));
-await page.waitForTimeout(500); await page.click('.navb >> text=History');
-ok(await page.locator('text=In the Sheet ✓').count() === 1, 'history shows synced');
+await page.waitForTimeout(500); await page.click('.navb >> text=Profile');
+ok(await page.locator('text=in Sheet ✓').count() === 1, 'history shows synced');
 await page.click('.navb >> text=Home');
 ok(/DAN 2/i.test(await page.locator('.card .disp').first().innerText()), 'home moves to Dan 2');
 ok(errs.length === 0, 'no page errors ' + errs.join('; '));
+for (const t of ['Plans', 'Exercises', 'Market', 'Profile']) { await page.click('.navb >> text=' + t); await page.waitForTimeout(400); await page.screenshot({ path: 'test/shot-' + t.toLowerCase() + '.png' }); }
+await page.click('.navb >> text=Exercises'); await page.click('text=Deadlift (konvencionalni)'); ok(await page.locator('text=Plan in Ciklus 1').count() === 1, 'exercise detail opens'); await page.screenshot({ path: 'test/shot-detail.png' });
+await page.click('.navb >> text=Plans'); await page.click('text=Active program'); ok(await page.locator('text=Open Dan 1').count() === 1, 'program preview opens');
+ok(errs.length === 0, 'no page errors after all screens ' + errs.join('; '));
 await browser.close();
 console.log(fails ? fails + ' FAILS' : 'E2E PASS');

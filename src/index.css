@@ -97,3 +97,5 @@ a{color:#FF2B4A}
 .ringfg{transition:stroke-dashoffset .3s linear}
 .confetti{position:absolute;top:0;width:8px;height:14px;border-radius:2px;z-index:30;pointer-events:none;animation:fall 2.4s ease-in forwards}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}.confetti{display:none}}
+.tag{font-size:14px;background:#262628;color:#30D158;padding:4px 10px;border-radius:99px;font-weight:600}
+button.card{font-family:inherit;width:100%}

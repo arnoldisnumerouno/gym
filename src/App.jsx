@@ -107,15 +107,31 @@ export default function App() {
     <div className="topbar"><div style={{ justifySelf: 'start' }}>{left}</div><div style={{ textAlign: 'center', minWidth: 0 }}>{center}</div><div style={{ justifySelf: 'end' }}>{right}</div></div>
   );
   const BackBtn = ({ label, onClick }) => <button className="backbtn" onClick={onClick}><Chev />{label}</button>;
+  const TABS = [
+    ['home', 'Home', <path key="p" d="M3 11l9-7 9 7v9H3z" />],
+    ['plans', 'Plans', <g key="p"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 9h8M8 13h8M8 17h5" /></g>],
+    ['library', 'Exercises', <path key="p" d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12" />],
+    ['market', 'Market', <path key="p" d="M4 9l1.5-5h13L20 9M4 9h16v11H4zM4 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3" />],
+    ['profile', 'Profile', <g key="p"><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></g>],
+  ];
+  const TAB_OF = { preview: 'plans', exDetail: 'library' };
   const Nav = () => (
     <div className="navbar">
-      {[['home', 'Home', <path key="p" d="M3 11l9-7 9 7v9H3z" />], ['history', 'History', <path key="p" d="M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" />], ['settings', 'Settings', <g key="p"><circle cx="12" cy="12" r="3" /><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z" /></g>]].map(([v, label, icon]) => (
-        <button key={v} className="navb" style={{ color: s.view === v ? '#FF2B4A' : '#A6A6AB' }} onClick={() => go(v)}>
+      {TABS.map(([v, label, icon]) => (
+        <button key={v} className="navb" style={{ color: (TAB_OF[s.view] || s.view) === v ? '#FF2B4A' : '#A6A6AB' }} onClick={() => go(v)}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">{icon}</svg>{label}
         </button>
       ))}
     </div>
   );
+  // program exercise library: one entry per exercise (sides merged)
+  const LIB = (() => {
+    const m = new Map();
+    WEEKS.forEach((W, wi) => W.forEach((D, d) => D.rows.forEach(r => { if (typeof r === 'string') return; const b = splitSide(r[0]).base; if (!m.has(b)) m.set(b, { name: b, how: r[1], days: new Set(), sides: !!splitSide(r[0]).side, plan: [] }); const e = m.get(b); e.days.add(d + 1); if (!splitSide(r[0]).side || splitSide(r[0]).side === 'Lijeva') e.plan.push({ wk: wi + 1, d: d + 1, sets: r[3].length, set: r[3][0] }); })));
+    return [...m.values()].map(e => ({ ...e, days: [...e.days].sort() }));
+  })();
+  const planLbl = (n, t) => { const m = String(t).match(/^([\d.]+) kg x (\d+)$/); return m ? n + ' × ' + m[2] + ' @ ' + m[1] + ' kg' : n + ' × ' + t; };
+  const ytUrl = name => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(name.replace(/\(.*?\)/g, '').trim() + ' exercise');
 
   let screen;
   // ---------------- HOME ----------------
@@ -134,7 +150,7 @@ export default function App() {
           <div className="lbl">{weekDoneAll && !wkStarted ? 'Tjedan ' + w.wn + ' complete · repeat a day' : 'Ciklus 1 · Tjedan ' + w.wn + ' · ' + WEEK_NAMES[w.wn - 1]}</div>
           <div className="disp" style={{ fontSize: 34 }}>Dan {w.day + 1}</div>
           <div className="muted" style={{ fontSize: 17 }}>{w.ex.length} exercises · rest from the program</div>
-          <button className="btn btn-p" onClick={() => go('workout')}>{wkStarted ? 'Resume workout' : 'Open workout'}</button>
+          <div className="row" style={{ gap: 10 }}><button className="btn btn-p grow" onClick={() => go('workout')}>{wkStarted ? 'Resume workout' : 'Open workout'}</button><button className="btn btn-o" onClick={() => setUi(u => ({ ...u, sheet: 'move' }))}>Move</button></div>
         </div>
         <div className="card col12">
           <div className="row between baseline"><div className="lbl">This week</div><div className="muted" style={{ fontSize: 14 }}>{week.filter(x => x.did).length} of 4 done</div></div>
@@ -161,9 +177,15 @@ export default function App() {
           {s.prs.length ? s.prs.slice(0, 3).map((r, i) => (<div key={i} className="prrow"><span style={{ fontWeight: 600, minWidth: 0 }}>{r.ex}</span><span style={{ flexShrink: 0 }}><span className="num" style={{ fontSize: 20 }}>{r.val}</span> <span className="muted" style={{ fontSize: 14 }}>{r.when}</span></span></div>))
             : <div className="muted" style={{ fontSize: 15 }}>Lift more than last time and it shows up here.</div>}
         </div>
-        {!s.settings.url && <button className="card warnbox" onClick={() => go('settings')}>Sheet sync is not set up yet. Tap to open Settings.</button>}
+        {!s.settings.url && <button className="card warnbox" onClick={() => go('profile')}>Sheet sync is not set up yet. Tap to open Profile.</button>}
       </div>
       <Nav />
+      {ui.sheet === 'move' && <div className="sheetbg" onClick={() => setUi(u => ({ ...u, sheet: null }))}><div className="sheet" onClick={ev => ev.stopPropagation()}>
+        <div style={{ fontSize: 20, fontWeight: 700 }}>Move Dan {w.day + 1}</div>
+        <div className="muted" style={{ fontSize: 15 }}>Now on Dan {w.day + 1}, Tjedan {w.wn}. Pick the day you want to do instead:</div>
+        <div className="grid4">{[0, 1, 2, 3].map(k => <button key={k} className={'chip tall' + (k === w.day ? ' chip-on' : '')} onClick={() => { openDay(w.wn, k); setUi(u => ({ ...u, sheet: null })); say('Today: Dan ' + (k + 1)); }}><span style={{ fontWeight: 700 }}>Dan {k + 1}</span><span style={{ fontSize: 13 }}>{s.done[dayKey(w.wn, k)] ? 'done' : 'open'}</span></button>)}</div>
+        <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: null }))}>Cancel</button>
+      </div></div>}
     </>);
   }
   // ---------------- WORKOUT ----------------
@@ -192,7 +214,7 @@ export default function App() {
             <button className="exrow" onClick={() => go('exercise', { cur: i })}>
               <div className="num" style={{ fontSize: 22, width: 24, flexShrink: 0, color: '#A6A6AB' }}>{i + 1}</div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="clamp2">{sd.base}</div>
+                <div className="clamp2">{e.swap || sd.base}</div>
                 <div className="row" style={{ gap: 6, marginTop: 2, minWidth: 0 }}>{sd.side && <span className="sidetag">{sd.side}</span>}<span className="muted ellip" style={{ fontSize: 15 }}>{e.rows.length} × {e.kind === 'kg' ? e.rows[0].reps : e.plan[0]} · rest {e.restSel || e.rest} s</span></div>
               </div>
               <span className="pill" style={st[1]}>{st[0]}</span>
@@ -251,12 +273,14 @@ export default function App() {
           <div style={{ fontSize: 17, fontWeight: 600 }}>Watch how it's done</div><div style={{ fontSize: 14, color: '#6B6B70' }}>Opens YouTube search for this exercise</div>
         </a>
         <div>
-          <div className="disp" style={{ fontSize: 34 }}>{sd.base}</div>
+          <div className="disp" style={{ fontSize: 34 }}>{e.swap || sd.base}</div>
           {sd.side && <div className="sidetag big">{sd.side}</div>}
+          {e.swap && <div style={{ fontSize: 14, color: '#FF9F0A', marginTop: 4 }}>Swapped from {sd.base} · result goes to its row in the Sheet</div>}
           {e.painNote && <div style={{ fontSize: 14, color: '#FF9F0A', marginTop: 4 }}>Last time you skipped this for pain or discomfort.</div>}
           <div className="muted" style={{ fontSize: 15, marginTop: 4 }}>How: {e.how}</div>
         </div>
         <div className="row" style={{ gap: 8 }}>
+          <button className="btn grow iconbtn" onClick={() => setUi(u => ({ ...u, sheet: 'swap', q: '' }))}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" /></svg>Swap</button>
           <button className="btn grow iconbtn" onClick={() => setUi(u => ({ ...u, sheet: 'skip' }))}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 5l9 7-9 7zM19 5v14" /></svg>{e.skipped ? 'Undo skip' : 'Skip exercise'}</button>
         </div>
         {e.variant !== null && <div className="col6"><div className="lbl">Variant</div><div className="row" style={{ gap: 6 }}>{['tuck', 'one leg', 'both'].map(v => <button key={v} className={'chip grow' + (e.variant === v ? ' chip-on' : '')} onClick={() => setEx(ci, x => { x.variant = x.variant === v ? '' : v; return x; })}>{v}</button>)}</div></div>}
@@ -344,6 +368,14 @@ export default function App() {
           : <><div className="muted" style={{ fontSize: 15 }}>Why? It is saved in your history.</div>{SKIP_REASONS.map(label => <button key={label} className="btn" onClick={() => { setEx(ci, x => { x.skipped = true; x.painNote = label === 'Pain or discomfort'; x.rows.forEach(r => { if (!r.done) r.skipped = true; }); return x; }); go('workout'); say(sd.base + ' skipped. Saved in your history.'); }}>{label}</button>)}</>}
         <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: null }))}>Cancel</button>
       </div></div>}
+      {ui.sheet === 'swap' && <div className="sheetbg" onClick={() => setUi(u => ({ ...u, sheet: null }))}><div className="sheet" onClick={ev => ev.stopPropagation()}>
+        <div style={{ fontSize: 20, fontWeight: 700 }}>Swap {e.swap || sd.base}</div>
+        <div className="muted" style={{ fontSize: 15 }}>Equipment busy? Pick another exercise from your program. The result is still written to this row.</div>
+        <input className="in" placeholder="Search exercises" value={ui.q || ''} onChange={ev => setUi(u => ({ ...u, q: ev.target.value }))} />
+        {e.swap && <button className="btn" onClick={() => { setEx(ci, x => { delete x.swap; return x; }); setUi(u => ({ ...u, sheet: null })); say('Back to ' + sd.base); }}>Back to {sd.base}</button>}
+        {LIB.filter(l => l.name !== sd.base && l.name.toLowerCase().includes((ui.q || '').toLowerCase())).slice(0, 8).map(l => <button key={l.name} className="btn" style={{ textAlign: 'left' }} onClick={() => { setEx(ci, x => { x.swap = l.name; return x; }); setUi(u => ({ ...u, sheet: null })); say('Swapped to ' + l.name); }}>{l.name}</button>)}
+        <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: null }))}>Cancel</button>
+      </div></div>}
       {ui.sheet === 'setmore' && <div className="sheetbg" onClick={() => setUi(u => ({ ...u, sheet: null }))}><div className="sheet" onClick={ev => ev.stopPropagation()}>
         <div style={{ fontSize: 20, fontWeight: 700 }}>Set {ui.setMore + 1}</div>
         <button className="btn" onClick={() => { const k = ui.setMore, was = e.rows[k]?.skipped; setEx(ci, x => { x.rows[k].skipped = !x.rows[k].skipped; x.rows[k].done = false; return x; }); setUi(u => ({ ...u, sheet: null })); say(was ? 'Set ' + (k + 1) + ' restored' : 'Set ' + (k + 1) + ' skipped. Saved in history.'); }}>{e.rows[ui.setMore]?.skipped ? 'Undo skip' : 'Skip this set'}</button>
@@ -403,30 +435,123 @@ export default function App() {
       </div>
     </>);
   }
-  // ---------------- HISTORY ----------------
-  else if (s.view === 'history') {
-    const pend = s.history.filter(h => !h.synced).length;
+  // ---------------- PLANS ----------------
+  else if (s.view === 'plans') {
+    const daysDone = Object.keys(s.done).length;
     screen = (<>
       <div className="scroll">
-        <div className="disp" style={{ fontSize: 34, paddingTop: 4 }}>History</div>
-        {pend > 0 && <div className="card row between" style={{ borderColor: '#FF9F0A' }}><span>{pend} not in the Sheet yet</span><button className="btn btn-g" onClick={syncPending}>Retry</button></div>}
-        {!s.history.length && <div className="muted">No saved workouts yet.</div>}
-        {s.history.map(h => (<div key={h.ts} className="card col6">
-          <div className="row between"><span style={{ fontWeight: 700 }}>{h.name}</span><span className="muted" style={{ fontSize: 14 }}>{h.date}</span></div>
-          <div className="muted" style={{ fontSize: 14 }}>{h.dur} · {h.sets} sets{h.xp ? ' · +' + h.xp + ' XP' : ''}</div>
-          {h.note && <div style={{ fontSize: 15 }}>{h.note}</div>}
-          <div style={{ fontSize: 14, color: h.synced ? '#30D158' : '#FF9F0A' }}>{h.synced ? 'In the Sheet ✓ (' + SHEET_TAB + ' ' + h.cell + ')' : 'Not in the Sheet' + (h.err ? ': ' + h.err : '')}</div>
-        </div>))}
+        <div className="disp" style={{ fontSize: 34, paddingTop: 4 }}>Plans</div>
+        <button className="card col6" style={{ borderColor: '#FF2B4A', cursor: 'pointer' }} onClick={() => go('preview', { pvWeek: w.wn })}>
+          <div className="lbl" style={{ color: '#30D158' }}>Active program</div>
+          <div style={{ fontSize: 20, fontWeight: 700 }}>Ciklus 1 · Snaga, deadlift i front lever</div>
+          <div className="muted" style={{ fontSize: 15 }}>5 weeks · 4 days a week · now Tjedan {w.wn} · {daysDone} of 20 days done</div>
+          <div className="bar"><div style={{ width: Math.round((daysDone / 20) * 100) + '%' }} /></div>
+        </button>
+        <div className="lbl" style={{ marginTop: 6 }}>Weeks</div>
+        {WEEK_NAMES.map((nm, i) => { const n = i + 1, dn = [0, 1, 2, 3].filter(d => s.done[dayKey(n, d)]).length; return (
+          <button key={n} className="card row between" style={{ padding: '12px 16px', cursor: 'pointer' }} onClick={() => go('preview', { pvWeek: n })}>
+            <div><div style={{ fontWeight: 600 }}>Tjedan {n} · {nm}</div><div className="muted" style={{ fontSize: 14 }}>{dn} of 4 days done</div></div>
+            <span className="pill" style={dn === 4 ? { background: '#262628', color: '#30D158' } : n === w.wn ? { background: '#262628', color: '#FF9F0A' } : { background: '#262628', color: '#A6A6AB' }}>{dn === 4 ? 'Done' : n === w.wn ? 'Current' : 'Planned'}</span>
+          </button>); })}
+        <div className="lbl" style={{ marginTop: 6 }}>Finished</div>
+        <div className="card row between" style={{ padding: '12px 16px' }}><div><div style={{ fontWeight: 600 }}>Tjedan 0 · Testiranje</div><div className="muted" style={{ fontSize: 14 }}>Test week · results in the Sheet</div></div><span className="pill" style={{ background: '#262628', color: '#30D158' }}>Done</span></div>
       </div>
       <Nav />
     </>);
   }
-  // ---------------- SETTINGS ----------------
-  else {
-    const st = s.settings;
+  // ---------------- PROGRAM PREVIEW ----------------
+  else if (s.view === 'preview') {
+    const n = s.pvWeek || w.wn;
     screen = (<>
       <div className="scroll">
-        <div className="disp" style={{ fontSize: 34, paddingTop: 4 }}>Settings</div>
+        <button className="btn btn-g" style={{ alignSelf: 'flex-start', padding: 0 }} onClick={() => go('plans')}>‹ Plans</button>
+        <div><div className="lbl">Ciklus 1</div><div className="disp" style={{ fontSize: 34 }}>Tjedan {n} · {WEEK_NAMES[n - 1]}</div></div>
+        <div className="grid5">{[1, 2, 3, 4, 5].map(k => <button key={k} className={'chip tall' + (k === n ? ' chip-on' : '')} onClick={() => set({ pvWeek: k })}><span style={{ fontWeight: 700 }}>T{k}</span><span style={{ fontSize: 12 }}>{WEEK_NAMES[k - 1]}</span></button>)}</div>
+        <div className="grid3">{[['4', 'days / week'], ['5', 'weeks'], ['~75', 'min / workout']].map(([v, l]) => <div key={l} className="card" style={{ textAlign: 'center', padding: 10 }}><div className="num" style={{ fontSize: 24 }}>{v}</div><div className="muted" style={{ fontSize: 14 }}>{l}</div></div>)}</div>
+        {WEEKS[n - 1].map((D, d) => { const ex = D.rows.filter(r => typeof r !== 'string' && splitSide(r[0]).side !== 'Desna'); return (
+          <div key={d} className="card col" style={{ padding: '12px 16px' }}>
+            <div className="row between baseline" style={{ paddingBottom: 6 }}><div style={{ fontWeight: 700, fontSize: 17 }}>Dan {d + 1}{s.done[dayKey(n, d)] ? ' ✓' : ''}</div><div className="muted" style={{ fontSize: 14 }}>{ex.length} exercises</div></div>
+            {ex.map((r, i) => <div key={i} className="row between" style={{ minHeight: 38, borderTop: '1px solid #3A3A3D', gap: 8 }}><span style={{ minWidth: 0 }}>{splitSide(r[0]).base}</span><span className="num" style={{ fontSize: 17, color: '#C7C7CC', flexShrink: 0 }}>{planLbl(r[3].length, r[3][0])}</span></div>)}
+            <button className="btn btn-o" style={{ marginTop: 10 }} onClick={() => { openDay(n, d); go('workout'); }}>Open Dan {d + 1}</button>
+          </div>); })}
+      </div>
+      <Nav />
+    </>);
+  }
+  // ---------------- EXERCISE LIBRARY ----------------
+  else if (s.view === 'library') {
+    const q = (s.libQ || '').toLowerCase(), f = s.libF || 'All';
+    const items = LIB.filter(l => l.name.toLowerCase().includes(q) && (f === 'All' || l.days.includes(+f.slice(4))));
+    screen = (<>
+      <div className="scroll">
+        <div className="disp" style={{ fontSize: 34, paddingTop: 4 }}>Exercises</div>
+        <input className="in" placeholder={'Search ' + LIB.length + ' exercises'} value={s.libQ || ''} onChange={ev => set({ libQ: ev.target.value })} />
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{['All', 'Dan 1', 'Dan 2', 'Dan 3', 'Dan 4'].map(x => <button key={x} className={'chip' + (f === x ? ' chip-on' : '')} onClick={() => set({ libF: x })}>{x}</button>)}</div>
+        {items.map(l => (
+          <button key={l.name} className="exrow" style={{ padding: '10px 12px', minHeight: 56 }} onClick={() => go('exDetail', { det: l.name })}>
+            <div style={{ width: 44, height: 44, borderRadius: 10, background: '#262628', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A6A6AB" strokeWidth="2" aria-hidden="true"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12" /></svg></div>
+            <div style={{ minWidth: 0 }}><div style={{ fontWeight: 600 }}>{l.name}</div><div className="muted" style={{ fontSize: 14 }}>{l.days.map(x => 'Dan ' + x).join(' · ')}{l.sides ? ' · lijeva i desna' : ''}</div></div>
+          </button>))}
+        {!items.length && <div className="card muted" style={{ textAlign: 'center' }}>No match.</div>}
+      </div>
+      <Nav />
+    </>);
+  }
+  // ---------------- EXERCISE DETAIL ----------------
+  else if (s.view === 'exDetail') {
+    const l = LIB.find(x => x.name === s.det) || LIB[0], lg = s.log[l.name] || s.log[l.name + ' - LIJEVA'], lgD = s.log[l.name + ' - DESNA'];
+    screen = (<>
+      <div className="scroll">
+        <button className="btn btn-g" style={{ alignSelf: 'flex-start', padding: 0 }} onClick={() => go('library')}>‹ Back</button>
+        <div className="disp" style={{ fontSize: 34 }}>{l.name}</div>
+        <a className="media" style={{ height: 150 }} href={ytUrl(l.name)} target="_blank" rel="noreferrer"><div className="playring"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg></div><div style={{ fontSize: 17, fontWeight: 600 }}>Watch how it's done</div></a>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{l.days.map(x => <span key={x} className="tag">Dan {x}</span>)}{l.sides && <span className="tag">Lijeva i desna</span>}</div>
+        <div className="card"><div className="lbl" style={{ marginBottom: 8 }}>How to</div><div style={{ fontSize: 17, lineHeight: 1.45 }}>{l.how}</div></div>
+        <div className="card col"><div className="lbl" style={{ marginBottom: 4 }}>Plan in Ciklus 1</div>
+          {l.plan.map((p, i) => <div key={i} className="row between" style={{ minHeight: 34, borderTop: '1px solid #3A3A3D' }}><span>T{p.wk} · Dan {p.d}</span><span className="num" style={{ fontSize: 17, color: '#C7C7CC' }}>{planLbl(p.sets, p.set)}</span></div>)}
+        </div>
+        <div className="card"><div className="lbl" style={{ marginBottom: 8 }}>Your history</div><div style={{ fontSize: 17 }}>{lg ? (lg.w != null ? lg.w + ' kg' : lg.reps.join(', ')) + ' on ' + lg.date + (lg.best ? ' · best ' + lg.best + ' kg' : '') + (lgD ? ' · desna ' + (lgD.w != null ? lgD.w + ' kg' : lgD.reps.join(', ')) : '') : 'Not done yet in this app.'}</div></div>
+      </div>
+      <Nav />
+    </>);
+  }
+  // ---------------- MARKET ----------------
+  else if (s.view === 'market') {
+    const creators = [['Coach Iva M.', 'Personal trainer', 'Strength · Beginners', 6, '#30D158'], ['LiftWithLeo', 'Influencer', 'Hypertrophy · Push pull legs', 12, '#FF9F0A'], ['Marko T.', 'Personal trainer', 'Powerlifting', 4, '#8AB4FF'], ['Sara Moves', 'Influencer', 'Home workouts · Mobility', 9, '#D0A6FF'], ['Coach Davor P.', 'Personal trainer', 'Fat loss · Conditioning', 5, '#F2F2F2'], ['Nina Lifts', 'Influencer', 'Glutes and legs', 7, '#30D158'], ['Coach Ante B.', 'Personal trainer', 'Over 40 · Joint friendly', 3, '#8AB4FF']];
+    const q = (s.mkQ || '').toLowerCase(), f = s.mkF || 'All';
+    const items = creators.filter(c => (c[0] + c[2]).toLowerCase().includes(q) && (f === 'All' || (f === 'Personal trainers' ? c[1] === 'Personal trainer' : c[1] === 'Influencer')));
+    screen = (<>
+      <div className="scroll">
+        <div style={{ paddingTop: 4 }}><div className="disp" style={{ fontSize: 34 }}>Market</div><div className="muted" style={{ fontSize: 15 }}>Programs from personal trainers and creators</div></div>
+        <div style={{ background: '#1C1C1E', border: '1px solid #FF9F0A', borderRadius: 12, padding: '10px 12px', fontSize: 14 }}>Later phase. Sample creators.</div>
+        <input className="in" placeholder="Search trainers and creators" value={s.mkQ || ''} onChange={ev => set({ mkQ: ev.target.value })} />
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{['All', 'Personal trainers', 'Influencers'].map(x => <button key={x} className={'chip' + (f === x ? ' chip-on' : '')} onClick={() => set({ mkF: x })}>{x}</button>)}</div>
+        {items.map(c => (
+          <button key={c[0]} className="exrow" style={{ borderRadius: 16, padding: 14, minHeight: 72 }} onClick={() => say(c[0] + ': programs come in a later phase')}>
+            <div style={{ width: 52, height: 52, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 18, background: '#262628', color: c[4] }}>{c[0].split(' ').map(x => x[0]).join('').slice(0, 2)}</div>
+            <div style={{ flex: 1, minWidth: 0 }}><div className="ellip" style={{ fontWeight: 700, fontSize: 17 }}>{c[0]}</div><div className="muted" style={{ fontSize: 14 }}>{c[2]}</div><div style={{ marginTop: 6 }}><span className="tag" style={{ color: c[1] === 'Influencer' ? '#FF9F0A' : '#30D158' }}>{c[1]}</span></div></div>
+            <div style={{ textAlign: 'center', flexShrink: 0, minWidth: 64 }}><div className="num" style={{ fontSize: 30, lineHeight: 1 }}>{c[3]}</div><div className="muted" style={{ fontSize: 14 }}>programs</div></div>
+          </button>))}
+        {!items.length && <div className="card muted" style={{ textAlign: 'center' }}>No creators match that search.</div>}
+      </div>
+      <Nav />
+    </>);
+  }
+  // ---------------- PROFILE ----------------
+  else {
+    const st = s.settings, pend = s.history.filter(h => !h.synced).length, nW = s.history.length;
+    const badges = [['1', 'First workout', nW >= 1], ['5', '5 workouts', nW >= 5], ['10', '10 workouts', nW >= 10], ['PR', 'First PR', s.prs.length >= 1], ['W', 'Week done', [1, 2, 3, 4, 5].some(n => [0, 1, 2, 3].every(d => s.done[dayKey(n, d)]))], ['4W', '4 week streak', streak >= 4], ['C1', 'Ciklus 1 done', Object.keys(s.done).length >= 20], ['S', 'Synced to Sheet', s.history.some(h => h.synced)]];
+    screen = (<>
+      <div className="scroll">
+        <div className="disp" style={{ fontSize: 34, paddingTop: 4 }}>Profile</div>
+        <div className="card col10">
+          <div className="row between"><div className="lbl">Badges</div><div className="muted" style={{ fontSize: 14 }}>{badges.filter(b => b[2]).length} earned</div></div>
+          <div className="grid4" style={{ gap: 8 }}>{badges.map(([ic, nm, on]) => (
+            <div key={nm} className="col" style={{ alignItems: 'center', gap: 4, textAlign: 'center' }}>
+              <div style={{ width: 54, height: 54, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', ...(on ? { border: '2px solid #FFD600', background: '#262628', color: '#F2F2F2' } : { border: '2px dashed #4A4A4E', color: '#6B6B70' }) }}><span className="num" style={{ fontSize: 18 }}>{ic}</span></div>
+              <div style={{ fontSize: 14, lineHeight: 1.2, color: '#C7C7CC' }}>{nm}</div>
+            </div>))}</div>
+        </div>
         <div className="card col10">
           <div className="lbl">Google Sheet sync</div>
           <label className="col6"><span className="muted" style={{ fontSize: 14 }}>Apps Script web app URL</span><input className="in" value={st.url} placeholder="https://script.google.com/macros/s/…/exec" onChange={ev => set({ settings: { ...st, url: ev.target.value.trim() } })} /></label>
@@ -434,7 +559,17 @@ export default function App() {
           <button className="btn" onClick={() => postToSheet(st, { cell: 'PING', rows: [] }).then(() => say('Connection works ✓', true), er => say('Not working: ' + er.message))}>Test connection</button>
           <div className="muted" style={{ fontSize: 14 }}>Saved on this phone only.</div>
         </div>
-        <div className="card row between"><div style={{ fontWeight: 600 }}>Rest timer sound</div><div className="row" style={{ gap: 6 }}>{['Beep', 'Off'].map(l => <button key={l} className={'chip' + (st.sound === l ? ' chip-on' : '')} onClick={() => set({ settings: { ...st, sound: l } })}>{l}</button>)}</div></div>
+        <div className="card col">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><div style={{ fontWeight: 600 }}>Rest timer sound</div><div className="row" style={{ gap: 6 }}>{['Beep', 'Off'].map(l => <button key={l} className={'chip' + (st.sound === l ? ' chip-on' : '')} onClick={() => set({ settings: { ...st, sound: l } })}>{l}</button>)}</div></div>
+        </div>
+        <div className="card col6">
+          <div className="row between"><div className="lbl">History</div>{pend > 0 && <button className="btn btn-g" onClick={syncPending}>Retry {pend}</button>}</div>
+          {!s.history.length && <div className="muted" style={{ fontSize: 15 }}>No saved workouts yet.</div>}
+          {s.history.map(h => (<div key={h.ts} className="row" style={{ justifyContent: 'space-between', gap: 8, minHeight: 44, borderTop: '1px solid #3A3A3D' }}>
+            <div style={{ flex: 1 }}><div style={{ fontWeight: 600 }}>{h.name}</div><div className="muted" style={{ fontSize: 14 }}>{h.dur} · {h.sets} sets · <span style={{ color: h.synced ? '#30D158' : '#FF9F0A' }}>{h.synced ? 'in Sheet ✓' : 'not in Sheet' + (h.err ? ': ' + h.err : '')}</span></div></div>
+            <div className="muted" style={{ fontSize: 14 }}>{h.date}</div>
+          </div>))}
+        </div>
       </div>
       <Nav />
     </>);
