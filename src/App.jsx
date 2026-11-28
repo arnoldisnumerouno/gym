@@ -4,48 +4,62 @@ import { WEEKS, WEEK_NAMES, SHEET_TAB, dayKey, makeWorkout, result, sheetRows, s
 const KEY = 'gym_v1';
 const RES_NEXT = { DA: 'NE', NE: 'POVECAO', POVECAO: 'DA' };
 const RES_LABEL = { DA: 'DA', NE: 'NE', POVECAO: 'POVEĆAO' };
+const RES_BADGE = { DA: { background: '#262628', color: '#30D158' }, NE: { background: '#262628', color: '#C7C7CC' }, POVECAO: { background: '#262628', color: '#FF9F0A' } };
+const LEVELS = ['Rookie', 'Regular', 'Committed', 'Strong', 'Athlete', 'Beast'];
+const RPE_TEXT = { 6: '4 or more reps left. Felt easy.', 7: '3 reps left.', 8: '2 reps left. Hard, solid form.', 9: '1 rep left.', 10: 'Nothing left. Max effort.' };
+const SKIP_REASONS = ['Equipment busy', 'Pain or discomfort', 'No time', "Didn't feel like it", 'Skip without a reason'];
+const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
+const blank = () => ({ v: 1, wn: 1, day: 0, wk: makeWorkout(1, 0), done: {}, drafts: {}, log: {}, history: [], prs: [], xp: 0, view: 'home', cur: 0, rest: null, settings: { url: '', token: '', sound: 'Beep' } });
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return s; } catch { /* fresh start */ }
-  return { v: 1, wn: 1, day: 0, wk: makeWorkout(1, 0), done: {}, drafts: {}, log: {}, history: [], view: 'home', cur: 0, rest: null, settings: { url: '', token: '' } };
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.v === 1) { const b = blank(); return { ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], xp: s.xp || 0 }; }
+  } catch { /* fresh start */ }
+  return blank();
 }
 const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-const today = () => { const d = new Date(); return d.getDate() + '.' + (d.getMonth() + 1) + '.'; };
+const shortDate = d => DOW[d.getDay()].slice(0, 3) + ' ' + d.getDate() + '.' + (d.getMonth() + 1) + '.';
+const fmtRest = sec => (sec < 60 ? sec + ' s' : sec % 60 === 0 ? sec / 60 + ' min' : Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'));
+const mondayOf = d => { const m = new Date(d); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return m; };
 
 async function postToSheet(settings, item) {
-  if (!settings.url || !settings.token) throw new Error('Upis u tablicu nije postavljen (Postavke).');
+  if (!settings.url || !settings.token) throw new Error('Sheet sync is not set up (Settings).');
   const res = await fetch(settings.url, { method: 'POST', body: JSON.stringify({ token: settings.token, tab: SHEET_TAB, cell: item.cell, rows: item.rows }) });
   const j = await res.json();
-  if (!j.ok) throw new Error(j.error || 'Greška u tablici');
+  if (!j.ok) throw new Error(j.error || 'Sheet error');
   return j;
 }
+
+const Chev = ({ dir = 'l', size = 20 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={dir === 'l' ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} /></svg>;
+const Tick = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 
 export default function App() {
   const [s, setS] = useState(load);
   const [now, setNow] = useState(Date.now());
-  const [toast, setToast] = useState('');
-  const beeped = useRef(null);
+  const [toast, setToast] = useState(null);
+  const [ui, setUi] = useState({ sheet: null, setMore: 0, effOpen: false, effMode: 'RPE', noteOpen: false, noteDraft: '', copied: null, navN: 0 });
+  const beeped = useRef(null), ac = useRef(null), focusW = useRef(null), syncing = useRef(false);
   const set = patch => setS(p => ({ ...p, ...(typeof patch === 'function' ? patch(p) : patch) }));
+  const say = (text, warm) => setToast({ text, warm, id: Date.now() });
 
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage full */ } }, [s]);
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t); }, []);
-  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2600); return () => clearTimeout(t); }, [toast]);
-  useEffect(() => { window.scrollTo(0, 0); }, [s.view, s.cur]);
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t); }, []);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2800); return () => clearTimeout(t); }, [toast]);
 
-  // rest timer end: vibrate once
-  useEffect(() => {
-    if (s.rest && now >= s.rest.endAt && beeped.current !== s.rest.endAt) {
-      beeped.current = s.rest.endAt;
-      try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch { /* no vibration */ }
-    }
-  }, [now, s.rest]);
+  const beep = () => {
+    try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch { /* none */ }
+    if (s.settings.sound === 'Off' || !ac.current) return;
+    try { const c = ac.current, t = c.currentTime; [0, 0.25, 0.5].forEach(d => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(0.25, t + d); g.gain.exponentialRampToValueAtTime(0.001, t + d + 0.18); o.connect(g).connect(c.destination); o.start(t + d); o.stop(t + d + 0.2); }); } catch { /* audio blocked */ }
+  };
+  useEffect(() => { if (s.rest && s.rest.endAt && now >= s.rest.endAt && beeped.current !== s.rest.endAt) { beeped.current = s.rest.endAt; beep(); } }); // eslint-disable-line
+  const unlockAudio = () => { try { const C = window.AudioContext || window.webkitAudioContext; ac.current = ac.current || new C(); ac.current.resume && ac.current.resume(); } catch { /* none */ } };
 
-  // retry unsynced workouts when online or on open
-  const syncing = useRef(false);
-  const syncPending = async (st = s) => {
-    if (syncing.current || !st.settings.url) return;
-    const pending = st.history.filter(h => !h.synced);
-    if (!pending.length) return;
+  const syncPending = async () => {
+    if (syncing.current) return;
+    const st = sRef.current; if (!st.settings.url) return;
+    const pending = st.history.filter(h => !h.synced); if (!pending.length) return;
     syncing.current = true;
     for (const h of pending) {
       try { await postToSheet(st.settings, h); set(p => ({ history: p.history.map(x => (x.ts === h.ts ? { ...x, synced: true, err: '' } : x)) })); }
@@ -53,205 +67,386 @@ export default function App() {
     }
     syncing.current = false;
   };
+  const sRef = useRef(s); sRef.current = s;
   useEffect(() => { syncPending(); const f = () => syncPending(); window.addEventListener('online', f); return () => window.removeEventListener('online', f); }, [s.settings.url]); // eslint-disable-line
 
   const w = s.wk;
-  const setEx = (i, fn) => set(p => { const ex = p.wk.ex.map((x, j) => (j === i ? fn(structuredClone(x)) : x)); return { wk: { ...p.wk, ex } }; });
-
+  const setEx = (i, fn) => set(p => ({ wk: { ...p.wk, ex: p.wk.ex.map((x, j) => (j === i ? fn(structuredClone(x)) : x)) } }));
+  const go = (view, extra = {}) => { set({ view, ...extra }); setUi(u => ({ ...u, sheet: null, effOpen: false, noteOpen: false, navN: u.navN + 1 })); };
   const openDay = (wn, d) => set(p => {
-    if (wn === p.wk.wn && d === p.wk.day) return { view: 'workout' };
+    if (wn === p.wk.wn && d === p.wk.day) return {};
     const drafts = { ...p.drafts, [dayKey(p.wk.wn, p.wk.day)]: p.wk };
     const k = dayKey(wn, d), wk = drafts[k] || makeWorkout(wn, d, p.log); delete drafts[k];
-    return { wk, wn, day: d, drafts, cur: 0, view: 'workout', rest: null };
+    return { wk, wn, day: d, drafts, cur: 0, rest: null };
   });
+  const firstOpenDay = n => [0, 1, 2, 3].find(d => !s.done[dayKey(n, d)]) ?? 0;
 
-  const exState = x => {
-    const dn = x.rows.filter(r => r.done).length;
-    if (x.skipped) return ['Preskočeno', 'st-skip'];
-    if (!dn) return ['Nije počelo', 'st-new'];
-    if (dn >= x.base) return ['Gotovo', 'st-done'];
-    return [dn + '/' + x.base, 'st-prog'];
+  const exState = e => {
+    const dn = e.rows.filter(r => r.done).length, sk = e.rows.filter(r => r.skipped).length;
+    if (e.skipped) return ['Skipped', { background: '#262628', color: '#C7C7CC' }];
+    if (dn + sk === e.rows.length && dn > 0) return ['Done', { background: '#262628', color: '#30D158' }];
+    if (dn + sk > 0) return [dn + '/' + e.rows.length, { background: '#262628', color: '#FF9F0A' }];
+    return ['Not started', { background: '#262628', color: '#A6A6AB' }];
   };
+  const finishedEx = x => x.skipped || x.rows.every(r => r.done || r.skipped);
+  const elapsed = w.startedAt ? (w.finishedAt || now) - w.startedAt : 0;
+  const doneEx = w.ex.filter(x => finishedEx(x) && (x.skipped || x.rows.some(r => r.done))).length;
+  const progress = doneEx + ' of ' + w.ex.length + ' exercises done';
+  const level = Math.floor(s.xp / 500) + 1, xpNext = level * 500;
 
-  // ---------- screens ----------
-  const Header = ({ left, title, right }) => (
-    <header className="top"><div className="top-l">{left}</div><div className="top-t">{title}</div><div className="top-r">{right}</div></header>
+  // weekly streak: consecutive weeks (Mon-Sun) with at least one saved workout, counting back from this week (or last)
+  const streak = (() => {
+    const weeks = new Set(s.history.map(h => mondayOf(new Date(h.ts)).getTime()));
+    let m = mondayOf(new Date()), n = 0;
+    if (!weeks.has(m.getTime())) m.setDate(m.getDate() - 7);
+    while (weeks.has(m.getTime())) { n++; m.setDate(m.getDate() - 7); }
+    return n;
+  })();
+
+  const TopBar = ({ left, center, right }) => (
+    <div className="topbar"><div style={{ justifySelf: 'start' }}>{left}</div><div style={{ textAlign: 'center', minWidth: 0 }}>{center}</div><div style={{ justifySelf: 'end' }}>{right}</div></div>
   );
-  const Back = ({ to, label = 'Natrag' }) => <button className="link" onClick={() => set({ view: to })}>‹ {label}</button>;
-
-  const RestBar = () => {
-    if (!s.rest) return null;
-    const left = s.rest.endAt - now, over = left <= 0;
-    return (
-      <div className={'rest ' + (over ? 'rest-over' : '')}>
-        <div><div className="lbl">{over ? 'Odmor gotov' : 'Odmor'}</div><div className="num big">{over ? '0:00' : mmss(left)}</div></div>
-        <div className="row gap">
-          {!over && <button className="chip" onClick={() => set(p => ({ rest: { ...p.rest, endAt: p.rest.endAt + 30000 } }))}>+30 s</button>}
-          <button className="chip" onClick={() => set({ rest: null })}>{over ? 'Zatvori' : 'Preskoči'}</button>
-        </div>
-      </div>
-    );
-  };
-
-  let body;
-  if (s.view === 'home') {
-    const cur = w, doneN = [0, 1, 2, 3].filter(d => s.done[dayKey(cur.wn, d)]).length;
-    const pend = s.history.filter(h => !h.synced).length;
-    body = (<>
-      <Header title="GYM" right={<button className="link" onClick={() => set({ view: 'settings' })}>Postavke</button>} />
-      <main className="pad col">
-        <div className="card col">
-          <div className="lbl">Ciklus 1 · Tjedan {cur.wn} · {WEEK_NAMES[cur.wn - 1]}</div>
-          <div className="h1">Dan {cur.day + 1}</div>
-          <div className="muted">{cur.ex.length} vježbi · {doneN} od 4 dana ovaj tjedan</div>
-          <button className="btn btn-p" onClick={() => set({ view: 'workout' })}>{cur.startedAt ? 'Nastavi trening' : 'Otvori trening'}</button>
-        </div>
-        <div className="card col">
-          <div className="lbl">Tjedni</div>
-          <div className="grid5">{[1, 2, 3, 4, 5].map(n => {
-            const dn = [0, 1, 2, 3].filter(d => s.done[dayKey(n, d)]).length;
-            return <button key={n} className={'chip tall ' + (n === cur.wn ? 'on' : '')} onClick={() => openDay(n, [0, 1, 2, 3].find(d => !s.done[dayKey(n, d)]) ?? 0)}><b>T{n}</b><small>{dn}/4</small></button>;
-          })}</div>
-        </div>
-        <button className="card row between" onClick={() => set({ view: 'history' })}>
-          <span>Povijest treninga</span><span className={pend ? 'warn' : 'muted'}>{pend ? pend + ' čeka upis' : s.history.length + ' spremljeno'}</span>
+  const BackBtn = ({ label, onClick }) => <button className="backbtn" onClick={onClick}><Chev />{label}</button>;
+  const Nav = () => (
+    <div className="navbar">
+      {[['home', 'Home', <path key="p" d="M3 11l9-7 9 7v9H3z" />], ['history', 'History', <path key="p" d="M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" />], ['settings', 'Settings', <g key="p"><circle cx="12" cy="12" r="3" /><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z" /></g>]].map(([v, label, icon]) => (
+        <button key={v} className="navb" style={{ color: s.view === v ? '#FF2B4A' : '#A6A6AB' }} onClick={() => go(v)}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">{icon}</svg>{label}
         </button>
-        {!s.settings.url && <button className="card warnbox" onClick={() => set({ view: 'settings' })}>Upis u Google tablicu još nije postavljen. Dotakni za postavke.</button>}
-      </main>
-    </>);
-  } else if (s.view === 'workout') {
-    const el = w.startedAt ? now - w.startedAt : 0, doneEx = w.ex.filter(x => x.rows.some(r => r.done) || x.skipped).length;
-    body = (<>
-      <Header left={<Back to="home" label="Home" />} title="TRENING" />
-      <div className="sticky pad col">
-        <div className="row between"><div><div className="h1">Dan {w.day + 1}</div><div className="muted">{doneEx} od {w.ex.length} vježbi</div></div><div className="num clock">{mmss(el)}</div></div>
-        {!w.startedAt ? <button className="btn btn-p" onClick={() => set(p => ({ wk: { ...p.wk, startedAt: Date.now() } }))}>Počni trening</button>
-          : <button className="btn btn-o" onClick={() => set({ view: 'summary', rest: null })}>Završi trening</button>}
+      ))}
+    </div>
+  );
+
+  let screen;
+  // ---------------- HOME ----------------
+  if (s.view === 'home') {
+    const d0 = new Date(), monday = mondayOf(d0), logged = s.history.map(h => new Date(h.ts).toDateString());
+    const wkStarted = !!w.startedAt, weekDoneAll = [0, 1, 2, 3].every(k => s.done[dayKey(w.wn, k)]);
+    const week = Array.from({ length: 7 }, (_, i) => { const dt = new Date(monday); dt.setDate(monday.getDate() + i); return { dow: 'MTWTFSS'[i], num: dt.getDate(), today: dt.toDateString() === d0.toDateString(), did: logged.includes(dt.toDateString()) }; });
+    const upcoming = [1, 2, 3].map(k => (w.day + k) % 4).filter(k => !s.done[dayKey(w.wn, k)]);
+    screen = (<>
+      <div className="scroll">
+        <div className="row between" style={{ paddingTop: 4 }}>
+          <div><div className="lbl">{DOW[d0.getDay()] + ' ' + d0.getDate() + ' ' + MON[d0.getMonth()]}</div><div className="disp" style={{ fontSize: 34 }}>Hi, Arnold</div></div>
+          <div className="streakpill"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFD600" strokeWidth="2" aria-hidden="true"><path d="M12 22c4 0 7-3 7-7 0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-5 5-5 8 0 4 3 7 7 7z" /></svg><span>{streak} wk</span></div>
+        </div>
+        <div className="card col12">
+          <div className="lbl">{weekDoneAll && !wkStarted ? 'Tjedan ' + w.wn + ' complete · repeat a day' : 'Ciklus 1 · Tjedan ' + w.wn + ' · ' + WEEK_NAMES[w.wn - 1]}</div>
+          <div className="disp" style={{ fontSize: 34 }}>Dan {w.day + 1}</div>
+          <div className="muted" style={{ fontSize: 17 }}>{w.ex.length} exercises · rest from the program</div>
+          <button className="btn btn-p" onClick={() => go('workout')}>{wkStarted ? 'Resume workout' : 'Open workout'}</button>
+        </div>
+        <div className="card col12">
+          <div className="row between baseline"><div className="lbl">This week</div><div className="muted" style={{ fontSize: 14 }}>{week.filter(x => x.did).length} of 4 done</div></div>
+          <div className="grid7">{week.map((d, i) => (
+            <div key={i} className="daycol" style={d.today ? { background: '#262628' } : {}}>
+              <div className="muted" style={{ fontSize: 14 }}>{d.dow}</div><div className="num" style={{ fontSize: 18 }}>{d.num}</div>
+              <div className="dot" style={d.did ? { background: '#30D158' } : d.today ? { border: '2px solid #FF2B4A' } : {}} />
+            </div>))}
+          </div>
+          <div className="muted" style={{ display: 'flex', gap: 14, fontSize: 14 }}><span>● done</span><span>○ planned</span></div>
+        </div>
+        <div className="card col8">
+          <div className="lbl">Coming up</div>
+          {upcoming.map(k => (<div key={k} className="uprow"><div><div style={{ fontWeight: 600 }}>Dan {k + 1}</div><div className="muted" style={{ fontSize: 14 }}>Tjedan {w.wn}</div></div><button className="btn btn-g" onClick={() => { openDay(w.wn, k); go('workout'); }}>Open</button></div>))}
+          {!upcoming.length && <div className="muted" style={{ fontSize: 15, paddingTop: 8 }}>{weekDoneAll ? 'Tjedan ' + w.wn + ' is done. Repeat any day.' : 'Dan ' + (w.day + 1) + ' is the last day of Tjedan ' + w.wn + '.'}</div>}
+        </div>
+        <div className="grid2">
+          <div className="card col6"><div className="lbl">Weekly streak</div><div><span className="num" style={{ fontSize: 34 }}>{streak}</span> <span className="muted">weeks</span></div><div className="muted" style={{ fontSize: 14 }}>At least one workout a week</div></div>
+          <div className="card col6"><div className="lbl">Level {level}</div><div style={{ fontWeight: 700 }}>{LEVELS[Math.min(level - 1, LEVELS.length - 1)]}</div>
+            <div className="bar"><div style={{ width: Math.round(((s.xp - (level - 1) * 500) / 500) * 100) + '%' }} /></div><div className="muted" style={{ fontSize: 14 }}>{s.xp} / {xpNext} XP</div></div>
+        </div>
+        <div className="card col8">
+          <div className="lbl">Recent personal bests</div>
+          {s.prs.length ? s.prs.slice(0, 3).map((r, i) => (<div key={i} className="prrow"><span style={{ fontWeight: 600, minWidth: 0 }}>{r.ex}</span><span style={{ flexShrink: 0 }}><span className="num" style={{ fontSize: 20 }}>{r.val}</span> <span className="muted" style={{ fontSize: 14 }}>{r.when}</span></span></div>))
+            : <div className="muted" style={{ fontSize: 15 }}>Lift more than last time and it shows up here.</div>}
+        </div>
+        {!s.settings.url && <button className="card warnbox" onClick={() => go('settings')}>Sheet sync is not set up yet. Tap to open Settings.</button>}
       </div>
-      <main className="pad col">
-        <div className="grid5">{[1, 2, 3, 4, 5].map(n => <button key={n} className={'chip tall ' + (n === w.wn ? 'on' : '')} onClick={() => openDay(n, [0, 1, 2, 3].find(d => !s.done[dayKey(n, d)]) ?? 0)}><b>T{n}</b><small>{WEEK_NAMES[n - 1]}</small></button>)}</div>
-        <div className="grid4">{[0, 1, 2, 3].map(d => <button key={d} className={'chip tall ' + (d === w.day ? 'on' : '')} onClick={() => openDay(w.wn, d)}><b>Dan {d + 1}</b><small>{d === w.day ? (w.startedAt ? 'u tijeku' : 'otvoren') : s.done[dayKey(w.wn, d)] ? 'gotovo' : 'nije'}</small></button>)}</div>
-        {w.ex.map((x, i) => {
-          const sd = splitSide(x.name), st = exState(x), showSec = i === 0 || w.ex[i - 1].sec !== x.sec;
-          return (<div key={i} className="col gap8">
-            {showSec && <div className="lbl secl">{x.sec}</div>}
-            <button className="card row exrow" onClick={() => set({ view: 'exercise', cur: i })}>
-              <span className="num n">{i + 1}</span>
-              <span className="col grow"><span className="exname">{sd.base}</span><span className="meta">{sd.side && <span className="side">{sd.side}</span>} {x.rows.length} {x.kind === 'kg' ? 'serije' : 'x'} · {x.plan[0]} · odmor {mmss(x.rest * 1000)}</span></span>
-              <span className={'st ' + st[1]}>{st[0]}</span>
+      <Nav />
+    </>);
+  }
+  // ---------------- WORKOUT ----------------
+  else if (s.view === 'workout') {
+    screen = (<>
+      <div className="wkhead">
+        <div className="wktop">
+          <BackBtn label="Home" onClick={() => go('home')} />
+          <button className="backbtn" style={{ gap: 6, padding: '0 8px' }} onClick={() => setUi(u => ({ ...u, sheet: 'wknote', noteDraft: w.note || '' }))}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" /></svg>Note</button>
+        </div>
+        <div className="row between" style={{ alignItems: 'flex-end' }}>
+          <div><div className="disp" style={{ fontSize: 34 }}>Dan {w.day + 1}</div><div className="muted" style={{ fontSize: 15 }}>{progress}</div></div>
+          <div className="num" style={{ fontSize: 40, lineHeight: 1 }}>{mmss(elapsed)}</div>
+        </div>
+        {!w.startedAt ? <button className="btn btn-p" onClick={() => { unlockAudio(); set(p => ({ wk: { ...p.wk, startedAt: Date.now() } })); }}>Start workout</button>
+          : <button className="btn btn-o" onClick={() => go('summary', { rest: null, wk: { ...w, finishedAt: Date.now() } })}>Finish workout</button>}
+      </div>
+      <div className="scroll" style={{ gap: 10 }}>
+        <div className="grid5">{[1, 2, 3, 4, 5].map(n => <button key={n} className={'chip tall' + (n === w.wn ? ' chip-on' : '')} onClick={() => openDay(n, firstOpenDay(n))}><span style={{ fontWeight: 700 }}>T{n}</span><span style={{ fontSize: 12, fontWeight: 500 }}>{WEEK_NAMES[n - 1]}</span></button>)}</div>
+        <div className="grid4">{[0, 1, 2, 3].map(k => <button key={k} className={'chip tall' + (k === w.day ? ' chip-on' : '')} onClick={() => openDay(w.wn, k)}><span style={{ fontWeight: 700 }}>Dan {k + 1}</span><span style={{ fontSize: 14, fontWeight: 500 }}>{k === w.day ? (w.startedAt ? 'in progress' : 'open') : s.done[dayKey(w.wn, k)] ? 'done' : s.drafts[dayKey(w.wn, k)]?.startedAt ? 'started' : 'not done'}</span></button>)}</div>
+        <div className="muted" style={{ fontSize: 15 }}>Suggested order. Do them in any order you like.</div>
+        {w.ex.map((e, i) => {
+          const sd = splitSide(e.name), st = exState(e);
+          return (<div key={i} style={{ display: 'contents' }}>
+            {(i === 0 || w.ex[i - 1].sec !== e.sec) && <div className="lbl" style={{ padding: '6px 2px 0' }}>{e.sec}</div>}
+            <button className="exrow" onClick={() => go('exercise', { cur: i })}>
+              <div className="num" style={{ fontSize: 22, width: 24, flexShrink: 0, color: '#A6A6AB' }}>{i + 1}</div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="clamp2">{sd.base}</div>
+                <div className="row" style={{ gap: 6, marginTop: 2, minWidth: 0 }}>{sd.side && <span className="sidetag">{sd.side}</span>}<span className="muted ellip" style={{ fontSize: 15 }}>{e.rows.length} × {e.kind === 'kg' ? e.rows[0].reps : e.plan[0]} · rest {e.restSel || e.rest} s</span></div>
+              </div>
+              <span className="pill" style={st[1]}>{st[0]}</span>
             </button>
           </div>);
         })}
-      </main>
-      <RestBar />
+      </div>
+      {ui.sheet === 'wknote' && <div className="sheetbg" onClick={() => setUi(u => ({ ...u, sheet: null }))}><div className="sheet" onClick={ev => ev.stopPropagation()}>
+        <div style={{ fontSize: 20, fontWeight: 700 }}>Workout note</div>
+        <textarea className="in" rows="4" autoFocus placeholder="How is it going today?" value={ui.noteDraft} onChange={ev => setUi(u => ({ ...u, noteDraft: ev.target.value }))} style={{ fontSize: 17, lineHeight: 1.4 }} />
+        <button className="btn btn-p" onClick={() => { const v = ui.noteDraft.trim(); set(p => ({ wk: { ...p.wk, note: v } })); setUi(u => ({ ...u, sheet: null })); if (v) say('Note saved'); }}>Save note</button>
+        <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: null }))}>Cancel</button>
+      </div></div>}
     </>);
-  } else if (s.view === 'exercise') {
-    const i = Math.min(s.cur, w.ex.length - 1), x = w.ex[i], sd = splitSide(x.name);
-    const vid = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(sd.base.replace(/\(.*?\)/g, '') + ' exercise');
-    const setRow = (k, field, val) => set(p => {
-      const ex = p.wk.ex.map(y => structuredClone(y)), e = ex[i], old = num(e.rows[k][field]), nv = num(val);
-      e.rows[k][field] = val; if (field === 'w') e.rows[k].manual = true;
-      if (field === 'w' && old != null && nv != null) for (let j = k + 1; j < e.rows.length; j++) { const r = e.rows[j]; if (!r.done && !r.manual && num(r.w) != null) r.w = fmt(Math.max(0, num(r.w) + nv - old)); }
-      if (field === 'w' && e.pair >= 0 && ex[e.pair]) { const R = ex[e.pair]; for (let j = k; j < Math.min(e.rows.length, R.rows.length); j++) if (!R.rows[j].done && !R.rows[j].manual) R.rows[j].w = e.rows[j].w; }
+  }
+  // ---------------- EXERCISE ----------------
+  else if (s.view === 'exercise') {
+    const ci = Math.min(s.cur, w.ex.length - 1), e = w.ex[ci], sd = splitSide(e.name);
+    const left = e.rows.filter(r => !r.done && !r.skipped).length, isKg = e.kind === 'kg';
+    const best = e.prev?.best ?? null;
+    const commitW = (k, v, fromRaw) => set(p => {
+      const ex = p.wk.ex.map(y => structuredClone(y)), x = ex[ci], from = num(fromRaw), nv = num(v);
+      x.rows[k].w = v; x.rows[k].manual = true;
+      if (from != null && nv != null && from !== nv) for (let j = k + 1; j < x.rows.length; j++) { const r = x.rows[j]; if (!r.done && !r.skipped && !r.manual && num(r.w) != null) r.w = fmt(Math.max(0, num(r.w) + nv - from)); }
+      if (x.pair >= 0 && ex[x.pair]) { const R = ex[x.pair]; for (let j = k; j < Math.min(x.rows.length, R.rows.length); j++) if (!R.rows[j].done && !R.rows[j].manual) R.rows[j].w = x.rows[j].w; }
       return { wk: { ...p.wk, ex } };
     });
-    const check = k => set(p => {
-      const ex = p.wk.ex.map(y => structuredClone(y)), r = ex[i].rows[k]; r.done = !r.done;
-      const startedAt = p.wk.startedAt || Date.now();
-      return { wk: { ...p.wk, ex, startedAt }, rest: r.done ? { endAt: Date.now() + ex[i].rest * 1000 } : p.rest };
-    });
-    body = (<>
-      <Header left={<Back to="workout" label="Trening" />} title={(i + 1) + ' / ' + w.ex.length} />
-      <main className="pad col">
-        <div className="col gap8">
-          <div className="lbl">{x.sec}</div>
-          <div className="h1">{sd.base}</div>
-          <div className="row gap">{sd.side && <span className="side big">{sd.side}</span>}<a className="chip" href={vid} target="_blank" rel="noreferrer">▶ Video</a></div>
-          <div className="muted">{x.how}</div>
-          <div className="muted small">Plan: {x.plan.join(' · ')}{x.prev ? ' · zadnji put: ' + (x.prev.w != null ? x.prev.w + ' kg' : x.prev.reps.join(', ')) : ''}</div>
-        </div>
-        {x.variant !== null && <div className="row gap">{['tuck', 'jedna noga', 'obje'].map(v => <button key={v} className={'chip ' + (x.variant === v ? 'on' : '')} onClick={() => setEx(i, y => { y.variant = y.variant === v ? '' : v; return y; })}>{v}</button>)}</div>}
-        <div className="col gap8">
-          {x.rows.map((r, k) => (
-            <div key={k} className={'card row setrow ' + (r.done ? 'done' : '') + (k === x.rows.length - 1 ? ' last' : '')}>
-              <span className="num n">{k + 1}</span>
-              {x.kind === 'kg' && <label className="col"><input inputMode="decimal" className="in" value={r.w} onChange={e => setRow(k, 'w', e.target.value)} /><small>kg</small></label>}
-              <label className="col"><input inputMode="numeric" className="in" value={r.reps} onChange={e => setRow(k, 'reps', e.target.value)} /><small>{x.kind === 'sec' ? 'sek' : 'reps'}</small></label>
-              <button className={'tick ' + (r.done ? 'on' : '')} aria-label="Set gotov" onClick={() => check(k)}>✓</button>
-            </div>
-          ))}
-        </div>
-        <div className="row gap">
-          <button className="btn btn-o grow" onClick={() => setEx(i, y => { const l = y.rows[y.rows.length - 1]; y.rows.push({ w: y.kind === 'kg' && num(l.w) != null ? fmt(num(l.w) + 5) : l.w, reps: l.reps, done: false, manual: false }); return y; })}>+ Set{x.kind === 'kg' ? ' (+5 kg)' : ''}</button>
-          <button className="btn btn-o grow" onClick={() => setEx(i, y => { y.skipped = !y.skipped; return y; })}>{x.skipped ? 'Vrati' : 'Preskoči'}</button>
-        </div>
-        <div className="row gap">
-          <button className="btn btn-o grow" disabled={i === 0} onClick={() => set({ cur: i - 1 })}>‹ Prethodna</button>
-          {i < w.ex.length - 1 ? <button className="btn btn-p grow" onClick={() => set({ cur: i + 1 })}>Sljedeća ›</button>
-            : <button className="btn btn-p grow" onClick={() => set({ view: 'summary', rest: null })}>Završi</button>}
-        </div>
-      </main>
-      <RestBar />
-    </>);
-  } else if (s.view === 'summary') {
-    const el = w.startedAt ? now - w.startedAt : 0, sets = w.ex.reduce((a, x) => a + x.rows.filter(r => r.done).length, 0);
-    const cell = WEEKS[w.wn - 1][w.day].cell;
-    const save = () => {
-      const item = { ts: Date.now(), name: 'Tjedan ' + w.wn + ' · Dan ' + (w.day + 1), date: today(), dur: mmss(el), sets, cell, rows: sheetRows(w), synced: false, err: '' };
+    const toggle = k => {
+      const r = e.rows[k];
+      if (r.skipped) { say('Set ' + (k + 1) + ' is skipped. Undo it from the ⋯ menu.'); return; }
+      const will = !r.done, wv = num(r.w) || 0; let pr = null;
+      if (will) unlockAudio();
       set(p => {
-        const done = { ...p.done, [dayKey(w.wn, w.day)]: true }, log = updateLog(p.log, w, today()), nx = nextDay(w.wn, w.day, done);
+        const ex = p.wk.ex.map(y => structuredClone(y)), x = ex[ci]; x.rows[k].done = will;
+        let newPrs = p.wk.newPrs || [];
+        if (will && isKg && best != null && wv > best && wv > (x.prBest || 0)) { pr = wv; x.prBest = wv; newPrs = newPrs.filter(q => q.ex !== sd.base).concat([{ ex: sd.base + (sd.side ? ' (' + sd.side[0] + ')' : ''), val: wv + ' kg' }]); }
+        const restSec = x.restSel || x.rest;
+        return { wk: { ...p.wk, ex, newPrs, startedAt: p.wk.startedAt || (will ? Date.now() : null) }, rest: will ? { endAt: Date.now() + restSec * 1000, dur: restSec * 1000 } : p.rest };
+      });
+      try { will && navigator.vibrate && navigator.vibrate(35); } catch { /* none */ }
+      setTimeout(() => say(pr ? 'New personal best: ' + sd.base + ' ' + pr + ' kg' : will ? 'Set ' + (k + 1) + ' done · ' + (r.reps || 0) + (e.kind === 'sec' ? ' s' : ' reps') + (isKg ? ' × ' + wv + ' kg' : '') : 'Set ' + (k + 1) + ' marked as not done', !!pr), 0);
+    };
+    const rs = s.rest, running = rs && rs.endAt > now, over = rs && rs.endAt <= now;
+    const restSel = e.restSel || e.rest, presets = [60, 90, 120, 180], isCustom = !!e.restCustom || !presets.includes(restSel);
+    const ringOff = rs ? (364.4 * (1 - Math.max(0, Math.min(1, (rs.endAt - now) / (rs.dur || 1))))).toFixed(1) : 0;
+    const queue = w.ex.map((x, i) => i).slice(ci + 1).concat(w.ex.map((x, i) => i).slice(0, ci)).filter(i => !finishedEx(w.ex[i]));
+    const nIdx = queue.length ? queue[0] : null, openHere = finishedEx(e) ? 0 : left;
+    const vid = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(sd.base.replace(/\(.*?\)/g, '').trim() + ' exercise');
+    const repsSpan = !isKg ? { gridColumn: 'span 2' } : {};
+    screen = (<>
+      <TopBar left={<BackBtn label="Exercises" onClick={() => go('workout')} />} center={<><div style={{ fontSize: 17, fontWeight: 700 }}>Dan {w.day + 1}</div><div className="muted" style={{ fontSize: 14, whiteSpace: 'nowrap' }}>{progress}</div></>}
+        right={<div className="clockpill"><span className="dot8" style={{ background: w.startedAt ? '#30D158' : '#4A4A4E' }} /><span className="num" style={{ fontSize: 20, lineHeight: 1 }}>{mmss(elapsed)}</span></div>} />
+      <div className={'scroll ' + (ui.navN % 2 ? 'scrA' : 'scrB')} style={{ gap: 12 }} key={'ex' + ci}>
+        <a className="media" href={vid} target="_blank" rel="noreferrer">
+          <div className="playring"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg></div>
+          <div style={{ fontSize: 17, fontWeight: 600 }}>Watch how it's done</div><div style={{ fontSize: 14, color: '#6B6B70' }}>Opens YouTube search for this exercise</div>
+        </a>
+        <div>
+          <div className="disp" style={{ fontSize: 34 }}>{sd.base}</div>
+          {sd.side && <div className="sidetag big">{sd.side}</div>}
+          {e.painNote && <div style={{ fontSize: 14, color: '#FF9F0A', marginTop: 4 }}>Last time you skipped this for pain or discomfort.</div>}
+          <div className="muted" style={{ fontSize: 15, marginTop: 4 }}>How: {e.how}</div>
+        </div>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn grow iconbtn" onClick={() => setUi(u => ({ ...u, sheet: 'skip' }))}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 5l9 7-9 7zM19 5v14" /></svg>{e.skipped ? 'Undo skip' : 'Skip exercise'}</button>
+        </div>
+        {e.variant !== null && <div className="col6"><div className="lbl">Variant</div><div className="row" style={{ gap: 6 }}>{['tuck', 'one leg', 'both'].map(v => <button key={v} className={'chip grow' + (e.variant === v ? ' chip-on' : '')} onClick={() => setEx(ci, x => { x.variant = x.variant === v ? '' : v; return x; })}>{v}</button>)}</div></div>}
+        {isKg && <div className="grid2" style={{ gap: 8 }}>
+          <div className="card" style={{ padding: '10px 12px' }}><div className="lbl">Previous</div><div className="num" style={{ fontSize: 30 }}>{e.prev?.w != null ? e.prev.w + ' kg' : 'None'}</div><div className="muted" style={{ fontSize: 14 }}>{e.prev ? 'reps ' + e.prev.reps.join(', ') : 'First time'}</div></div>
+          <div className="card" style={{ padding: '10px 12px', borderColor: '#FF2B4A' }}><div className="lbl">Program</div><div className="num" style={{ fontSize: 30 }}>{e.planW} kg</div><div style={{ fontSize: 14 }}>{e.base} × {e.rows[0]?.reps ?? ''} · last set yellow</div></div>
+        </div>}
+
+        <div className="card col6" style={{ padding: 12 }}>
+          <div className="row between" style={{ padding: '0 2px 4px' }}><div className="lbl">Sets</div><div className="muted" style={{ fontSize: 14 }}>{left === 0 ? 'All sets logged' : left + ' of ' + e.rows.length + ' sets left'}</div></div>
+          <div className="setgrid sethead"><span>SET</span><span style={repsSpan}>{e.kind === 'sec' ? 'SECONDS' : 'REPS'}</span>{isKg && <span>KG</span>}<span>DONE</span><span /></div>
+          {e.rows.map((r, k) => {
+            const lastSet = isKg && k === e.rows.length - 1 && k >= 1;
+            const hint = isKg ? (k >= e.base ? 'extra set' : lastSet ? 'last set' : e.prev && k === 0 ? 'last time ' + e.prev.w : 'from program') : e.plan[k] ? 'target ' + e.plan[k] : '';
+            return (<div key={k}>
+              <div className={'setgrid setrow' + (r.done ? ' rowon' : '')} style={r.skipped ? { opacity: 0.5, background: '#121212' } : { background: r.done ? '#262628' : '#1C1C1E' }}>
+                <div className="num" style={{ fontSize: 22, color: '#A6A6AB', textAlign: 'center' }}>{k + 1}</div>
+                <div style={repsSpan}><input aria-label={'Set ' + (k + 1) + ' reps'} className="setin" style={r.done ? { borderColor: '#4A4A4E', background: '#262628' } : {}} inputMode="numeric" value={r.reps} onChange={ev => { const v = ev.target.value.replace(/[^0-9]/g, '').slice(0, 3); setEx(ci, x => { x.rows[k].reps = v; return x; }); }} /><div className="hint">{isKg ? 'target ' + String(e.plan[Math.min(k, e.plan.length - 1)] || '').replace(' reps', '') : hint}</div></div>
+                {isKg && <div><input aria-label={'Set ' + (k + 1) + ' weight'} className="setin" style={r.done ? { borderColor: '#4A4A4E', background: '#262628' } : lastSet ? { borderColor: '#FFD600' } : {}} inputMode="decimal" value={r.w}
+                  onFocus={() => { focusW.current = r.w; }}
+                  onChange={ev => { const v = ev.target.value.replace(',', '.').replace(/[^0-9.]/g, '').slice(0, 6); setEx(ci, x => { x.rows[k].w = v; return x; }); }}
+                  onBlur={ev => { const v = ev.target.value, from = focusW.current; focusW.current = null; if (from != null && String(from) !== String(v)) commitW(k, v, from); }} />
+                  <div className="hint" style={lastSet || k >= e.base ? { color: '#FF9F0A', fontWeight: 600 } : {}}>{hint}</div></div>}
+                <button className={'tick' + (r.done ? ' on' : '')} aria-label={r.done ? 'Set ' + (k + 1) + ' done. Tap to undo' : 'Mark set ' + (k + 1) + ' done'} onClick={() => toggle(k)}><Tick /></button>
+                <button className="morebtn" aria-label={'More actions for set ' + (k + 1)} onClick={() => setUi(u => ({ ...u, sheet: 'setmore', setMore: k }))}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg></button>
+              </div>
+              {r.skipped && <div className="muted" style={{ fontSize: 14, padding: '0 0 4px 44px' }}>Set {k + 1} skipped · saved in history</div>}
+            </div>);
+          })}
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn btn-g" onClick={() => setEx(ci, x => { const l = x.rows[x.rows.length - 1]; x.rows.push({ w: l.w, reps: l.reps, done: false, manual: false }); return x; })}>+ Add set</button>
+            {isKg && <button className="btn" style={{ borderStyle: 'dashed', borderColor: '#FF9F0A', color: '#FF9F0A' }} onClick={() => { const l = e.rows[e.rows.length - 1], n = (num(l.w) || 0) + 5; setEx(ci, x => { x.rows.push({ w: fmt(n), reps: l.reps, done: false, manual: true }); return x; }); say('Added a set at ' + fmt(n) + ' kg'); }}>Felt easy? +5 kg set</button>}
+          </div>
+        </div>
+
+        <div className={'card col10' + (over ? ' restover' : '')} style={over ? { background: '#262628', borderColor: '#FFD600' } : running ? { borderColor: '#FF2B4A' } : {}}>
+          <div className="row between baseline"><div className="lbl" style={over ? { color: '#FF9F0A' } : {}}>Rest between sets</div><div className="muted" style={{ fontSize: 14 }}>Program: {fmtRest(e.rest)}</div></div>
+          {!rs && <>
+            <div className="grid5" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>{presets.map(sec => <button key={sec} className={'chip' + (!isCustom && sec === restSel ? ' chip-on' : '')} style={{ padding: 0 }} onClick={() => setEx(ci, x => { x.restSel = sec; x.restCustom = false; return x; })}>{fmtRest(sec)}</button>)}
+              <button className={'chip' + (isCustom ? ' chip-on' : '')} style={{ padding: 0 }} onClick={() => setEx(ci, x => { x.restCustom = true; x.restSel = restSel; return x; })}>Custom</button></div>
+            {isCustom && <div className="custombox"><button className="step wide" aria-label="15 seconds less" onClick={() => setEx(ci, x => { x.restCustom = true; x.restSel = Math.max(15, restSel - 15); return x; })}>−15 s</button><div className="num" style={{ fontSize: 34 }}>{fmtRest(restSel)}</div><button className="step wide" aria-label="15 seconds more" onClick={() => setEx(ci, x => { x.restCustom = true; x.restSel = Math.min(600, restSel + 15); return x; })}>+15 s</button></div>}
+            <button className="btn btn-p" onClick={() => { unlockAudio(); set({ rest: { endAt: Date.now() + restSel * 1000, dur: restSel * 1000 } }); }}>Start {fmtRest(restSel)} rest</button>
+          </>}
+          {running && <>
+            <div className="row between">
+              <button className="step" style={{ width: 56 }} onClick={() => set(p => ({ rest: { ...p.rest, endAt: Math.max(Date.now() + 1000, p.rest.endAt - 15000) } }))}>−15</button>
+              <div className="ringwrap">
+                <svg width="132" height="132" viewBox="0 0 132 132" aria-hidden="true" style={{ position: 'absolute', inset: 0, transform: 'rotate(-90deg)' }}><circle cx="66" cy="66" r="58" fill="none" stroke="#262628" strokeWidth="10" /><circle className="ringfg" cx="66" cy="66" r="58" fill="none" stroke={rs.endAt - now <= 5000 ? '#FFD600' : '#FF2B4A'} strokeWidth="10" strokeLinecap="round" strokeDasharray="364.4" style={{ strokeDashoffset: ringOff }} /></svg>
+                <div className={'num restnum' + (rs.endAt - now <= 5000 ? ' pulse' : '')} style={{ fontSize: 40, lineHeight: 1, position: 'relative' }}>{mmss(rs.endAt - now)}</div>
+              </div>
+              <button className="step" style={{ width: 56 }} onClick={() => set(p => ({ rest: { ...p.rest, endAt: p.rest.endAt + 15000, dur: Math.max(p.rest.dur || 0, p.rest.endAt + 15000 - Date.now()) } }))}>+15</button>
+            </div>
+            <button className="btn" onClick={() => set({ rest: null })}>Stop rest, I'm ready</button>
+          </>}
+          {over && <div className="row between"><div style={{ fontWeight: 700, color: '#FF9F0A' }}>Rest over. Next set!</div><button className="btn btn-g" onClick={() => set({ rest: null })}>OK</button></div>}
+        </div>
+
+        {!ui.effOpen ? <button className="btn row between" style={{ textAlign: 'left' }} onClick={() => setUi(u => ({ ...u, effOpen: true }))}><span>Effort (RPE / RIR)</span><span className="muted" style={{ fontWeight: 500, fontSize: 15 }}>{e.effort ? 'RPE ' + e.effort + ' · RIR ' + (10 - e.effort) : 'Not logged'} ›</span></button>
+          : <div className="card col10">
+            <div className="row between"><div className="lbl">Effort on your hardest set</div><button className="btn btn-g" onClick={() => setUi(u => ({ ...u, effOpen: false }))}>Done</button></div>
+            <div className="row" style={{ gap: 6 }}>{['RPE', 'RIR'].map(m => <button key={m} className={'chip' + (ui.effMode === m ? ' chip-on' : '')} onClick={() => setUi(u => ({ ...u, effMode: m }))}>{m}</button>)}</div>
+            <div className="grid5">{[6, 7, 8, 9, 10].map(v => <button key={v} className={'chip' + (e.effort === v ? ' chip-on' : '')} style={{ padding: 0, fontSize: 17 }} onClick={() => setEx(ci, x => { x.effort = x.effort === v ? null : v; return x; })}>{ui.effMode === 'RPE' ? v : v === 6 ? '4+' : 10 - v}</button>)}</div>
+            <div className="muted" style={{ fontSize: 14 }}>{e.effort ? (ui.effMode === 'RPE' ? 'RPE ' + e.effort : 'RIR ' + (10 - e.effort)) + ': ' + RPE_TEXT[e.effort] : ui.effMode === 'RPE' ? 'RPE: how hard your hardest set felt, from 6 (easy) to 10 (max).' : 'RIR: reps in reserve, how many more reps you could have done.'}</div>
+          </div>}
+
+        {ui.noteOpen ? <div className="card col10">
+          <label className="lbl" htmlFor="exnote">Note for this exercise</label>
+          <textarea id="exnote" className="in" rows="4" autoFocus placeholder="e.g. left shoulder felt tight, use the narrow grip next time" value={ui.noteDraft} onChange={ev => setUi(u => ({ ...u, noteDraft: ev.target.value }))} style={{ fontSize: 17, lineHeight: 1.4, resize: 'vertical' }} />
+          <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}><button className="btn" onClick={() => setUi(u => ({ ...u, noteOpen: false }))}>Cancel</button><button className="btn btn-p" onClick={() => { const v = ui.noteDraft.trim(); setEx(ci, x => { x.note = v; return x; }); setUi(u => ({ ...u, noteOpen: false })); if (v) say('Note saved'); }}>Save note</button></div>
+        </div> : e.note ? <div className="card row between" style={{ alignItems: 'flex-start', gap: 10, padding: '12px 14px' }}><div><div className="lbl" style={{ marginBottom: 4 }}>Note</div><div style={{ fontSize: 17, whiteSpace: 'pre-line' }}>{e.note}</div></div><button className="btn btn-g" onClick={() => setUi(u => ({ ...u, noteOpen: true, noteDraft: e.note }))}>Edit</button></div>
+          : <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setUi(u => ({ ...u, noteOpen: true, noteDraft: '' }))}>+ Add note</button>}
+      </div>
+      <div className="nextbar">
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="lbl">Exercise {ci + 1} of {w.ex.length}</div>
+          <div className="ellip" style={{ fontWeight: 700, fontSize: 17 }}>{sd.base}{sd.side ? ' · ' + sd.side : ''}</div>
+          <div style={{ fontSize: 14, ...(openHere === 0 ? { color: '#30D158', fontWeight: 600 } : { color: '#A6A6AB' }) }}>{e.skipped ? 'Skipped' : e.rows.filter(r => r.done).length + ' of ' + e.rows.length + ' sets done'}</div>
+        </div>
+        {nIdx != null ? <button className="btn btn-p nextbtn" onClick={() => go('exercise', { cur: nIdx })}><span className="col" style={{ minWidth: 0 }}><span style={{ fontSize: 14, fontWeight: 500, color: '#121212' }}>{nIdx < ci ? 'Next unfinished' : 'Next'}</span><span className="ellip" style={{ fontSize: 17 }}>{splitSide(w.ex[nIdx].name).base}</span></span><Chev dir="r" size={18} /></button>
+          : <button className="btn btn-w" style={{ flexShrink: 0, minHeight: 56 }} onClick={() => go('summary', { rest: null, wk: { ...w, finishedAt: Date.now() } })}>Finish workout</button>}
+      </div>
+      {ui.sheet === 'skip' && <div className="sheetbg" onClick={() => setUi(u => ({ ...u, sheet: null }))}><div className="sheet" onClick={ev => ev.stopPropagation()}>
+        <div style={{ fontSize: 20, fontWeight: 700 }}>{e.skipped ? 'Undo skip?' : 'Skip ' + sd.base + '?'}</div>
+        {e.skipped ? <button className="btn btn-p" onClick={() => { setEx(ci, x => { x.skipped = false; x.rows.forEach(r => { r.skipped = false; }); return x; }); setUi(u => ({ ...u, sheet: null })); }}>Undo skip</button>
+          : <><div className="muted" style={{ fontSize: 15 }}>Why? It is saved in your history.</div>{SKIP_REASONS.map(label => <button key={label} className="btn" onClick={() => { setEx(ci, x => { x.skipped = true; x.painNote = label === 'Pain or discomfort'; x.rows.forEach(r => { if (!r.done) r.skipped = true; }); return x; }); go('workout'); say(sd.base + ' skipped. Saved in your history.'); }}>{label}</button>)}</>}
+        <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: null }))}>Cancel</button>
+      </div></div>}
+      {ui.sheet === 'setmore' && <div className="sheetbg" onClick={() => setUi(u => ({ ...u, sheet: null }))}><div className="sheet" onClick={ev => ev.stopPropagation()}>
+        <div style={{ fontSize: 20, fontWeight: 700 }}>Set {ui.setMore + 1}</div>
+        <button className="btn" onClick={() => { const k = ui.setMore, was = e.rows[k]?.skipped; setEx(ci, x => { x.rows[k].skipped = !x.rows[k].skipped; x.rows[k].done = false; return x; }); setUi(u => ({ ...u, sheet: null })); say(was ? 'Set ' + (k + 1) + ' restored' : 'Set ' + (k + 1) + ' skipped. Saved in history.'); }}>{e.rows[ui.setMore]?.skipped ? 'Undo skip' : 'Skip this set'}</button>
+        <button className="btn" onClick={() => { const k = ui.setMore; setEx(ci, x => { x.rows.forEach((r2, j) => { if (j > k && !r2.done) { r2.w = x.rows[k].w; r2.reps = x.rows[k].reps; } }); return x; }); setUi(u => ({ ...u, sheet: null })); say('Copied to the remaining sets'); }}>Copy to remaining sets</button>
+        <button className="btn" style={{ color: '#FF2B4A' }} onClick={() => { const k = ui.setMore; if (e.rows.length <= 1) { say('An exercise needs at least one set'); return; } setEx(ci, x => { x.rows.splice(k, 1); return x; }); setUi(u => ({ ...u, sheet: null })); say('Set removed'); }}>Remove set</button>
+        <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: null }))}>Cancel</button>
+      </div></div>}
+    </>);
+  }
+  // ---------------- SUMMARY ----------------
+  else if (s.view === 'summary') {
+    const setsDone = w.ex.reduce((a, x) => a + x.rows.filter(r => r.done).length, 0), newPrs = w.newPrs || [];
+    const xpEarned = 50 + setsDone * 2 + (w.note ? 5 : 0) + newPrs.length * 10, cell = WEEKS[w.wn - 1][w.day].cell;
+    const untouched = w.ex.filter(x => !x.skipped && x.rows.every(r => !r.done && !r.skipped)).length;
+    const save = () => {
+      const d = new Date(), item = { ts: Date.now(), name: 'Tjedan ' + w.wn + ' · Dan ' + (w.day + 1), date: shortDate(d), dur: mmss(elapsed), sets: setsDone, xp: xpEarned, note: w.note, cell, rows: sheetRows(w), synced: false, err: '' };
+      set(p => {
+        const done = { ...p.done, [dayKey(w.wn, w.day)]: true }, log = updateLog(p.log, w, shortDate(d)), nx = nextDay(w.wn, w.day, done);
         const drafts = { ...p.drafts }; delete drafts[dayKey(w.wn, w.day)];
         const k = dayKey(nx.wn, nx.d), wk = drafts[k] || makeWorkout(nx.wn, nx.d, log); delete drafts[k];
-        return { history: [item, ...p.history].slice(0, 200), done, log, drafts, wk, wn: nx.wn, day: nx.d, view: 'home', cur: 0, rest: null };
+        const prs = newPrs.map(q => ({ ...q, when: shortDate(d) })).concat(p.prs).slice(0, 10);
+        return { history: [item, ...p.history].slice(0, 300), done, log, drafts, wk, wn: nx.wn, day: nx.d, prs, xp: p.xp + xpEarned, view: 'home', cur: 0, rest: null };
       });
-      setToast('Spremljeno. Upisujem u tablicu...');
+      say('Saved · +' + xpEarned + ' XP · writing to your Sheet…', true);
       postToSheet(s.settings, item)
-        .then(() => { set(p => ({ history: p.history.map(h => (h.ts === item.ts ? { ...h, synced: true, err: '' } : h)) })); setToast('Upisano u tablicu ✓'); })
-        .catch(e => { set(p => ({ history: p.history.map(h => (h.ts === item.ts ? { ...h, err: e.message } : h)) })); setToast('Nije upisano: ' + e.message); });
+        .then(() => { set(p => ({ history: p.history.map(h => (h.ts === item.ts ? { ...h, synced: true, err: '' } : h)) })); say('Written to your Google Sheet ✓', true); })
+        .catch(er => { set(p => ({ history: p.history.map(h => (h.ts === item.ts ? { ...h, err: er.message } : h)) })); say('Not written to the Sheet: ' + er.message); });
     };
-    body = (<>
-      <Header left={<Back to="workout" label="Trening" />} title="SAŽETAK" />
-      <main className="pad col">
-        <div className="card row between"><div><div className="lbl">Trajanje</div><div className="num big">{mmss(el)}</div></div><div><div className="lbl">Setova</div><div className="num big">{sets}</div></div></div>
-        <div className="card col gap8">
-          <div className="row between"><span className="lbl">Napravio?</span><span className="muted small">Dotakni za promjenu</span></div>
-          {w.ex.map((x, i) => { const r = result(x), sd = splitSide(x.name); return (
-            <div key={i} className="row between"><span>{sd.base}{sd.side ? ' (' + sd.side[0] + ')' : ''}</span><button className={'pill r-' + r} onClick={() => setEx(i, y => { y.res = RES_NEXT[r]; return y; })}>{RES_LABEL[r]}</button></div>); })}
+    screen = (<>
+      <div className="scroll">
+        <div style={{ textAlign: 'center', paddingTop: 12 }}>
+          <div className="lbl rise">Workout complete</div>
+          <div className="rise disp" style={{ fontSize: 34 }}>Tjedan {w.wn} · Dan {w.day + 1}</div>
+          <div className="popin xpbadge">+{xpEarned} XP</div>
         </div>
-        <button className="btn btn-p" onClick={save}>Spremi i upiši u tablicu</button>
-        <button className="btn btn-o" onClick={() => { navigator.clipboard?.writeText(sheetText(w)).then(() => setToast('Kopirano. Zalijepi u ' + SHEET_TAB + '!' + cell), () => setToast('Kopiranje nije uspjelo')); }}>Kopiraj (rezerva, ćelija {cell})</button>
-      </main>
+        {newPrs.length > 0 && <>{Array.from({ length: 18 }, (_, k) => <div key={k} className="confetti" style={{ left: ((k * 53) % 100) + '%', background: ['#FF2B4A', '#FFD600', '#30D158', '#F2F2F2', '#FF9F0A'][k % 5], animationDelay: ((k * 7) % 10) / 10 + 's' }} />)}
+          <div className="card popin" style={{ background: '#262628', borderColor: '#FFD600', color: '#FF9F0A', textAlign: 'center' }}><div style={{ fontWeight: 700, fontSize: 18 }}>New personal best</div><div style={{ fontSize: 15 }}>{newPrs.map(q => q.ex + ' ' + q.val).join(', ')}</div></div></>}
+        <div className="rise2 grid3">
+          {[[mmss(elapsed), 'duration'], [setsDone, 'sets done'], [newPrs.length, 'new PRs']].map(([v, l]) => <div key={l} className="card" style={{ textAlign: 'center', padding: 12 }}><div className="num" style={{ fontSize: 28 }}>{v}</div><div className="muted" style={{ fontSize: 14 }}>{l}</div></div>)}
+        </div>
+        <div className="card rise3 col6">
+          <div className="row between baseline"><div className="lbl">Napravio?</div><div className="muted" style={{ fontSize: 14 }}>Tap a result to change it</div></div>
+          {w.ex.map((x, i) => { const r = result(x), sd = splitSide(x.name), fin = x.rows.filter(q => q.done).slice(-1)[0];
+            return <div key={i} className="row between" style={{ gap: 8, minHeight: 44 }}><span style={{ minWidth: 0 }}>{sd.base}{sd.side ? ' (' + sd.side[0] + ')' : ''}</span><button className="pill big" style={RES_BADGE[r]} aria-label={'Result ' + RES_LABEL[r] + '. Tap to change'} onClick={() => setEx(i, y => { y.res = RES_NEXT[r]; return y; })}>{RES_LABEL[r]}{fin ? ' · ' + (x.kind === 'kg' ? fin.w : fin.reps) : ''}</button></div>; })}
+        </div>
+        <div className="card col10">
+          <div className="lbl">Google Sheet</div>
+          <div style={{ fontSize: 15, color: '#C7C7CC' }}>{s.settings.url ? <>Save writes this day to tab <b>{SHEET_TAB}</b> from cell <b>{cell}</b>. Every row is checked by exercise name first.</> : <>Sheet sync is not set up. Copy and paste into tab <b>{SHEET_TAB}</b>, cell <b>{cell}</b>.</>}</div>
+          <button className="btn" onClick={() => { const t = sheetText(w); navigator.clipboard?.writeText(t).then(() => say('Copied. Paste it in ' + SHEET_TAB + ', cell ' + cell), () => setUi(u => ({ ...u, copied: t }))); }}>Copy results</button>
+          {ui.copied && <><label className="lbl" htmlFor="exptxt">Copy didn't work here. Select this text and copy it</label><textarea id="exptxt" className="in" rows="4" readOnly value={ui.copied} style={{ fontSize: 14 }} /></>}
+        </div>
+        {untouched > 0 && <div className="card" style={{ borderColor: '#FF9F0A', fontSize: 15 }}>{untouched} exercises were never opened. They are saved as NE.</div>}
+        <label className="lbl" htmlFor="wknote">Workout note</label>
+        <textarea id="wknote" className="in" rows="3" placeholder="How did it go?" value={w.note} onChange={ev => set(p => ({ wk: { ...p.wk, note: ev.target.value } }))} />
+        <button className="btn btn-p" onClick={save}>Save and close</button>
+        <button className="btn btn-g" onClick={() => go('workout', { wk: { ...w, finishedAt: null } })}>Back to workout</button>
+      </div>
     </>);
-  } else if (s.view === 'history') {
-    body = (<>
-      <Header left={<Back to="home" label="Home" />} title="POVIJEST" />
-      <main className="pad col">
-        {!s.history.length && <div className="muted">Još nema spremljenih treninga.</div>}
-        {s.history.map(h => (
-          <div key={h.ts} className="card col gap8">
-            <div className="row between"><b>{h.name}</b><span className="muted small">{h.date}</span></div>
-            <div className="muted small">{h.dur} · {h.sets} setova · ćelija {h.cell}</div>
-            {h.synced ? <div className="ok small">Upisano u tablicu ✓</div> : <div className="warn small">Nije upisano{h.err ? ': ' + h.err : ''}</div>}
-            {!h.synced && <button className="btn btn-o" onClick={() => syncPending()}>Pokušaj ponovno</button>}
-          </div>
-        ))}
-      </main>
+  }
+  // ---------------- HISTORY ----------------
+  else if (s.view === 'history') {
+    const pend = s.history.filter(h => !h.synced).length;
+    screen = (<>
+      <div className="scroll">
+        <div className="disp" style={{ fontSize: 34, paddingTop: 4 }}>History</div>
+        {pend > 0 && <div className="card row between" style={{ borderColor: '#FF9F0A' }}><span>{pend} not in the Sheet yet</span><button className="btn btn-g" onClick={syncPending}>Retry</button></div>}
+        {!s.history.length && <div className="muted">No saved workouts yet.</div>}
+        {s.history.map(h => (<div key={h.ts} className="card col6">
+          <div className="row between"><span style={{ fontWeight: 700 }}>{h.name}</span><span className="muted" style={{ fontSize: 14 }}>{h.date}</span></div>
+          <div className="muted" style={{ fontSize: 14 }}>{h.dur} · {h.sets} sets{h.xp ? ' · +' + h.xp + ' XP' : ''}</div>
+          {h.note && <div style={{ fontSize: 15 }}>{h.note}</div>}
+          <div style={{ fontSize: 14, color: h.synced ? '#30D158' : '#FF9F0A' }}>{h.synced ? 'In the Sheet ✓ (' + SHEET_TAB + ' ' + h.cell + ')' : 'Not in the Sheet' + (h.err ? ': ' + h.err : '')}</div>
+        </div>))}
+      </div>
+      <Nav />
     </>);
-  } else {
+  }
+  // ---------------- SETTINGS ----------------
+  else {
     const st = s.settings;
-    body = (<>
-      <Header left={<Back to="home" label="Home" />} title="POSTAVKE" />
-      <main className="pad col">
-        <div className="card col gap8">
-          <div className="lbl">Upis u Google tablicu</div>
-          <label className="col gap4"><small>Apps Script URL</small><input className="in wide" value={st.url} placeholder="https://script.google.com/macros/s/.../exec" onChange={e => set({ settings: { ...st, url: e.target.value.trim() } })} /></label>
-          <label className="col gap4"><small>Ključ (token)</small><input className="in wide" value={st.token} onChange={e => set({ settings: { ...st, token: e.target.value.trim() } })} /></label>
-          <button className="btn btn-o" onClick={() => postToSheet(st, { cell: 'PING', rows: [] }).then(() => setToast('Veza radi ✓'), e => setToast('Ne radi: ' + e.message))}>Provjeri vezu</button>
-          <div className="muted small">Sprema se samo na ovom mobitelu.</div>
+    screen = (<>
+      <div className="scroll">
+        <div className="disp" style={{ fontSize: 34, paddingTop: 4 }}>Settings</div>
+        <div className="card col10">
+          <div className="lbl">Google Sheet sync</div>
+          <label className="col6"><span className="muted" style={{ fontSize: 14 }}>Apps Script web app URL</span><input className="in" value={st.url} placeholder="https://script.google.com/macros/s/…/exec" onChange={ev => set({ settings: { ...st, url: ev.target.value.trim() } })} /></label>
+          <label className="col6"><span className="muted" style={{ fontSize: 14 }}>Key (token)</span><input className="in" value={st.token} onChange={ev => set({ settings: { ...st, token: ev.target.value.trim() } })} /></label>
+          <button className="btn" onClick={() => postToSheet(st, { cell: 'PING', rows: [] }).then(() => say('Connection works ✓', true), er => say('Not working: ' + er.message))}>Test connection</button>
+          <div className="muted" style={{ fontSize: 14 }}>Saved on this phone only.</div>
         </div>
-      </main>
+        <div className="card row between"><div style={{ fontWeight: 600 }}>Rest timer sound</div><div className="row" style={{ gap: 6 }}>{['Beep', 'Off'].map(l => <button key={l} className={'chip' + (st.sound === l ? ' chip-on' : '')} onClick={() => set({ settings: { ...st, sound: l } })}>{l}</button>)}</div></div>
+      </div>
+      <Nav />
     </>);
   }
 
-  return <div className="app">{body}{toast && <div className="toast">{toast}</div>}</div>;
+  return (
+    <div className="ph">
+      {toast && <div key={toast.id} className="toastin toast" style={{ border: '1px solid ' + (toast.warm ? '#FFD600' : '#4A4A4E') }}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" style={{ flexShrink: 0 }}><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3" /></svg>
+        <div style={{ fontWeight: 600, fontSize: 17 }}>{toast.text}</div>
+      </div>}
+      {screen}
+    </div>
+  );
 }
