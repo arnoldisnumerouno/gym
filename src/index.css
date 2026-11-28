@@ -99,3 +99,4 @@ a{color:#FF2B4A}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}.confetti{display:none}}
 .tag{font-size:14px;background:#262628;color:#30D158;padding:4px 10px;border-radius:99px;font-weight:600}
 button.card{font-family:inherit;width:100%}
+.linkrow{all:unset;cursor:pointer;flex:1;min-height:48px;display:flex;flex-direction:column;justify-content:center}
