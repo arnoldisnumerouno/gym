@@ -1,0 +1,88 @@
+// Pure workout logic (no React), so it can be tested with node.
+import PROGRAM from './program.json' with { type: 'json' };
+
+export const WEEKS = PROGRAM; // WEEKS[w-1][d] = { cell, rows: ['Korekcijske' | [name, how, rest, sets[], variant?]] }
+export const WEEK_NAMES = ['Snaga', 'Volumen', 'Snaga', 'Volumen', 'Deload'];
+export const SHEET_TAB = 'Ciklus 1';
+
+export const dayKey = (wn, d) => wn + '_' + d;
+export const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; };
+export const fmt = n => String(Math.round(n * 100) / 100);
+
+export function parseSet(t) {
+  let m = t.match(/^([\d.]+) kg x (\d+)$/);
+  if (m) return { kind: 'kg', w: m[1], reps: m[2], label: m[2] + ' reps' };
+  m = t.match(/^(\d+) sek/);
+  if (m) return { kind: 'sec', w: '', reps: m[1], label: t.replace('sek', 's') };
+  m = t.match(/^(\d+)/);
+  return { kind: 'reps', w: '', reps: m ? m[1] : '', label: t };
+}
+
+export function splitSide(name) {
+  const m = String(name).match(/^(.*) - (LIJEVA|DESNA)$/);
+  return m ? { base: m[1], side: m[2] === 'LIJEVA' ? 'Lijeva' : 'Desna' } : { base: name, side: '' };
+}
+
+export function makeWorkout(wn, d, log = {}) {
+  const D = WEEKS[wn - 1][d];
+  const ex = [];
+  let sec = '';
+  D.rows.forEach(r => {
+    if (typeof r === 'string') { sec = r; return; }
+    const sets = r[3].map(parseSet);
+    const prev = log[r[0]] || null;
+    ex.push({
+      name: r[0], how: r[1], sec, kind: sets[0].kind, rest: Math.round((parseFloat(r[2]) || 1) * 60),
+      plan: sets.map(s => s.label), planW: sets[0].kind === 'kg' ? sets[0].w : null, base: sets.length,
+      variant: r[4] === 'lsit' ? '' : null, prev, res: null,
+      rows: sets.map(s => ({ w: s.w, reps: s.reps, done: false, manual: false })),
+    });
+  });
+  ex.forEach((x, i) => { const s = splitSide(x.name); if (s.side === 'Lijeva') x.pair = ex.findIndex(y => y.name === s.base + ' - DESNA'); });
+  return { wn, day: d, startedAt: null, ex, note: '' };
+}
+
+// Napravio? rule: NE if nothing done or last weight below plan; POVECAO if extra set or last weight above plan; else DA.
+export function autoResult(x) {
+  const done = x.rows.filter(r => r.done);
+  if (!done.length) return 'NE';
+  if (x.kind === 'kg') {
+    const last = num(done[done.length - 1].w), plan = num(x.planW);
+    if (done.length > x.base) return 'POVECAO';
+    if (last != null && plan != null && last > plan) return 'POVECAO';
+    if (last != null && plan != null && last < plan) return 'NE';
+  }
+  return done.length >= x.base ? 'DA' : 'NE';
+}
+export const result = x => x.res || autoResult(x);
+
+// Rows for the Sheet, starting at the day's KOREKCIJSKE row: 5 set columns + Napravio?, and the exercise name for a safety check.
+export function sheetRows(w) {
+  const D = WEEKS[w.wn - 1][w.day];
+  let i = 0;
+  return D.rows.map(r => {
+    if (typeof r === 'string') return { name: null, values: ['', '', '', '', '', ''] };
+    const x = w.ex[i++];
+    const v = x.rows.slice(0, 5).map(q => (q.done ? (x.kind === 'kg' ? num(q.w) ?? q.w : num(q.reps) ?? q.reps) : ''));
+    while (v.length < 5) v.push('');
+    if (x.variant) v[4] = v[4] || x.variant;
+    return { name: x.name, values: [...v, result(x)] };
+  });
+}
+export const sheetText = w => sheetRows(w).map(r => r.values.join('\t')).join('\n');
+
+export function nextDay(wn, d, done) {
+  for (let k = 1; k <= 4; k++) { const dd = (d + k) % 4; if (!done[dayKey(wn, dd)]) return { wn, d: dd }; }
+  return wn < 5 ? { wn: wn + 1, d: 0 } : { wn, d: (d + 1) % 4 };
+}
+
+export function updateLog(log, w, date) {
+  const out = { ...log };
+  w.ex.forEach(x => {
+    const dn = x.rows.filter(r => r.done); if (!dn.length) return;
+    const ws = dn.map(r => num(r.w)).filter(n => n != null), old = out[x.name] || {};
+    const top = ws.length ? Math.max(...ws) : null;
+    out[x.name] = { w: x.kind === 'kg' ? num(dn[dn.length - 1].w) : null, reps: dn.map(r => r.reps), best: top != null ? Math.max(top, old.best || 0) : old.best ?? null, date };
+  });
+  return out;
+}

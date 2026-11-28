@@ -1,0 +1,20 @@
+import fs from 'fs';
+import { makeWorkout, sheetRows, WEEKS } from '../src/logic.js';
+const sheet = JSON.parse(fs.readFileSync('test/sheet.json')).rows.map(r => r.slice());
+const writes = [];
+const SpreadsheetApp = { getActive: () => ({ getSheetByName: n => n === 'Ciklus 1' ? {
+  getRange: (r, c, nr, nc) => ({ getValues: () => Array.from({ length: nr }, (_, i) => [(sheet[r - 1 + i] || [''])[0]]), setValues: v => writes.push([r, c, v]) }) } : null }) };
+const ContentService = { createTextOutput: s => ({ s, setMimeType() { return JSON.parse(s); } }), MimeType: { JSON: 1 } };
+const code = fs.readFileSync('apps-script/Code.gs', 'utf8').replace("'PASTE_TOKEN_HERE'", "'t'");
+const doPost = new Function('SpreadsheetApp', 'ContentService', code + '; return doPost;')(SpreadsheetApp, ContentService);
+let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const w = makeWorkout(2, 2); w.ex.forEach(x => x.rows.forEach(q => q.done = true));
+const body = { token: 't', tab: 'Ciklus 1', cell: WEEKS[1][2].cell, rows: sheetRows(w) };
+let r = doPost({ postData: { contents: JSON.stringify(body) } });
+ok(r.ok && r.written === w.ex.length, 'T2 Dan 3 written ' + JSON.stringify(r));
+ok(writes.every(([row, col]) => col === 7 && sheet[row - 1][0] && !String(sheet[row - 1][0]).startsWith("'--")), 'writes only exercise rows, column G');
+ok(writes[0][2][0].length === 6, '6 values per row');
+r = doPost({ postData: { contents: JSON.stringify({ ...body, cell: 'G10' }) } }); ok(!r.ok && /ocekivano/.test(r.error), 'wrong cell refused: ' + r.error);
+r = doPost({ postData: { contents: JSON.stringify({ ...body, token: 'x' }) } }); ok(!r.ok, 'wrong token refused');
+r = doPost({ postData: { contents: JSON.stringify({ token: 't', cell: 'PING' }) } }); ok(r.ok, 'ping');
+console.log(fails ? fails + ' FAILS' : 'APPS SCRIPT TESTS PASS');
