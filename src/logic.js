@@ -10,6 +10,7 @@ export const num = v => { const n = parseFloat(String(v).replace(',', '.')); ret
 export const fmt = n => String(Math.round(n * 100) / 100);
 
 export function parseSet(t) {
+  if (t && typeof t === 'object') return t;
   let m = t.match(/^([\d.]+) kg x (\d+)$/);
   if (m) return { kind: 'kg', w: m[1], reps: m[2], label: m[2] + ' reps' };
   m = t.match(/^(\d+) sek/);
@@ -18,13 +19,16 @@ export function parseSet(t) {
   return { kind: 'reps', w: '', reps: m ? m[1] : '', label: t };
 }
 
+const SIDE_LABEL = { LIJEVA: 'Lijeva', DESNA: 'Desna', RIGHT: 'Right', LEFT: 'Left' };
+export const isFollower = side => side === 'Desna' || side === 'Left';
+export const isLead = side => side === 'Lijeva' || side === 'Right';
 export function splitSide(name) {
-  const m = String(name).match(/^(.*) - (LIJEVA|DESNA)$/);
-  return m ? { base: m[1], side: m[2] === 'LIJEVA' ? 'Lijeva' : 'Desna' } : { base: name, side: '' };
+  const m = String(name).match(/^(.*) - (LIJEVA|DESNA|RIGHT|LEFT)$/);
+  return m ? { base: m[1], side: SIDE_LABEL[m[2]] } : { base: name, side: '' };
 }
 
-export function makeWorkout(wn, d, log = {}) {
-  const D = WEEKS[wn - 1][d];
+export function makeWorkout(wn, d, log = {}, weeks = WEEKS) {
+  const D = weeks[wn - 1][d];
   const ex = [];
   let sec = '';
   D.rows.forEach(r => {
@@ -34,11 +38,11 @@ export function makeWorkout(wn, d, log = {}) {
     ex.push({
       name: r[0], how: r[1], sec, kind: sets[0].kind, rest: Math.round((parseFloat(r[2]) || 1) * 60),
       plan: sets.map(s => s.label), planW: sets[0].kind === 'kg' ? sets[0].w : null, base: sets.length,
-      variant: r[4] === 'lsit' ? '' : null, prev, res: null,
-      rows: sets.map(s => ({ w: s.w, reps: s.reps, done: false, manual: false })),
+      variant: r[4] === 'lsit' ? '' : null, prev, res: null, meta: r[5] || null,
+      rows: sets.map(s => ({ w: s.w || (s.kind === 'kg' && prev?.w != null ? String(prev.w) : ''), reps: s.reps, done: false, manual: false })),
     });
   });
-  ex.forEach((x, i) => { const s = splitSide(x.name); if (s.side === 'Lijeva') x.pair = ex.findIndex(y => y.name === s.base + ' - DESNA'); });
+  ex.forEach((x, i) => { const s = splitSide(x.name); if (s.side === 'Lijeva') x.pair = ex.findIndex(y => y.name === s.base + ' - DESNA'); if (s.side === 'Right') x.pair = ex.findIndex(y => y.name === s.base + ' - LEFT'); });
   return { wn, day: d, startedAt: null, ex, note: '' };
 }
 
@@ -71,9 +75,9 @@ export function sheetRows(w) {
 }
 export const sheetText = w => sheetRows(w).map(r => r.values.join('\t')).join('\n');
 
-export function nextDay(wn, d, done) {
-  for (let k = 1; k <= 4; k++) { const dd = (d + k) % 4; if (!done[dayKey(wn, dd)]) return { wn, d: dd }; }
-  return wn < 5 ? { wn: wn + 1, d: 0 } : { wn, d: (d + 1) % 4 };
+export function nextDay(wn, d, done, nWeeks = 5, nDays = 4) {
+  for (let k = 1; k <= nDays; k++) { const dd = (d + k) % nDays; if (!done[dayKey(wn, dd)]) return { wn, d: dd }; }
+  return wn < nWeeks ? { wn: wn + 1, d: 0 } : { wn, d: (d + 1) % nDays };
 }
 
 export function updateLog(log, w, date) {

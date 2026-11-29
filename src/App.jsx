@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { WEEKS, WEEK_NAMES, SHEET_TAB, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, splitSide, num, fmt } from './logic.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ARNOLD, PEOPLE, makeAaron, aaronBody } from './programs.js';
+import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, splitSide, num, fmt } from './logic.js';
 
-const KEY = 'gym_v1';
 const RES_NEXT = { DA: 'NE', NE: 'POVECAO', POVECAO: 'DA' };
 const RES_LABEL = { DA: 'DA', NE: 'NE', POVECAO: 'POVEĆAO' };
 const RES_BADGE = { DA: { background: '#262628', color: '#30D158' }, NE: { background: '#262628', color: '#C7C7CC' }, POVECAO: { background: '#262628', color: '#FF9F0A' } };
@@ -11,13 +11,14 @@ const SKIP_REASONS = ['Equipment busy', 'Pain or discomfort', 'No time', "Didn't
 const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-const blank = () => ({ v: 1, sched: buildSched(iso(new Date())), wn: 1, day: 0, wk: makeWorkout(1, 0), done: {}, drafts: {}, log: {}, history: [], prs: [], xp: 0, view: 'home', cur: 0, rest: null, settings: { url: '', token: '', sound: 'Beep' } });
-function load() {
+const EMPTY_WK = { wn: 1, day: 0, ex: [], startedAt: null, note: '' };
+const blank = P => ({ v: 1, sched: buildSched(P, iso(new Date())), wn: 1, day: 0, wk: P.ready ? makeWorkout(1, 0, {}, P.weeks) : EMPTY_WK, done: {}, drafts: {}, log: {}, history: [], prs: [], xp: 0, view: 'home', cur: 0, rest: null, settings: { url: '', token: '', sound: 'Beep' } });
+function load(P) {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && s.v === 1) { const b = blank(); return { ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], xp: s.xp || 0, sched: s.sched || b.sched }; }
+    const s = JSON.parse(localStorage.getItem(P.key));
+    if (s && s.v === 1) { const b = blank(P); return { ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], xp: s.xp || 0, sched: s.sched || b.sched }; }
   } catch { /* fresh start */ }
-  return blank();
+  return blank(P);
 }
 const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const shortDate = d => DOW[d.getDay()].slice(0, 3) + ' ' + d.getDate() + '.' + (d.getMonth() + 1) + '.';
@@ -25,20 +26,21 @@ const fmtRest = sec => (sec < 60 ? sec + ' s' : sec % 60 === 0 ? sec / 60 + ' mi
 const mondayOf = d => { const m = new Date(d); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return m; };
 
 // ---- schedule: every program day has a date; Move changes dates, not the workout ----
-const ALL_KEYS = [1, 2, 3, 4, 5].flatMap(n => [0, 1, 2, 3].map(d => dayKey(n, d)));
+const range = n => Array.from({ length: n }, (_, i) => i);
+const allKeys = P => range(P.nWeeks).flatMap(i => range(P.nDays).map(d => dayKey(i + 1, d)));
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const fromIso = t => { const [y, m, d] = t.split('-').map(Number); return new Date(y, m - 1, d); };
 const addDays = (t, n) => { const d = fromIso(t); d.setDate(d.getDate() + n); return iso(d); };
 const dayDiff = (a, b) => Math.round((fromIso(b) - fromIso(a)) / 86400000);
 const niceDate = t => { const d = fromIso(t); return DOW[d.getDay()].slice(0, 3) + ' ' + d.getDate() + '.' + (d.getMonth() + 1) + '.'; };
-function buildSched(start) { // 4 days a week, every other day: +0, +2, +4, +6, next week starts 7 days later
-  const out = {}; ALL_KEYS.forEach((k, i) => { const wk = Math.floor(i / 4), d = i % 4; out[k] = addDays(start, wk * 7 + [0, 2, 4, 6][d]); }); return out;
+function buildSched(P, start) { // P.nDays a week, every other day (+0, +2, +4, ...), next week starts 7 days later
+  const out = {}; allKeys(P).forEach((k, i) => { const wk = Math.floor(i / P.nDays), d = i % P.nDays; out[k] = addDays(start, wk * 7 + P.offsets[d]); }); return out;
 }
-const keyLabel = k => { const [n, d] = k.split('_').map(Number); return { n, d, name: 'Dan ' + (d + 1), week: 'Tjedan ' + n }; };
 
 async function postToSheet(settings, item) {
   if (!settings.url || !settings.token) throw new Error('Sheet sync is not set up (Settings).');
-  const res = await fetch(settings.url, { method: 'POST', body: JSON.stringify({ token: settings.token, tab: SHEET_TAB, cell: item.cell, rows: item.rows }) });
+  const body = item.body || { tab: ARNOLD.tab, cell: item.cell, rows: item.rows };
+  const res = await fetch(settings.url, { method: 'POST', body: JSON.stringify({ token: settings.token, ...body }) });
   const j = await res.json();
   if (!j.ok) throw new Error(j.error || 'Sheet error');
   return j;
@@ -47,8 +49,26 @@ async function postToSheet(settings, item) {
 const Chev = ({ dir = 'l', size = 20 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={dir === 'l' ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} /></svg>;
 const Tick = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 
-export default function App() {
-  const [s, setS] = useState(load);
+const loadProg = () => { try { return JSON.parse(localStorage.getItem('gym_aaron_v1'))?.prog || null; } catch { return null; } };
+async function fetchProgram(settings) {
+  if (!settings.url || !settings.token) throw new Error('Fill in the URL and key first.');
+  const res = await fetch(settings.url + (settings.url.includes('?') ? '&' : '?') + 'action=program&token=' + encodeURIComponent(settings.token));
+  const j = await res.json();
+  if (!j.ok) throw new Error(j.error || 'Sheet error');
+  return j.program;
+}
+
+export default function Root() {
+  const [pid, setPid] = useState(() => { try { return localStorage.getItem('gym_person') || 'arnold'; } catch { return 'arnold'; } });
+  const onSwitch = id => { try { localStorage.setItem('gym_person', id); } catch { /* none */ } setPid(id); };
+  return <App key={pid} pid={pid} onSwitch={onSwitch} />;
+}
+
+function App({ pid, onSwitch }) {
+  const [s, setS] = useState(() => load(pid === 'aaron' ? makeAaron(loadProg()) : ARNOLD));
+  const P = useMemo(() => (pid === 'aaron' ? makeAaron(s.prog) : ARNOLD), [pid, s.prog]);
+  const WEEKS = P.weeks, WEEK_NAMES = P.weekNames, SHEET_TAB = P.tab, ALL_KEYS = allKeys(P), DAYS = range(P.nDays), WKS = range(P.nWeeks).map(i => i + 1);
+  const keyLabel = k => { const [n, d] = k.split('_').map(Number); return { n, d, name: P.dayName(n, d), week: P.weekName(n) }; };
   const [now, setNow] = useState(Date.now());
   const [toast, setToast] = useState(null);
   const [ui, setUi] = useState({ sheet: null, setMore: 0, effOpen: false, effMode: 'RPE', noteOpen: false, noteDraft: '', copied: null, navN: 0 });
@@ -56,7 +76,7 @@ export default function App() {
   const set = patch => setS(p => ({ ...p, ...(typeof patch === 'function' ? patch(p) : patch) }));
   const say = (text, warm) => setToast({ text, warm, id: Date.now() });
 
-  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage full */ } }, [s]);
+  useEffect(() => { try { localStorage.setItem(P.key, JSON.stringify(s)); } catch { /* storage full */ } }, [s]); // eslint-disable-line
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t); }, []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2800); return () => clearTimeout(t); }, [toast]);
 
@@ -88,10 +108,10 @@ export default function App() {
   const openDay = (wn, d) => set(p => {
     if (wn === p.wk.wn && d === p.wk.day) return {};
     const drafts = { ...p.drafts, [dayKey(p.wk.wn, p.wk.day)]: p.wk };
-    const k = dayKey(wn, d), wk = drafts[k] || makeWorkout(wn, d, p.log); delete drafts[k];
+    const k = dayKey(wn, d), wk = drafts[k] || makeWorkout(wn, d, p.log, WEEKS); delete drafts[k];
     return { wk, wn, day: d, drafts, cur: 0, rest: null };
   });
-  const firstOpenDay = n => [0, 1, 2, 3].find(d => !s.done[dayKey(n, d)]) ?? 0;
+  const firstOpenDay = n => DAYS.find(d => !s.done[dayKey(n, d)]) ?? 0;
 
   const exState = e => {
     const dn = e.rows.filter(r => r.done).length, sk = e.rows.filter(r => r.skipped).length;
@@ -139,15 +159,16 @@ export default function App() {
   // program exercise library: one entry per exercise (sides merged)
   const LIB = (() => {
     const m = new Map();
-    WEEKS.forEach((W, wi) => W.forEach((D, d) => D.rows.forEach(r => { if (typeof r === 'string') return; const b = splitSide(r[0]).base; if (!m.has(b)) m.set(b, { name: b, how: r[1], days: new Set(), sides: !!splitSide(r[0]).side, plan: [] }); const e = m.get(b); e.days.add(d + 1); if (!splitSide(r[0]).side || splitSide(r[0]).side === 'Lijeva') e.plan.push({ wk: wi + 1, d: d + 1, sets: r[3].length, set: r[3][0] }); })));
+    WEEKS.forEach((W, wi) => W.forEach((D, d) => D.rows.forEach(r => { if (typeof r === 'string') return; const b = splitSide(r[0]).base; if (!m.has(b)) m.set(b, { name: b, how: r[1], days: new Set(), sides: !!splitSide(r[0]).side, plan: [] }); const e = m.get(b), tag = P.dayTag(wi + 1, d); e.days.add(tag); if (!splitSide(r[0]).side || isLead(splitSide(r[0]).side)) e.plan.push({ wk: wi + 1, d: tag, sets: r[3].length, set: typeof r[3][0] === 'object' ? r[3][0].label : r[3][0] }); })));
     return [...m.values()].map(e => ({ ...e, days: [...e.days].sort() }));
   })();
   const planLbl = (n, t) => { const m = String(t).match(/^([\d.]+) kg x (\d+)$/); return m ? n + ' × ' + m[2] + ' @ ' + m[1] + ' kg' : n + ' × ' + t; };
   const ytUrl = name => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(name.replace(/\(.*?\)/g, '').trim() + ' exercise');
 
   let screen;
+  const view = P.ready ? s.view : 'profile';
   // ---------------- HOME ----------------
-  if (s.view === 'home') {
+  if (view === 'home') {
     const d0 = new Date(), todayIso = iso(d0), monday = mondayOf(d0), logged = s.history.map(h => iso(new Date(h.ts)));
     const open = ALL_KEYS.filter(k => !s.done[k]).sort((a, b) => (s.sched[a] < s.sched[b] ? -1 : s.sched[a] > s.sched[b] ? 1 : ALL_KEYS.indexOf(a) - ALL_KEYS.indexOf(b)));
     const curKey = dayKey(w.wn, w.day), nextKey = w.startedAt ? curKey : open[0] || curKey, nk = keyLabel(nextKey), nDate = s.sched[nextKey];
@@ -159,7 +180,7 @@ export default function App() {
     screen = (<>
       <div className="scroll">
         <div className="row between" style={{ paddingTop: 4 }}>
-          <div><div className="lbl">{DOW[d0.getDay()] + ' ' + d0.getDate() + ' ' + MON[d0.getMonth()]}</div><div className="disp" style={{ fontSize: 34 }}>Hi, Arnold</div></div>
+          <div><div className="lbl">{DOW[d0.getDay()] + ' ' + d0.getDate() + ' ' + MON[d0.getMonth()]}</div><div className="disp" style={{ fontSize: 34 }}>Hi, {P.name}</div></div>
           <div className="streakpill"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFD600" strokeWidth="2" aria-hidden="true"><path d="M12 22c4 0 7-3 7-7 0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-5 5-5 8 0 4 3 7 7 7z" /></svg><span>{streak} wk</span></div>
         </div>
         <div className="card col12">
@@ -181,7 +202,7 @@ export default function App() {
         <div className="card col8">
           <div className="lbl">Coming up</div>
           {upcoming.map(k => { const l = keyLabel(k); return (<div key={k} className="uprow"><button className="linkrow" onClick={() => openKey(k)}><div style={{ fontWeight: 600 }}>{l.name} · {l.week}</div><div className="muted" style={{ fontSize: 14 }}>{niceDate(s.sched[k])}</div></button><button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: 'move', mvKey: k, mvTo: null }))}>Move</button></div>); })}
-          {!upcoming.length && <div className="muted" style={{ fontSize: 15, paddingTop: 8 }}>Nothing else planned. Ciklus 1 is almost done.</div>}
+          {!upcoming.length && <div className="muted" style={{ fontSize: 15, paddingTop: 8 }}>Nothing else planned. {P.title} is almost done.</div>}
         </div>
         <div className="grid2">
           <div className="card col6"><div className="lbl">Weekly streak</div><div><span className="num" style={{ fontSize: 34 }}>{streak}</span> <span className="muted">weeks</span></div><div className="muted" style={{ fontSize: 14 }}>At least one workout a week</div></div>
@@ -218,7 +239,7 @@ export default function App() {
     </>);
   }
   // ---------------- WORKOUT ----------------
-  else if (s.view === 'workout') {
+  else if (view === 'workout') {
     screen = (<>
       <div className="wkhead">
         <div className="wktop">
@@ -226,15 +247,16 @@ export default function App() {
           <button className="backbtn" style={{ gap: 6, padding: '0 8px' }} onClick={() => setUi(u => ({ ...u, sheet: 'wknote', noteDraft: w.note || '' }))}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" /></svg>Note</button>
         </div>
         <div className="row between" style={{ alignItems: 'flex-end' }}>
-          <div><div className="disp" style={{ fontSize: 34 }}>Dan {w.day + 1}</div><div className="muted" style={{ fontSize: 15 }}>{progress}</div></div>
+          <div><div className="disp" style={{ fontSize: 34 }}>{P.dayName(w.wn, w.day)}</div><div className="muted" style={{ fontSize: 15 }}>{progress}</div></div>
           <div className="num" style={{ fontSize: 40, lineHeight: 1 }}>{mmss(elapsed)}</div>
         </div>
         {!w.startedAt ? <button className="btn btn-p" onClick={() => { unlockAudio(); set(p => ({ wk: { ...p.wk, startedAt: Date.now() } })); }}>Start workout</button>
           : <button className="btn btn-o" onClick={() => go('summary', { rest: null, wk: { ...w, finishedAt: Date.now() } })}>Finish workout</button>}
       </div>
       <div className="scroll" style={{ gap: 10 }}>
-        <div className="grid5">{[1, 2, 3, 4, 5].map(n => <button key={n} className={'chip tall' + (n === w.wn ? ' chip-on' : '')} onClick={() => openDay(n, firstOpenDay(n))}><span style={{ fontWeight: 700 }}>T{n}</span><span style={{ fontSize: 12, fontWeight: 500 }}>{WEEK_NAMES[n - 1]}</span></button>)}</div>
-        <div className="grid4">{[0, 1, 2, 3].map(k => <button key={k} className={'chip tall' + (k === w.day ? ' chip-on' : '')} onClick={() => openDay(w.wn, k)}><span style={{ fontWeight: 700 }}>Dan {k + 1}</span><span style={{ fontSize: 14, fontWeight: 500 }}>{k === w.day ? (w.startedAt ? 'in progress' : 'open') : s.done[dayKey(w.wn, k)] ? 'done' : s.drafts[dayKey(w.wn, k)]?.startedAt ? 'started' : 'not done'}</span></button>)}</div>
+        <div className="grid5" style={P.nWeeks > 5 ? { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' } : {}}>{WKS.map(n => <button key={n} className={'chip tall' + (n === w.wn ? ' chip-on' : '')} onClick={() => openDay(n, firstOpenDay(n))}><span style={{ fontWeight: 700 }}>T{n}</span><span style={{ fontSize: 12, fontWeight: 500 }}>{WEEK_NAMES[n - 1]}</span></button>)}</div>
+        <div className="grid4" style={{ gridTemplateColumns: 'repeat(' + P.nDays + ', minmax(0, 1fr))' }}>{DAYS.map(k => <button key={k} className={'chip tall' + (k === w.day ? ' chip-on' : '')} onClick={() => openDay(w.wn, k)}><span style={{ fontWeight: 700 }}>{P.dayName(w.wn, k)}</span><span style={{ fontSize: 14, fontWeight: 500 }}>{k === w.day ? (w.startedAt ? 'in progress' : 'open') : s.done[dayKey(w.wn, k)] ? 'done' : s.drafts[dayKey(w.wn, k)]?.startedAt ? 'started' : 'not done'}</span></button>)}</div>
+        {P.weekNote(w.wn) && <div className="card" style={{ fontSize: 15, padding: '10px 12px' }}>{P.weekNote(w.wn)}</div>}
         <div className="muted" style={{ fontSize: 15 }}>Suggested order. Do them in any order you like.</div>
         {w.ex.map((e, i) => {
           const sd = splitSide(e.name), st = exState(e);
@@ -244,7 +266,7 @@ export default function App() {
               <div className="num" style={{ fontSize: 22, width: 24, flexShrink: 0, color: '#A6A6AB' }}>{i + 1}</div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="clamp2">{e.swap || sd.base}</div>
-                <div className="row" style={{ gap: 6, marginTop: 2, minWidth: 0 }}>{sd.side && <span className="sidetag">{sd.side}</span>}<span className="muted ellip" style={{ fontSize: 15 }}>{e.rows.length} × {e.kind === 'kg' ? e.rows[0].reps : e.plan[0]} · rest {e.restSel || e.rest} s</span></div>
+                <div className="row" style={{ gap: 6, marginTop: 2, minWidth: 0 }}>{sd.side && <span className="sidetag">{sd.side}</span>}<span className="muted ellip" style={{ fontSize: 15 }}>{e.kind === 'check' ? e.plan[0] : <>{e.rows.length} × {e.kind === 'kg' ? e.rows[0].reps : e.plan[0]} · rest {e.restSel || e.rest} s</>}</span></div>
               </div>
               <span className="pill" style={st[1]}>{st[0]}</span>
             </button>
@@ -260,13 +282,14 @@ export default function App() {
     </>);
   }
   // ---------------- EXERCISE ----------------
-  else if (s.view === 'exercise') {
+  else if (view === 'exercise') {
     const ci = Math.min(s.cur, w.ex.length - 1), e = w.ex[ci], sd = splitSide(e.name);
     const left = e.rows.filter(r => !r.done && !r.skipped).length, isKg = e.kind === 'kg';
     const best = e.prev?.best ?? null;
     const commitW = (k, v, fromRaw) => set(p => {
       const ex = p.wk.ex.map(y => structuredClone(y)), x = ex[ci], from = num(fromRaw), nv = num(v);
       x.rows[k].w = v; x.rows[k].manual = true;
+      if (from == null && nv != null) for (let j = k + 1; j < x.rows.length; j++) { const r = x.rows[j]; if (!r.done && !r.skipped && !r.manual && r.w === '') r.w = v; }
       if (from != null && nv != null && from !== nv) for (let j = k + 1; j < x.rows.length; j++) { const r = x.rows[j]; if (!r.done && !r.skipped && !r.manual && num(r.w) != null) r.w = fmt(Math.max(0, num(r.w) + nv - from)); }
       if (x.pair >= 0 && ex[x.pair]) { const R = ex[x.pair]; for (let j = k; j < Math.min(x.rows.length, R.rows.length); j++) if (!R.rows[j].done && !R.rows[j].manual) R.rows[j].w = x.rows[j].w; }
       return { wk: { ...p.wk, ex } };
@@ -281,20 +304,21 @@ export default function App() {
         let newPrs = p.wk.newPrs || [];
         if (will && isKg && best != null && wv > best && wv > (x.prBest || 0)) { pr = wv; x.prBest = wv; newPrs = newPrs.filter(q => q.ex !== sd.base).concat([{ ex: sd.base + (sd.side ? ' (' + sd.side[0] + ')' : ''), val: wv + ' kg' }]); }
         const restSec = x.restSel || x.rest;
-        return { wk: { ...p.wk, ex, newPrs, startedAt: p.wk.startedAt || (will ? Date.now() : null) }, rest: will ? { endAt: Date.now() + restSec * 1000, dur: restSec * 1000 } : p.rest };
+        return { wk: { ...p.wk, ex, newPrs, startedAt: p.wk.startedAt || (will ? Date.now() : null) }, rest: will && x.kind !== 'check' && restSec > 0 ? { endAt: Date.now() + restSec * 1000, dur: restSec * 1000 } : p.rest };
       });
       try { will && navigator.vibrate && navigator.vibrate(35); } catch { /* none */ }
-      setTimeout(() => say(pr ? 'New personal best: ' + sd.base + ' ' + pr + ' kg' : will ? 'Set ' + (k + 1) + ' done · ' + (r.reps || 0) + (e.kind === 'sec' ? ' s' : ' reps') + (isKg ? ' × ' + wv + ' kg' : '') : 'Set ' + (k + 1) + ' marked as not done', !!pr), 0);
+      setTimeout(() => say(pr ? 'New personal best: ' + sd.base + ' ' + pr + ' kg' : will && isCheck ? 'Done ✓' : will ? 'Set ' + (k + 1) + ' done · ' + (r.reps || 0) + (e.kind === 'sec' ? ' s' : ' reps') + (isKg ? ' × ' + wv + ' kg' : '') : 'Set ' + (k + 1) + ' marked as not done', !!pr), 0);
     };
     const rs = s.rest, running = rs && rs.endAt > now, over = rs && rs.endAt <= now;
     const restSel = e.restSel || e.rest, presets = [60, 90, 120, 180], isCustom = !!e.restCustom || !presets.includes(restSel);
     const ringOff = rs ? (364.4 * (1 - Math.max(0, Math.min(1, (rs.endAt - now) / (rs.dur || 1))))).toFixed(1) : 0;
     const queue = w.ex.map((x, i) => i).slice(ci + 1).concat(w.ex.map((x, i) => i).slice(0, ci)).filter(i => !finishedEx(w.ex[i]));
     const nIdx = queue.length ? queue[0] : null, openHere = finishedEx(e) ? 0 : left;
-    const vid = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(sd.base.replace(/\(.*?\)/g, '').trim() + ' exercise');
+    const vid = e.meta?.video || 'https://www.youtube.com/results?search_query=' + encodeURIComponent(sd.base.replace(/\(.*?\)/g, '').trim() + ' exercise');
+    const isCheck = e.kind === 'check';
     const repsSpan = !isKg ? { gridColumn: 'span 2' } : {};
     screen = (<>
-      <TopBar left={<BackBtn label="Exercises" onClick={() => go('workout')} />} center={<><div style={{ fontSize: 17, fontWeight: 700 }}>Dan {w.day + 1}</div><div className="muted" style={{ fontSize: 14, whiteSpace: 'nowrap' }}>{progress}</div></>}
+      <TopBar left={<BackBtn label="Exercises" onClick={() => go('workout')} />} center={<><div style={{ fontSize: 17, fontWeight: 700 }}>{P.dayName(w.wn, w.day)}</div><div className="muted" style={{ fontSize: 14, whiteSpace: 'nowrap' }}>{progress}</div></>}
         right={<div className="clockpill"><span className="dot8" style={{ background: w.startedAt ? '#30D158' : '#4A4A4E' }} /><span className="num" style={{ fontSize: 20, lineHeight: 1 }}>{mmss(elapsed)}</span></div>} />
       <div className={'scroll ' + (ui.navN % 2 ? 'scrA' : 'scrB')} style={{ gap: 12 }} key={'ex' + ci}>
         <a className="media" href={vid} target="_blank" rel="noreferrer">
@@ -315,19 +339,20 @@ export default function App() {
         {e.variant !== null && <div className="col6"><div className="lbl">Variant</div><div className="row" style={{ gap: 6 }}>{['tuck', 'one leg', 'both'].map(v => <button key={v} className={'chip grow' + (e.variant === v ? ' chip-on' : '')} onClick={() => setEx(ci, x => { x.variant = x.variant === v ? '' : v; return x; })}>{v}</button>)}</div></div>}
         {isKg && <div className="grid2" style={{ gap: 8 }}>
           <div className="card" style={{ padding: '10px 12px' }}><div className="lbl">Previous</div><div className="num" style={{ fontSize: 30 }}>{e.prev?.w != null ? e.prev.w + ' kg' : 'None'}</div><div className="muted" style={{ fontSize: 14 }}>{e.prev ? 'reps ' + e.prev.reps.join(', ') : 'First time'}</div></div>
-          <div className="card" style={{ padding: '10px 12px', borderColor: '#FF2B4A' }}><div className="lbl">Program</div><div className="num" style={{ fontSize: 30 }}>{e.planW} kg</div><div style={{ fontSize: 14 }}>{e.base} × {e.rows[0]?.reps ?? ''} · last set yellow</div></div>
+          {e.planW ? <div className="card" style={{ padding: '10px 12px', borderColor: '#FF2B4A' }}><div className="lbl">Program</div><div className="num" style={{ fontSize: 30 }}>{e.planW} kg</div><div style={{ fontSize: 14 }}>{e.base} × {e.rows[0]?.reps ?? ''} · last set yellow</div></div>
+            : <div className="card" style={{ padding: '10px 12px', borderColor: '#FF2B4A' }}><div className="lbl">Program</div><div className="num" style={{ fontSize: 30 }}>{e.base} × {String(e.plan[0]).replace(' reps', '')}</div><div style={{ fontSize: 14 }}>Pick your weight</div></div>}
         </div>}
 
         <div className="card col6" style={{ padding: 12 }}>
           <div className="row between" style={{ padding: '0 2px 4px' }}><div className="lbl">Sets</div><div className="muted" style={{ fontSize: 14 }}>{left === 0 ? 'All sets logged' : left + ' of ' + e.rows.length + ' sets left'}</div></div>
-          <div className="setgrid sethead"><span>SET</span><span style={repsSpan}>{e.kind === 'sec' ? 'SECONDS' : 'REPS'}</span>{isKg && <span>KG</span>}<span>DONE</span><span /></div>
+          <div className="setgrid sethead"><span>SET</span><span style={repsSpan}>{isCheck ? 'DO' : e.kind === 'sec' ? 'SECONDS' : 'REPS'}</span>{isKg && <span>KG</span>}<span>DONE</span><span /></div>
           {e.rows.map((r, k) => {
             const lastSet = isKg && k === e.rows.length - 1 && k >= 1;
-            const hint = isKg ? (k >= e.base ? 'extra set' : lastSet ? 'last set' : e.prev && k === 0 ? 'last time ' + e.prev.w : 'from program') : e.plan[k] ? 'target ' + e.plan[k] : '';
+            const hint = isKg ? (k >= e.base ? 'extra set' : lastSet ? 'last set' : e.prev && k === 0 ? 'last time ' + e.prev.w : e.planW ? 'from program' : 'kg') : e.plan[k] ? 'target ' + e.plan[k] : '';
             return (<div key={k}>
               <div className={'setgrid setrow' + (r.done ? ' rowon' : '')} style={r.skipped ? { opacity: 0.5, background: '#121212' } : { background: r.done ? '#262628' : '#1C1C1E' }}>
                 <div className="num" style={{ fontSize: 22, color: '#A6A6AB', textAlign: 'center' }}>{k + 1}</div>
-                <div style={repsSpan}><input aria-label={'Set ' + (k + 1) + ' reps'} className="setin" style={r.done ? { borderColor: '#4A4A4E', background: '#262628' } : {}} inputMode="numeric" value={r.reps} onChange={ev => { const v = ev.target.value.replace(/[^0-9]/g, '').slice(0, 3); setEx(ci, x => { x.rows[k].reps = v; return x; }); }} /><div className="hint">{isKg ? 'target ' + String(e.plan[Math.min(k, e.plan.length - 1)] || '').replace(' reps', '') : hint}</div></div>
+                <div style={repsSpan}>{isCheck ? <div style={{ fontSize: 17, fontWeight: 600, padding: '10px 4px' }}>{e.plan[0]}</div> : <><input aria-label={'Set ' + (k + 1) + ' reps'} className="setin" style={r.done ? { borderColor: '#4A4A4E', background: '#262628' } : {}} inputMode="numeric" value={r.reps} onChange={ev => { const v = ev.target.value.replace(/[^0-9]/g, '').slice(0, 3); setEx(ci, x => { x.rows[k].reps = v; return x; }); }} /><div className="hint">{isKg ? 'target ' + String(e.plan[Math.min(k, e.plan.length - 1)] || '').replace(' reps', '') : hint}</div></>}</div>
                 {isKg && <div><input aria-label={'Set ' + (k + 1) + ' weight'} className="setin" style={r.done ? { borderColor: '#4A4A4E', background: '#262628' } : lastSet ? { borderColor: '#FFD600' } : {}} inputMode="decimal" value={r.w}
                   onFocus={() => { focusW.current = r.w; }}
                   onChange={ev => { const v = ev.target.value.replace(',', '.').replace(/[^0-9.]/g, '').slice(0, 6); setEx(ci, x => { x.rows[k].w = v; return x; }); }}
@@ -339,13 +364,13 @@ export default function App() {
               {r.skipped && <div className="muted" style={{ fontSize: 14, padding: '0 0 4px 44px' }}>Set {k + 1} skipped · saved in history</div>}
             </div>);
           })}
-          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          {!isCheck && <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <button className="btn btn-g" onClick={() => setEx(ci, x => { const l = x.rows[x.rows.length - 1]; x.rows.push({ w: l.w, reps: l.reps, done: false, manual: false }); return x; })}>+ Add set</button>
             {isKg && <button className="btn" style={{ borderStyle: 'dashed', borderColor: '#FF9F0A', color: '#FF9F0A' }} onClick={() => { const l = e.rows[e.rows.length - 1], n = (num(l.w) || 0) + 5; setEx(ci, x => { x.rows.push({ w: fmt(n), reps: l.reps, done: false, manual: true }); return x; }); say('Added a set at ' + fmt(n) + ' kg'); }}>Felt easy? +5 kg set</button>}
-          </div>
+          </div>}
         </div>
 
-        <div className={'card col10' + (over ? ' restover' : '')} style={over ? { background: '#262628', borderColor: '#FFD600' } : running ? { borderColor: '#FF2B4A' } : {}}>
+        {!isCheck && <div className={'card col10' + (over ? ' restover' : '')} style={over ? { background: '#262628', borderColor: '#FFD600' } : running ? { borderColor: '#FF2B4A' } : {}}>
           <div className="row between baseline"><div className="lbl" style={over ? { color: '#FF9F0A' } : {}}>Rest between sets</div><div className="muted" style={{ fontSize: 14 }}>Program: {fmtRest(e.rest)}</div></div>
           {!rs && <>
             <div className="grid5" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>{presets.map(sec => <button key={sec} className={'chip' + (!isCustom && sec === restSel ? ' chip-on' : '')} style={{ padding: 0 }} onClick={() => setEx(ci, x => { x.restSel = sec; x.restCustom = false; return x; })}>{fmtRest(sec)}</button>)}
@@ -365,7 +390,7 @@ export default function App() {
             <button className="btn" onClick={() => set({ rest: null })}>Stop rest, I'm ready</button>
           </>}
           {over && <div className="row between"><div style={{ fontWeight: 700, color: '#FF9F0A' }}>Rest over. Next set!</div><button className="btn btn-g" onClick={() => set({ rest: null })}>OK</button></div>}
-        </div>
+        </div>}
 
         {!ui.effOpen ? <button className="btn row between" style={{ textAlign: 'left' }} onClick={() => setUi(u => ({ ...u, effOpen: true }))}><span>Effort (RPE / RIR)</span><span className="muted" style={{ fontWeight: 500, fontSize: 15 }}>{e.effort ? 'RPE ' + e.effort + ' · RIR ' + (10 - e.effort) : 'Not logged'} ›</span></button>
           : <div className="card col10">
@@ -415,16 +440,17 @@ export default function App() {
     </>);
   }
   // ---------------- SUMMARY ----------------
-  else if (s.view === 'summary') {
+  else if (view === 'summary') {
     const setsDone = w.ex.reduce((a, x) => a + x.rows.filter(r => r.done).length, 0), newPrs = w.newPrs || [];
     const xpEarned = 50 + setsDone * 2 + (w.note ? 5 : 0) + newPrs.length * 10, cell = WEEKS[w.wn - 1][w.day].cell;
     const untouched = w.ex.filter(x => !x.skipped && x.rows.every(r => !r.done && !r.skipped)).length;
     const save = () => {
-      const d = new Date(), item = { ts: Date.now(), name: 'Tjedan ' + w.wn + ' · Dan ' + (w.day + 1), date: shortDate(d), dur: mmss(elapsed), sets: setsDone, xp: xpEarned, note: w.note, cell, rows: sheetRows(w), synced: false, err: '' };
+      const d = new Date(), item = { ts: Date.now(), name: P.weekName(w.wn) + ' · ' + P.dayName(w.wn, w.day), date: shortDate(d), dur: mmss(elapsed), sets: setsDone, xp: xpEarned, note: w.note, synced: false, err: '',
+        ...(P.results ? { cell, rows: sheetRows(w) } : { body: aaronBody(w, P, iso(d)) }) };
       set(p => {
-        const done = { ...p.done, [dayKey(w.wn, w.day)]: true }, log = updateLog(p.log, w, shortDate(d)), nx = nextDay(w.wn, w.day, done);
+        const done = { ...p.done, [dayKey(w.wn, w.day)]: true }, log = updateLog(p.log, w, shortDate(d)), nx = nextDay(w.wn, w.day, done, P.nWeeks, P.nDays);
         const drafts = { ...p.drafts }; delete drafts[dayKey(w.wn, w.day)];
-        const k = dayKey(nx.wn, nx.d), wk = drafts[k] || makeWorkout(nx.wn, nx.d, log); delete drafts[k];
+        const k = dayKey(nx.wn, nx.d), wk = drafts[k] || makeWorkout(nx.wn, nx.d, log, WEEKS); delete drafts[k];
         const prs = newPrs.map(q => ({ ...q, when: shortDate(d) })).concat(p.prs).slice(0, 10);
         return { history: [item, ...p.history].slice(0, 300), done, log, drafts, wk, wn: nx.wn, day: nx.d, prs, xp: p.xp + xpEarned, view: 'home', cur: 0, rest: null };
       });
@@ -437,7 +463,7 @@ export default function App() {
       <div className="scroll">
         <div style={{ textAlign: 'center', paddingTop: 12 }}>
           <div className="lbl rise">Workout complete</div>
-          <div className="rise disp" style={{ fontSize: 34 }}>Tjedan {w.wn} · Dan {w.day + 1}</div>
+          <div className="rise disp" style={{ fontSize: 34 }}>{P.weekName(w.wn)} · {P.dayName(w.wn, w.day)}</div>
           <div className="popin xpbadge">+{xpEarned} XP</div>
         </div>
         {newPrs.length > 0 && <>{Array.from({ length: 18 }, (_, k) => <div key={k} className="confetti" style={{ left: ((k * 53) % 100) + '%', background: ['#FF2B4A', '#FFD600', '#30D158', '#F2F2F2', '#FF9F0A'][k % 5], animationDelay: ((k * 7) % 10) / 10 + 's' }} />)}
@@ -445,18 +471,26 @@ export default function App() {
         <div className="rise2 grid3">
           {[[mmss(elapsed), 'duration'], [setsDone, 'sets done'], [newPrs.length, 'new PRs']].map(([v, l]) => <div key={l} className="card" style={{ textAlign: 'center', padding: 12 }}><div className="num" style={{ fontSize: 28 }}>{v}</div><div className="muted" style={{ fontSize: 14 }}>{l}</div></div>)}
         </div>
-        <div className="card rise3 col6">
+        {!P.results && (() => { const names = [...new Set(w.ex.filter(x => x.kind !== 'check').map(x => x.meta?.base || splitSide(x.name).base))], felt = w.felt || {};
+          return <div className="card rise3 col6">
+            <div className="row between baseline"><div className="lbl">How did it feel?</div><div className="muted" style={{ fontSize: 14 }}>Tap to pick</div></div>
+            {names.map(nm => <div key={nm} className="col" style={{ gap: 6, paddingTop: 6, borderTop: '1px solid #3A3A3D' }}><span style={{ fontWeight: 600 }}>{nm}</span>
+              <div className="row" style={{ gap: 6 }}>{['easy', 'ok', 'hard'].map(f => <button key={f} className={'chip grow' + (felt[nm] === f ? ' chip-on' : '')} onClick={() => set(p => ({ wk: { ...p.wk, felt: { ...(p.wk.felt || {}), [nm]: (p.wk.felt || {})[nm] === f ? '' : f } } }))}>{f}</button>)}</div></div>)}
+          </div>; })()}
+        {P.results && <div className="card rise3 col6">
           <div className="row between baseline"><div className="lbl">Napravio?</div><div className="muted" style={{ fontSize: 14 }}>Tap a result to change it</div></div>
           {w.ex.map((x, i) => { const r = result(x), sd = splitSide(x.name), fin = x.rows.filter(q => q.done).slice(-1)[0];
             return <div key={i} className="row between" style={{ gap: 8, minHeight: 44 }}><span style={{ minWidth: 0 }}>{sd.base}{sd.side ? ' (' + sd.side[0] + ')' : ''}</span><button className="pill big" style={RES_BADGE[r]} aria-label={'Result ' + RES_LABEL[r] + '. Tap to change'} onClick={() => setEx(i, y => { y.res = RES_NEXT[r]; return y; })}>{RES_LABEL[r]}{fin ? ' · ' + (x.kind === 'kg' ? fin.w : fin.reps) : ''}</button></div>; })}
-        </div>
+        </div>}
         <div className="card col10">
           <div className="lbl">Google Sheet</div>
+          {!P.results ? <div style={{ fontSize: 15, color: '#C7C7CC' }}>{s.settings.url ? <>Save writes this session to tabs <b>Program</b> and <b>Log</b>. Every row is checked by exercise name first.</> : <>Sheet sync is not set up (Profile).</>}</div> : <>
           <div style={{ fontSize: 15, color: '#C7C7CC' }}>{s.settings.url ? <>Save writes this day to tab <b>{SHEET_TAB}</b> from cell <b>{cell}</b>. Every row is checked by exercise name first.</> : <>Sheet sync is not set up. Copy and paste into tab <b>{SHEET_TAB}</b>, cell <b>{cell}</b>.</>}</div>
           <button className="btn" onClick={() => { const t = sheetText(w); navigator.clipboard?.writeText(t).then(() => say('Copied. Paste it in ' + SHEET_TAB + ', cell ' + cell), () => setUi(u => ({ ...u, copied: t }))); }}>Copy results</button>
           {ui.copied && <><label className="lbl" htmlFor="exptxt">Copy didn't work here. Select this text and copy it</label><textarea id="exptxt" className="in" rows="4" readOnly value={ui.copied} style={{ fontSize: 14 }} /></>}
+          </>}
         </div>
-        {untouched > 0 && <div className="card" style={{ borderColor: '#FF9F0A', fontSize: 15 }}>{untouched} exercises were never opened. They are saved as NE.</div>}
+        {untouched > 0 && <div className="card" style={{ borderColor: '#FF9F0A', fontSize: 15 }}>{untouched} exercises were never opened. They are saved as {P.results ? 'NE' : 'not done'}.</div>}
         <label className="lbl" htmlFor="wknote">Workout note</label>
         <textarea id="wknote" className="in" rows="3" placeholder="How did it go?" value={w.note} onChange={ev => set(p => ({ wk: { ...p.wk, note: ev.target.value } }))} />
         <button className="btn btn-p" onClick={save}>Save and close</button>
@@ -465,61 +499,61 @@ export default function App() {
     </>);
   }
   // ---------------- PLANS ----------------
-  else if (s.view === 'plans') {
+  else if (view === 'plans') {
     const daysDone = Object.keys(s.done).length;
     screen = (<>
       <div className="scroll">
         <div className="disp" style={{ fontSize: 34, paddingTop: 4 }}>Plans</div>
         <button className="card col6" style={{ borderColor: '#FF2B4A', cursor: 'pointer' }} onClick={() => go('preview', { pvWeek: w.wn })}>
           <div className="lbl" style={{ color: '#30D158' }}>Active program</div>
-          <div style={{ fontSize: 20, fontWeight: 700 }}>Ciklus 1 · Snaga, deadlift i front lever</div>
-          <div className="muted" style={{ fontSize: 15 }}>5 weeks · 4 days a week · now Tjedan {w.wn} · {daysDone} of 20 days done</div>
-          <div className="bar"><div style={{ width: Math.round((daysDone / 20) * 100) + '%' }} /></div>
+          <div style={{ fontSize: 20, fontWeight: 700 }}>{P.subtitle}</div>
+          <div className="muted" style={{ fontSize: 15 }}>{P.nWeeks} weeks · {P.nDays} days a week · now {P.weekName(w.wn)} · {daysDone} of {ALL_KEYS.length} days done</div>
+          <div className="bar"><div style={{ width: Math.round((daysDone / ALL_KEYS.length) * 100) + '%' }} /></div>
         </button>
         <div className="lbl" style={{ marginTop: 6 }}>Weeks</div>
-        {WEEK_NAMES.map((nm, i) => { const n = i + 1, dn = [0, 1, 2, 3].filter(d => s.done[dayKey(n, d)]).length; return (
+        {WEEK_NAMES.map((nm, i) => { const n = i + 1, dn = DAYS.filter(d => s.done[dayKey(n, d)]).length; return (
           <button key={n} className="card row between" style={{ padding: '12px 16px', cursor: 'pointer' }} onClick={() => go('preview', { pvWeek: n })}>
-            <div><div style={{ fontWeight: 600 }}>Tjedan {n} · {nm}</div><div className="muted" style={{ fontSize: 14 }}>{dn} of 4 days done</div></div>
-            <span className="pill" style={dn === 4 ? { background: '#262628', color: '#30D158' } : n === w.wn ? { background: '#262628', color: '#FF9F0A' } : { background: '#262628', color: '#A6A6AB' }}>{dn === 4 ? 'Done' : n === w.wn ? 'Current' : 'Planned'}</span>
+            <div><div style={{ fontWeight: 600 }}>{P.weekName(n)} · {nm}</div><div className="muted" style={{ fontSize: 14 }}>{dn} of {P.nDays} days done</div></div>
+            <span className="pill" style={dn === P.nDays ? { background: '#262628', color: '#30D158' } : n === w.wn ? { background: '#262628', color: '#FF9F0A' } : { background: '#262628', color: '#A6A6AB' }}>{dn === P.nDays ? 'Done' : n === w.wn ? 'Current' : 'Planned'}</span>
           </button>); })}
-        <div className="lbl" style={{ marginTop: 6 }}>Finished</div>
-        <div className="card row between" style={{ padding: '12px 16px' }}><div><div style={{ fontWeight: 600 }}>Tjedan 0 · Testiranje</div><div className="muted" style={{ fontSize: 14 }}>Test week · results in the Sheet</div></div><span className="pill" style={{ background: '#262628', color: '#30D158' }}>Done</span></div>
+        {P.id === 'arnold' && <><div className="lbl" style={{ marginTop: 6 }}>Finished</div>
+        <div className="card row between" style={{ padding: '12px 16px' }}><div><div style={{ fontWeight: 600 }}>Tjedan 0 · Testiranje</div><div className="muted" style={{ fontSize: 14 }}>Test week · results in the Sheet</div></div><span className="pill" style={{ background: '#262628', color: '#30D158' }}>Done</span></div></>}
       </div>
       <Nav />
     </>);
   }
   // ---------------- PROGRAM PREVIEW ----------------
-  else if (s.view === 'preview') {
+  else if (view === 'preview') {
     const n = s.pvWeek || w.wn;
     screen = (<>
       <div className="scroll">
         <button className="btn btn-g" style={{ alignSelf: 'flex-start', padding: 0 }} onClick={() => go('plans')}>‹ Plans</button>
-        <div><div className="lbl">Ciklus 1</div><div className="disp" style={{ fontSize: 34 }}>Tjedan {n} · {WEEK_NAMES[n - 1]}</div></div>
-        <div className="grid5">{[1, 2, 3, 4, 5].map(k => <button key={k} className={'chip tall' + (k === n ? ' chip-on' : '')} onClick={() => set({ pvWeek: k })}><span style={{ fontWeight: 700 }}>T{k}</span><span style={{ fontSize: 12 }}>{WEEK_NAMES[k - 1]}</span></button>)}</div>
-        <div className="grid3">{[['4', 'days / week'], ['5', 'weeks'], ['~75', 'min / workout']].map(([v, l]) => <div key={l} className="card" style={{ textAlign: 'center', padding: 10 }}><div className="num" style={{ fontSize: 24 }}>{v}</div><div className="muted" style={{ fontSize: 14 }}>{l}</div></div>)}</div>
-        {WEEKS[n - 1].map((D, d) => { const ex = D.rows.filter(r => typeof r !== 'string' && splitSide(r[0]).side !== 'Desna'); return (
+        <div><div className="lbl">{P.title}</div><div className="disp" style={{ fontSize: 34 }}>{P.weekName(n)} · {WEEK_NAMES[n - 1]}</div></div>
+        <div className="grid5" style={P.nWeeks > 5 ? { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' } : {}}>{WKS.map(k => <button key={k} className={'chip tall' + (k === n ? ' chip-on' : '')} onClick={() => set({ pvWeek: k })}><span style={{ fontWeight: 700 }}>T{k}</span><span style={{ fontSize: 12 }}>{WEEK_NAMES[k - 1]}</span></button>)}</div>
+        <div className="grid3">{[[String(P.nDays), 'days / week'], [String(P.nWeeks), 'weeks'], [P.minutes, 'min / workout']].map(([v, l]) => <div key={l} className="card" style={{ textAlign: 'center', padding: 10 }}><div className="num" style={{ fontSize: 24 }}>{v}</div><div className="muted" style={{ fontSize: 14 }}>{l}</div></div>)}</div>
+        {WEEKS[n - 1].map((D, d) => { const ex = D.rows.filter(r => typeof r !== 'string' && !isFollower(splitSide(r[0]).side)); return (
           <div key={d} className="card col" style={{ padding: '12px 16px' }}>
-            <div className="row between baseline" style={{ paddingBottom: 6 }}><div style={{ fontWeight: 700, fontSize: 17 }}>Dan {d + 1}{s.done[dayKey(n, d)] ? ' ✓' : ''}</div><div className="muted" style={{ fontSize: 14 }}>{ex.length} exercises</div></div>
-            {ex.map((r, i) => <div key={i} className="row between" style={{ minHeight: 38, borderTop: '1px solid #3A3A3D', gap: 8 }}><span style={{ minWidth: 0 }}>{splitSide(r[0]).base}</span><span className="num" style={{ fontSize: 17, color: '#C7C7CC', flexShrink: 0 }}>{planLbl(r[3].length, r[3][0])}</span></div>)}
-            <button className="btn btn-o" style={{ marginTop: 10 }} onClick={() => { openDay(n, d); go('workout'); }}>Open Dan {d + 1}</button>
+            <div className="row between baseline" style={{ paddingBottom: 6 }}><div style={{ fontWeight: 700, fontSize: 17 }}>{P.dayName(n, d)}{s.done[dayKey(n, d)] ? ' ✓' : ''}</div><div className="muted" style={{ fontSize: 14 }}>{ex.length} exercises</div></div>
+            {ex.map((r, i) => <div key={i} className="row between" style={{ minHeight: 38, borderTop: '1px solid #3A3A3D', gap: 8 }}><span style={{ minWidth: 0 }}>{splitSide(r[0]).base}</span><span className="num" style={{ fontSize: 17, color: '#C7C7CC', flexShrink: 0 }}>{planLbl(r[3].length, typeof r[3][0] === 'object' ? r[3][0].label : r[3][0])}</span></div>)}
+            <button className="btn btn-o" style={{ marginTop: 10 }} onClick={() => { openDay(n, d); go('workout'); }}>Open {P.dayName(n, d)}</button>
           </div>); })}
       </div>
       <Nav />
     </>);
   }
   // ---------------- EXERCISE LIBRARY ----------------
-  else if (s.view === 'library') {
+  else if (view === 'library') {
     const q = (s.libQ || '').toLowerCase(), f = s.libF || 'All';
-    const items = LIB.filter(l => l.name.toLowerCase().includes(q) && (f === 'All' || l.days.includes(+f.slice(4))));
+    const items = LIB.filter(l => l.name.toLowerCase().includes(q) && (f === 'All' || l.days.includes(f)));
     screen = (<>
       <div className="scroll">
         <div className="disp" style={{ fontSize: 34, paddingTop: 4 }}>Exercises</div>
         <input className="in" placeholder={'Search ' + LIB.length + ' exercises'} value={s.libQ || ''} onChange={ev => set({ libQ: ev.target.value })} />
-        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{['All', 'Dan 1', 'Dan 2', 'Dan 3', 'Dan 4'].map(x => <button key={x} className={'chip' + (f === x ? ' chip-on' : '')} onClick={() => set({ libF: x })}>{x}</button>)}</div>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{['All', ...P.dayTags].map(x => <button key={x} className={'chip' + (f === x ? ' chip-on' : '')} onClick={() => set({ libF: x })}>{x}</button>)}</div>
         {items.map(l => (
           <button key={l.name} className="exrow" style={{ padding: '10px 12px', minHeight: 56 }} onClick={() => go('exDetail', { det: l.name })}>
             <div style={{ width: 44, height: 44, borderRadius: 10, background: '#262628', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A6A6AB" strokeWidth="2" aria-hidden="true"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12" /></svg></div>
-            <div style={{ minWidth: 0 }}><div style={{ fontWeight: 600 }}>{l.name}</div><div className="muted" style={{ fontSize: 14 }}>{l.days.map(x => 'Dan ' + x).join(' · ')}{l.sides ? ' · lijeva i desna' : ''}</div></div>
+            <div style={{ minWidth: 0 }}><div style={{ fontWeight: 600 }}>{l.name}</div><div className="muted" style={{ fontSize: 14 }}>{l.days.join(' · ')}{l.sides ? ' · ' + P.sides : ''}</div></div>
           </button>))}
         {!items.length && <div className="card muted" style={{ textAlign: 'center' }}>No match.</div>}
       </div>
@@ -527,25 +561,25 @@ export default function App() {
     </>);
   }
   // ---------------- EXERCISE DETAIL ----------------
-  else if (s.view === 'exDetail') {
-    const l = LIB.find(x => x.name === s.det) || LIB[0], lg = s.log[l.name] || s.log[l.name + ' - LIJEVA'], lgD = s.log[l.name + ' - DESNA'];
+  else if (view === 'exDetail') {
+    const l = LIB.find(x => x.name === s.det) || LIB[0], lg = s.log[l.name] || s.log[l.name + ' - ' + P.lead], lgD = s.log[l.name + ' - ' + P.follow];
     screen = (<>
       <div className="scroll">
         <button className="btn btn-g" style={{ alignSelf: 'flex-start', padding: 0 }} onClick={() => go('library')}>‹ Back</button>
         <div className="disp" style={{ fontSize: 34 }}>{l.name}</div>
         <a className="media" style={{ height: 150 }} href={ytUrl(l.name)} target="_blank" rel="noreferrer"><div className="playring"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg></div><div style={{ fontSize: 17, fontWeight: 600 }}>Watch how it's done</div></a>
-        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{l.days.map(x => <span key={x} className="tag">Dan {x}</span>)}{l.sides && <span className="tag">Lijeva i desna</span>}</div>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{l.days.map(x => <span key={x} className="tag">{x}</span>)}{l.sides && <span className="tag">{P.sides[0].toUpperCase() + P.sides.slice(1)}</span>}</div>
         <div className="card"><div className="lbl" style={{ marginBottom: 8 }}>How to</div><div style={{ fontSize: 17, lineHeight: 1.45 }}>{l.how}</div></div>
-        <div className="card col"><div className="lbl" style={{ marginBottom: 4 }}>Plan in Ciklus 1</div>
-          {l.plan.map((p, i) => <div key={i} className="row between" style={{ minHeight: 34, borderTop: '1px solid #3A3A3D' }}><span>T{p.wk} · Dan {p.d}</span><span className="num" style={{ fontSize: 17, color: '#C7C7CC' }}>{planLbl(p.sets, p.set)}</span></div>)}
+        <div className="card col"><div className="lbl" style={{ marginBottom: 4 }}>Plan in {P.title}</div>
+          {l.plan.map((p, i) => <div key={i} className="row between" style={{ minHeight: 34, borderTop: '1px solid #3A3A3D' }}><span>T{p.wk} · {p.d}</span><span className="num" style={{ fontSize: 17, color: '#C7C7CC' }}>{planLbl(p.sets, p.set)}</span></div>)}
         </div>
-        <div className="card"><div className="lbl" style={{ marginBottom: 8 }}>Your history</div><div style={{ fontSize: 17 }}>{lg ? (lg.w != null ? lg.w + ' kg' : lg.reps.join(', ')) + ' on ' + lg.date + (lg.best ? ' · best ' + lg.best + ' kg' : '') + (lgD ? ' · desna ' + (lgD.w != null ? lgD.w + ' kg' : lgD.reps.join(', ')) : '') : 'Not done yet in this app.'}</div></div>
+        <div className="card"><div className="lbl" style={{ marginBottom: 8 }}>Your history</div><div style={{ fontSize: 17 }}>{lg ? (lg.w != null ? lg.w + ' kg' : lg.reps.join(', ')) + ' on ' + lg.date + (lg.best ? ' · best ' + lg.best + ' kg' : '') + (lgD ? ' · ' + P.follow.toLowerCase() + ' ' + (lgD.w != null ? lgD.w + ' kg' : lgD.reps.join(', ')) : '') : 'Not done yet in this app.'}</div></div>
       </div>
       <Nav />
     </>);
   }
   // ---------------- MARKET ----------------
-  else if (s.view === 'market') {
+  else if (view === 'market') {
     const creators = [['Coach Iva M.', 'Personal trainer', 'Strength · Beginners', 6, '#30D158'], ['LiftWithLeo', 'Influencer', 'Hypertrophy · Push pull legs', 12, '#FF9F0A'], ['Marko T.', 'Personal trainer', 'Powerlifting', 4, '#8AB4FF'], ['Sara Moves', 'Influencer', 'Home workouts · Mobility', 9, '#D0A6FF'], ['Coach Davor P.', 'Personal trainer', 'Fat loss · Conditioning', 5, '#F2F2F2'], ['Nina Lifts', 'Influencer', 'Glutes and legs', 7, '#30D158'], ['Coach Ante B.', 'Personal trainer', 'Over 40 · Joint friendly', 3, '#8AB4FF']];
     const q = (s.mkQ || '').toLowerCase(), f = s.mkF || 'All';
     const items = creators.filter(c => (c[0] + c[2]).toLowerCase().includes(q) && (f === 'All' || (f === 'Personal trainers' ? c[1] === 'Personal trainer' : c[1] === 'Influencer')));
@@ -569,10 +603,16 @@ export default function App() {
   // ---------------- PROFILE ----------------
   else {
     const st = s.settings, pend = s.history.filter(h => !h.synced).length, nW = s.history.length;
-    const badges = [['1', 'First workout', nW >= 1], ['5', '5 workouts', nW >= 5], ['10', '10 workouts', nW >= 10], ['PR', 'First PR', s.prs.length >= 1], ['W', 'Week done', [1, 2, 3, 4, 5].some(n => [0, 1, 2, 3].every(d => s.done[dayKey(n, d)]))], ['4W', '4 week streak', streak >= 4], ['C1', 'Ciklus 1 done', Object.keys(s.done).length >= 20], ['S', 'Synced to Sheet', s.history.some(h => h.synced)]];
+    const badges = [['1', 'First workout', nW >= 1], ['5', '5 workouts', nW >= 5], ['10', '10 workouts', nW >= 10], ['PR', 'First PR', s.prs.length >= 1], ['W', 'Week done', WKS.some(n => DAYS.every(d => s.done[dayKey(n, d)]))], ['4W', '4 week streak', streak >= 4], [P.id === 'arnold' ? 'C1' : 'B1', P.title + ' done', P.ready && Object.keys(s.done).length >= ALL_KEYS.length], ['S', 'Synced to Sheet', s.history.some(h => h.synced)]];
     screen = (<>
       <div className="scroll">
         <div className="disp" style={{ fontSize: 34, paddingTop: 4 }}>Profile</div>
+        <div className="card col10">
+          <div className="lbl">Person</div>
+          <div className="row" style={{ gap: 6 }}>{PEOPLE.map(([id, nm]) => <button key={id} className={'chip grow' + (id === pid ? ' chip-on' : '')} onClick={() => { if (id !== pid) onSwitch(id); }}>{nm}</button>)}</div>
+          <div className="muted" style={{ fontSize: 14 }}>Each person has their own program, history and Sheet on this phone.</div>
+        </div>
+        {!P.ready && <div className="card warnbox" style={{ textAlign: 'left' }}>Program not loaded yet. Fill in the Sheet URL and key below, then tap Load program.</div>}
         <div className="card col10">
           <div className="row between"><div className="lbl">Badges</div><div className="muted" style={{ fontSize: 14 }}>{badges.filter(b => b[2]).length} earned</div></div>
           <div className="grid4" style={{ gap: 8 }}>{badges.map(([ic, nm, on]) => (
@@ -586,6 +626,7 @@ export default function App() {
           <label className="col6"><span className="muted" style={{ fontSize: 14 }}>Apps Script web app URL</span><input className="in" value={st.url} placeholder="https://script.google.com/macros/s/…/exec" onChange={ev => set({ settings: { ...st, url: ev.target.value.trim() } })} /></label>
           <label className="col6"><span className="muted" style={{ fontSize: 14 }}>Key (token)</span><input className="in" value={st.token} onChange={ev => set({ settings: { ...st, token: ev.target.value.trim() } })} /></label>
           <button className="btn" onClick={() => postToSheet(st, { cell: 'PING', rows: [] }).then(() => say('Connection works ✓', true), er => say('Not working: ' + er.message))}>Test connection</button>
+          {pid === 'aaron' && <button className="btn btn-p" onClick={() => fetchProgram(st).then(prog => { set(p => { const np = makeAaron(prog), fresh = !p.wk.ex.length || !p.prog; return { prog, view: 'profile', ...(fresh ? { wk: makeWorkout(1, 0, p.log, np.weeks), wn: 1, day: 0, sched: buildSched(np, iso(new Date())) } : {}) }; }); say('Program loaded: ' + (prog.weeks || []).length + ' weeks ✓', true); }, er => say('Not loaded: ' + er.message))}>{P.ready ? 'Reload program from Sheet' : 'Load program'}</button>}
           <div className="muted" style={{ fontSize: 14 }}>Saved on this phone only.</div>
         </div>
         <div className="card col">
