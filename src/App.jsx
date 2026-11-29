@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ARNOLD, PEOPLE, makeAaron, aaronBody } from './programs.js';
-import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, splitSide, num, fmt } from './logic.js';
+import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, splitSide, num, fmt, en, ytUrl } from './logic.js';
 
 const RES_NEXT = { DA: 'NE', NE: 'POVECAO', POVECAO: 'DA' };
 const RES_LABEL = { DA: 'DA', NE: 'NE', POVECAO: 'POVEĆAO' };
@@ -163,7 +163,6 @@ function App({ pid, onSwitch }) {
     return [...m.values()].map(e => ({ ...e, days: [...e.days].sort() }));
   })();
   const planLbl = (n, t) => { const m = String(t).match(/^([\d.]+) kg x (\d+)$/); return m ? n + ' × ' + m[2] + ' @ ' + m[1] + ' kg' : n + ' × ' + t; };
-  const ytUrl = name => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(name.replace(/\(.*?\)/g, '').trim() + ' exercise');
 
   let screen;
   const view = P.ready ? s.view : 'profile';
@@ -265,7 +264,7 @@ function App({ pid, onSwitch }) {
             <button className="exrow" onClick={() => go('exercise', { cur: i })}>
               <div className="num" style={{ fontSize: 22, width: 24, flexShrink: 0, color: '#A6A6AB' }}>{i + 1}</div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="clamp2">{e.swap || sd.base}</div>
+                <div className="clamp2">{en(e.swap || sd.base)}</div>
                 <div className="row" style={{ gap: 6, marginTop: 2, minWidth: 0 }}>{sd.side && <span className="sidetag">{sd.side}</span>}<span className="muted ellip" style={{ fontSize: 15 }}>{e.kind === 'check' ? e.plan[0] : <>{e.rows.length} × {e.kind === 'kg' ? e.rows[0].reps : e.plan[0]} · rest {e.restSel || e.rest} s</>}</span></div>
               </div>
               <span className="pill" style={st[1]}>{st[0]}</span>
@@ -302,19 +301,19 @@ function App({ pid, onSwitch }) {
       set(p => {
         const ex = p.wk.ex.map(y => structuredClone(y)), x = ex[ci]; x.rows[k].done = will;
         let newPrs = p.wk.newPrs || [];
-        if (will && isKg && best != null && wv > best && wv > (x.prBest || 0)) { pr = wv; x.prBest = wv; newPrs = newPrs.filter(q => q.ex !== sd.base).concat([{ ex: sd.base + (sd.side ? ' (' + sd.side[0] + ')' : ''), val: wv + ' kg' }]); }
+        if (will && isKg && best != null && wv > best && wv > (x.prBest || 0)) { pr = wv; x.prBest = wv; newPrs = newPrs.filter(q => q.ex !== en(sd.base)).concat([{ ex: en(sd.base) + (sd.side ? ' (' + sd.side[0] + ')' : ''), val: wv + ' kg' }]); }
         const restSec = x.restSel || x.rest;
         return { wk: { ...p.wk, ex, newPrs, startedAt: p.wk.startedAt || (will ? Date.now() : null) }, rest: will && x.kind !== 'check' && restSec > 0 ? { endAt: Date.now() + restSec * 1000, dur: restSec * 1000 } : p.rest };
       });
       try { will && navigator.vibrate && navigator.vibrate(35); } catch { /* none */ }
-      setTimeout(() => say(pr ? 'New personal best: ' + sd.base + ' ' + pr + ' kg' : will && isCheck ? 'Done ✓' : will ? 'Set ' + (k + 1) + ' done · ' + (r.reps || 0) + (e.kind === 'sec' ? ' s' : ' reps') + (isKg ? ' × ' + wv + ' kg' : '') : 'Set ' + (k + 1) + ' marked as not done', !!pr), 0);
+      setTimeout(() => say(pr ? 'New personal best: ' + en(sd.base) + ' ' + pr + ' kg' : will && isCheck ? 'Done ✓' : will ? 'Set ' + (k + 1) + ' done · ' + (r.reps || 0) + (e.kind === 'sec' ? ' s' : ' reps') + (isKg ? ' × ' + wv + ' kg' : '') : 'Set ' + (k + 1) + ' marked as not done', !!pr), 0);
     };
     const rs = s.rest, running = rs && rs.endAt > now, over = rs && rs.endAt <= now;
     const restSel = e.restSel || e.rest, presets = [60, 90, 120, 180], isCustom = !!e.restCustom || !presets.includes(restSel);
     const ringOff = rs ? (364.4 * (1 - Math.max(0, Math.min(1, (rs.endAt - now) / (rs.dur || 1))))).toFixed(1) : 0;
     const queue = w.ex.map((x, i) => i).slice(ci + 1).concat(w.ex.map((x, i) => i).slice(0, ci)).filter(i => !finishedEx(w.ex[i]));
     const nIdx = queue.length ? queue[0] : null, openHere = finishedEx(e) ? 0 : left;
-    const vid = e.meta?.video || 'https://www.youtube.com/results?search_query=' + encodeURIComponent(sd.base.replace(/\(.*?\)/g, '').trim() + ' exercise');
+    const vid = e.meta?.video || ytUrl(sd.base);
     const isCheck = e.kind === 'check';
     const repsSpan = !isKg ? { gridColumn: 'span 2' } : {};
     screen = (<>
@@ -326,9 +325,9 @@ function App({ pid, onSwitch }) {
           <div style={{ fontSize: 17, fontWeight: 600 }}>Watch how it's done</div><div style={{ fontSize: 14, color: '#6B6B70' }}>Opens YouTube search for this exercise</div>
         </a>
         <div>
-          <div className="disp" style={{ fontSize: 34 }}>{e.swap || sd.base}</div>
+          <div className="disp" style={{ fontSize: 34 }}>{en(e.swap || sd.base)}</div>
           {sd.side && <div className="sidetag big">{sd.side}</div>}
-          {e.swap && <div style={{ fontSize: 14, color: '#FF9F0A', marginTop: 4 }}>Swapped from {sd.base} · result goes to its row in the Sheet</div>}
+          {e.swap && <div style={{ fontSize: 14, color: '#FF9F0A', marginTop: 4 }}>Swapped from {en(sd.base)} · result goes to its row in the Sheet</div>}
           {e.painNote && <div style={{ fontSize: 14, color: '#FF9F0A', marginTop: 4 }}>Last time you skipped this for pain or discomfort.</div>}
           <div className="muted" style={{ fontSize: 15, marginTop: 4 }}>How: {e.how}</div>
         </div>
@@ -410,24 +409,24 @@ function App({ pid, onSwitch }) {
       <div className="nextbar">
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="lbl">Exercise {ci + 1} of {w.ex.length}</div>
-          <div className="ellip" style={{ fontWeight: 700, fontSize: 17 }}>{sd.base}{sd.side ? ' · ' + sd.side : ''}</div>
+          <div className="ellip" style={{ fontWeight: 700, fontSize: 17 }}>{en(sd.base)}{sd.side ? ' · ' + sd.side : ''}</div>
           <div style={{ fontSize: 14, ...(openHere === 0 ? { color: '#30D158', fontWeight: 600 } : { color: '#A6A6AB' }) }}>{e.skipped ? 'Skipped' : e.rows.filter(r => r.done).length + ' of ' + e.rows.length + ' sets done'}</div>
         </div>
-        {nIdx != null ? <button className="btn btn-p nextbtn" onClick={() => go('exercise', { cur: nIdx })}><span className="col" style={{ minWidth: 0 }}><span style={{ fontSize: 14, fontWeight: 500, color: '#121212' }}>{nIdx < ci ? 'Next unfinished' : 'Next'}</span><span className="ellip" style={{ fontSize: 17 }}>{splitSide(w.ex[nIdx].name).base}</span></span><Chev dir="r" size={18} /></button>
+        {nIdx != null ? <button className="btn btn-p nextbtn" onClick={() => go('exercise', { cur: nIdx })}><span className="col" style={{ minWidth: 0 }}><span style={{ fontSize: 14, fontWeight: 500, color: '#121212' }}>{nIdx < ci ? 'Next unfinished' : 'Next'}</span><span className="ellip" style={{ fontSize: 17 }}>{en(splitSide(w.ex[nIdx].name).base)}</span></span><Chev dir="r" size={18} /></button>
           : <button className="btn btn-w" style={{ flexShrink: 0, minHeight: 56 }} onClick={() => go('summary', { rest: null, wk: { ...w, finishedAt: Date.now() } })}>Finish workout</button>}
       </div>
       {ui.sheet === 'skip' && <div className="sheetbg" onClick={() => setUi(u => ({ ...u, sheet: null }))}><div className="sheet" onClick={ev => ev.stopPropagation()}>
-        <div style={{ fontSize: 20, fontWeight: 700 }}>{e.skipped ? 'Undo skip?' : 'Skip ' + sd.base + '?'}</div>
+        <div style={{ fontSize: 20, fontWeight: 700 }}>{e.skipped ? 'Undo skip?' : 'Skip ' + en(sd.base) + '?'}</div>
         {e.skipped ? <button className="btn btn-p" onClick={() => { setEx(ci, x => { x.skipped = false; x.rows.forEach(r => { r.skipped = false; }); return x; }); setUi(u => ({ ...u, sheet: null })); }}>Undo skip</button>
-          : <><div className="muted" style={{ fontSize: 15 }}>Why? It is saved in your history.</div>{SKIP_REASONS.map(label => <button key={label} className="btn" onClick={() => { setEx(ci, x => { x.skipped = true; x.painNote = label === 'Pain or discomfort'; x.rows.forEach(r => { if (!r.done) r.skipped = true; }); return x; }); go('workout'); say(sd.base + ' skipped. Saved in your history.'); }}>{label}</button>)}</>}
+          : <><div className="muted" style={{ fontSize: 15 }}>Why? It is saved in your history.</div>{SKIP_REASONS.map(label => <button key={label} className="btn" onClick={() => { setEx(ci, x => { x.skipped = true; x.painNote = label === 'Pain or discomfort'; x.rows.forEach(r => { if (!r.done) r.skipped = true; }); return x; }); go('workout'); say(en(sd.base) + ' skipped. Saved in your history.'); }}>{label}</button>)}</>}
         <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: null }))}>Cancel</button>
       </div></div>}
       {ui.sheet === 'swap' && <div className="sheetbg" onClick={() => setUi(u => ({ ...u, sheet: null }))}><div className="sheet" onClick={ev => ev.stopPropagation()}>
-        <div style={{ fontSize: 20, fontWeight: 700 }}>Swap {e.swap || sd.base}</div>
+        <div style={{ fontSize: 20, fontWeight: 700 }}>Swap {en(e.swap || sd.base)}</div>
         <div className="muted" style={{ fontSize: 15 }}>Equipment busy? Pick another exercise from your program. The result is still written to this row.</div>
         <input className="in" placeholder="Search exercises" value={ui.q || ''} onChange={ev => setUi(u => ({ ...u, q: ev.target.value }))} />
-        {e.swap && <button className="btn" onClick={() => { setEx(ci, x => { delete x.swap; return x; }); setUi(u => ({ ...u, sheet: null })); say('Back to ' + sd.base); }}>Back to {sd.base}</button>}
-        {LIB.filter(l => l.name !== sd.base && l.name.toLowerCase().includes((ui.q || '').toLowerCase())).slice(0, 8).map(l => <button key={l.name} className="btn" style={{ textAlign: 'left' }} onClick={() => { setEx(ci, x => { x.swap = l.name; return x; }); setUi(u => ({ ...u, sheet: null })); say('Swapped to ' + l.name); }}>{l.name}</button>)}
+        {e.swap && <button className="btn" onClick={() => { setEx(ci, x => { delete x.swap; return x; }); setUi(u => ({ ...u, sheet: null })); say('Back to ' + en(sd.base)); }}>Back to {en(sd.base)}</button>}
+        {LIB.filter(l => l.name !== sd.base && (l.name + ' ' + en(l.name)).toLowerCase().includes((ui.q || '').toLowerCase())).slice(0, 8).map(l => <button key={l.name} className="btn" style={{ textAlign: 'left' }} onClick={() => { setEx(ci, x => { x.swap = l.name; return x; }); setUi(u => ({ ...u, sheet: null })); say('Swapped to ' + en(l.name)); }}>{en(l.name)}</button>)}
         <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: null }))}>Cancel</button>
       </div></div>}
       {ui.sheet === 'setmore' && <div className="sheetbg" onClick={() => setUi(u => ({ ...u, sheet: null }))}><div className="sheet" onClick={ev => ev.stopPropagation()}>
@@ -480,7 +479,7 @@ function App({ pid, onSwitch }) {
         {P.results && <div className="card rise3 col6">
           <div className="row between baseline"><div className="lbl">Napravio?</div><div className="muted" style={{ fontSize: 14 }}>Tap a result to change it</div></div>
           {w.ex.map((x, i) => { const r = result(x), sd = splitSide(x.name), fin = x.rows.filter(q => q.done).slice(-1)[0];
-            return <div key={i} className="row between" style={{ gap: 8, minHeight: 44 }}><span style={{ minWidth: 0 }}>{sd.base}{sd.side ? ' (' + sd.side[0] + ')' : ''}</span><button className="pill big" style={RES_BADGE[r]} aria-label={'Result ' + RES_LABEL[r] + '. Tap to change'} onClick={() => setEx(i, y => { y.res = RES_NEXT[r]; return y; })}>{RES_LABEL[r]}{fin ? ' · ' + (x.kind === 'kg' ? fin.w : fin.reps) : ''}</button></div>; })}
+            return <div key={i} className="row between" style={{ gap: 8, minHeight: 44 }}><span style={{ minWidth: 0 }}>{en(sd.base)}{sd.side ? ' (' + sd.side[0] + ')' : ''}</span><button className="pill big" style={RES_BADGE[r]} aria-label={'Result ' + RES_LABEL[r] + '. Tap to change'} onClick={() => setEx(i, y => { y.res = RES_NEXT[r]; return y; })}>{RES_LABEL[r]}{fin ? ' · ' + (x.kind === 'kg' ? fin.w : fin.reps) : ''}</button></div>; })}
         </div>}
         <div className="card col10">
           <div className="lbl">Google Sheet</div>
@@ -534,7 +533,7 @@ function App({ pid, onSwitch }) {
         {WEEKS[n - 1].map((D, d) => { const ex = D.rows.filter(r => typeof r !== 'string' && !isFollower(splitSide(r[0]).side)); return (
           <div key={d} className="card col" style={{ padding: '12px 16px' }}>
             <div className="row between baseline" style={{ paddingBottom: 6 }}><div style={{ fontWeight: 700, fontSize: 17 }}>{P.dayName(n, d)}{s.done[dayKey(n, d)] ? ' ✓' : ''}</div><div className="muted" style={{ fontSize: 14 }}>{ex.length} exercises</div></div>
-            {ex.map((r, i) => <div key={i} className="row between" style={{ minHeight: 38, borderTop: '1px solid #3A3A3D', gap: 8 }}><span style={{ minWidth: 0 }}>{splitSide(r[0]).base}</span><span className="num" style={{ fontSize: 17, color: '#C7C7CC', flexShrink: 0 }}>{planLbl(r[3].length, typeof r[3][0] === 'object' ? r[3][0].label : r[3][0])}</span></div>)}
+            {ex.map((r, i) => <div key={i} className="row between" style={{ minHeight: 38, borderTop: '1px solid #3A3A3D', gap: 8 }}><span style={{ minWidth: 0 }}>{en(splitSide(r[0]).base)}</span><span className="num" style={{ fontSize: 17, color: '#C7C7CC', flexShrink: 0 }}>{planLbl(r[3].length, typeof r[3][0] === 'object' ? r[3][0].label : r[3][0])}</span></div>)}
             <button className="btn btn-o" style={{ marginTop: 10 }} onClick={() => { openDay(n, d); go('workout'); }}>Open {P.dayName(n, d)}</button>
           </div>); })}
       </div>
@@ -544,7 +543,7 @@ function App({ pid, onSwitch }) {
   // ---------------- EXERCISE LIBRARY ----------------
   else if (view === 'library') {
     const q = (s.libQ || '').toLowerCase(), f = s.libF || 'All';
-    const items = LIB.filter(l => l.name.toLowerCase().includes(q) && (f === 'All' || l.days.includes(f)));
+    const items = LIB.filter(l => (l.name + ' ' + en(l.name)).toLowerCase().includes(q) && (f === 'All' || l.days.includes(f)));
     screen = (<>
       <div className="scroll">
         <div className="disp" style={{ fontSize: 34, paddingTop: 4 }}>Exercises</div>
@@ -553,7 +552,7 @@ function App({ pid, onSwitch }) {
         {items.map(l => (
           <button key={l.name} className="exrow" style={{ padding: '10px 12px', minHeight: 56 }} onClick={() => go('exDetail', { det: l.name })}>
             <div style={{ width: 44, height: 44, borderRadius: 10, background: '#262628', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A6A6AB" strokeWidth="2" aria-hidden="true"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12" /></svg></div>
-            <div style={{ minWidth: 0 }}><div style={{ fontWeight: 600 }}>{l.name}</div><div className="muted" style={{ fontSize: 14 }}>{l.days.join(' · ')}{l.sides ? ' · ' + P.sides : ''}</div></div>
+            <div style={{ minWidth: 0 }}><div style={{ fontWeight: 600 }}>{en(l.name)}</div><div className="muted" style={{ fontSize: 14 }}>{l.days.join(' · ')}{l.sides ? ' · ' + P.sides : ''}</div></div>
           </button>))}
         {!items.length && <div className="card muted" style={{ textAlign: 'center' }}>No match.</div>}
       </div>
@@ -566,7 +565,7 @@ function App({ pid, onSwitch }) {
     screen = (<>
       <div className="scroll">
         <button className="btn btn-g" style={{ alignSelf: 'flex-start', padding: 0 }} onClick={() => go('library')}>‹ Back</button>
-        <div className="disp" style={{ fontSize: 34 }}>{l.name}</div>
+        <div className="disp" style={{ fontSize: 34 }}>{en(l.name)}</div>
         <a className="media" style={{ height: 150 }} href={ytUrl(l.name)} target="_blank" rel="noreferrer"><div className="playring"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg></div><div style={{ fontSize: 17, fontWeight: 600 }}>Watch how it's done</div></a>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{l.days.map(x => <span key={x} className="tag">{x}</span>)}{l.sides && <span className="tag">{P.sides[0].toUpperCase() + P.sides.slice(1)}</span>}</div>
         <div className="card"><div className="lbl" style={{ marginBottom: 8 }}>How to</div><div style={{ fontSize: 17, lineHeight: 1.45 }}>{l.how}</div></div>

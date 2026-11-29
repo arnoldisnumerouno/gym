@@ -27,6 +27,47 @@ export function splitSide(name) {
   return m ? { base: m[1], side: SIDE_LABEL[m[2]] } : { base: name, side: '' };
 }
 
+// English display names. The Croatian name stays the key for logs and the Sheet (Apps Script checks column A).
+export const EN = {
+  "Clamshell s gumom": "Banded clamshell",
+  "Copenhagen plank": "Copenhagen plank",
+  "Cucanj sa sipkom": "Barbell back squat",
+  "Bugarski split cucanj (bucice)": "Dumbbell Bulgarian split squat",
+  "Hip thrust jednom nogom": "Single-leg hip thrust",
+  "Leg extension jednom nogom": "Single-leg leg extension",
+  "Podizanje na prste jednom nogom": "Single-leg calf raise",
+  "Hollow body hold": "Hollow body hold",
+  "Bugarska vreca - spin": "Bulgarian bag spin",
+  "Scapular pull-up": "Scapular pull-up",
+  "Serratus punch jednom rukom (kabel)": "Single-arm cable serratus punch",
+  "FlexBar Tyler Twist": "FlexBar Tyler twist",
+  "Tuck front lever hold": "Tuck front lever hold",
+  "Chin-up": "Chin-up",
+  "Straight-arm pulldown jednom rukom (kabel)": "Single-arm cable straight-arm pulldown",
+  "Bench jednom rukom (bucica)": "Single-arm dumbbell bench press",
+  "Hammer curl": "Hammer curl",
+  "Spori spust na prste (lijeva)": "Eccentric single-leg calf raise",
+  "Bird dog s pauzom": "Bird dog with pause",
+  "Deadlift (konvencionalni)": "Conventional deadlift",
+  "Hip thrust sa sipkom": "Barbell hip thrust",
+  "Leg press jednom nogom": "Single-leg leg press",
+  "Nordic curl (ekscentrik)": "Eccentric Nordic hamstring curl",
+  "Tuck L-sit (paralele)": "Tuck L-sit on parallel bars",
+  "Suitcase carry jednom rukom": "Single-arm suitcase carry",
+  "Abdukcija kuka (sprava)": "Hip abduction machine",
+  "Bugarska vreca - bocni zamah": "Bulgarian bag side swing",
+  "Vanjska rotacija bocno lezeci": "Side-lying dumbbell external rotation",
+  "Y podizanje potrbuske": "Prone Y raise",
+  "Tuck front lever negativ": "Tuck front lever negative",
+  "Pendlay row": "Pendlay row",
+  "Pull-up (dlanovi od sebe)": "Pull-up (overhand grip)",
+  "Kosi bench s bucicama": "Incline dumbbell bench press",
+  "Dragon flag negativ": "Dragon flag negative",
+  "Ekscentricna ekstenzija zgloba (bucica)": "Eccentric dumbbell wrist extension",
+};
+export const en = b => EN[b] || b;
+export const ytUrl = b => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(en(b).replace(/[()]/g, '') + ' exercise form');
+
 export function makeWorkout(wn, d, log = {}, weeks = WEEKS) {
   const D = weeks[wn - 1][d];
   const ex = [];
