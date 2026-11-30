@@ -28,7 +28,7 @@ await page.screenshot({ path: 'test/shot-home-bw.png', fullPage: true });
 await page.click('text=Open workout'); await page.click('text=Start workout'); await page.click('text=Barbell back squat');
 await page.locator('.setrow input').nth(1).fill('87.5'); await page.locator('.setrow input').nth(1).blur(); await page.locator('.tick').first().click();
 await page.click('text=Exercises'); await page.click('text=Finish workout');
-ok(await page.locator('text=New personal best').count() === 1, 'summary shows new PR');
+ok(await page.locator('.scroll >> text=New personal best').count() === 1, 'summary shows new PR');
 await page.click('text=Save and close'); await page.waitForTimeout(600);
 await page.click('.navb >> text=Home'); await page.waitForTimeout(300);
 const prCard = page.locator('.card:has(.lbl:text("Recent personal bests"))');

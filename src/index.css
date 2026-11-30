@@ -72,12 +72,12 @@ a{color:#FF2B4A}
 .nextbar{padding:10px 14px 14px;background:#1C1C1E;border-top:1px solid #3A3A3D;display:flex;align-items:center;gap:10px;flex-shrink:0}
 .nextbtn{flex-shrink:0;max-width:172px;min-height:56px;display:flex;align-items:center;gap:8px;text-align:left;padding:0 10px 0 14px}
 .xpbadge{display:inline-flex;margin-top:10px;color:#F2F2F2;border:2px solid #FFD600;padding:6px 18px;border-radius:999px;font-size:26px;font-family:'Bebas Neue',sans-serif}
-.toast{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:14px;right:14px;z-index:40;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;background:#262628;color:#F2F2F2}
+.toast{position:absolute;bottom:calc(86px + env(safe-area-inset-bottom,0px));pointer-events:none;left:14px;right:14px;z-index:40;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;background:#262628;color:#F2F2F2}
 /* motion (same as prototype) */
 @keyframes scrIn{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
-@keyframes dropIn{from{opacity:0;transform:translateY(-16px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes dropIn{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes pop{0%{transform:scale(.6)}55%{transform:scale(1.18)}100%{transform:scale(1)}}
 @keyframes ripple{from{box-shadow:0 0 0 0 rgba(255,43,74,.45)}to{box-shadow:0 0 0 14px rgba(255,43,74,0)}}
 @keyframes rowFlash{from{background:#2E2E31}to{background:#262628}}
