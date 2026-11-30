@@ -131,3 +131,16 @@ export function updateLog(log, w, date) {
   });
   return out;
 }
+
+// Body weight log: list of { d: 'YYYY-MM-DD', kg }. One entry per day; saving again the same day replaces it.
+export function saveBw(list, day, kg) {
+  const v = num(kg); if (v == null || v <= 0 || v > 400) return { bw: list || [], first: false, ok: false };
+  const prev = list || [], first = !prev.some(e => e.d === day);
+  const bw = prev.filter(e => e.d !== day).concat([{ d: day, kg: Math.round(v * 10) / 10 }]).sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-60);
+  return { bw, first, ok: true };
+}
+export function bwBars(list, n = 7) {
+  const last = (list || []).slice(-n); if (!last.length) return [];
+  const vals = last.map(e => e.kg), mn = Math.min(...vals), mx = Math.max(...vals);
+  return last.map(e => ({ ...e, h: mx === mn ? 24 : Math.round(8 + ((e.kg - mn) / (mx - mn)) * 32) }));
+}

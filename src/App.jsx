@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ARNOLD, PEOPLE, makeAaron, aaronBody } from './programs.js';
-import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, splitSide, num, fmt, en, ytUrl } from './logic.js';
+import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, splitSide, num, fmt, en, ytUrl, saveBw, bwBars } from './logic.js';
 
 const RES_NEXT = { DA: 'NE', NE: 'POVECAO', POVECAO: 'DA' };
 const RES_LABEL = { DA: 'DA', NE: 'NE', POVECAO: 'POVEĆAO' };
@@ -12,11 +12,11 @@ const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', '
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 const EMPTY_WK = { wn: 1, day: 0, ex: [], startedAt: null, note: '' };
-const blank = P => ({ v: 1, sched: buildSched(P, iso(new Date())), wn: 1, day: 0, wk: P.ready ? makeWorkout(1, 0, {}, P.weeks) : EMPTY_WK, done: {}, drafts: {}, log: {}, history: [], prs: [], xp: 0, view: 'home', cur: 0, rest: null, settings: { url: '', token: '', sound: 'Beep' } });
+const blank = P => ({ v: 1, sched: buildSched(P, iso(new Date())), wn: 1, day: 0, wk: P.ready ? makeWorkout(1, 0, {}, P.weeks) : EMPTY_WK, done: {}, drafts: {}, log: {}, history: [], prs: [], bw: [], xp: 0, view: 'home', cur: 0, rest: null, settings: { url: '', token: '', sound: 'Beep' } });
 function load(P) {
   try {
     const s = JSON.parse(localStorage.getItem(P.key));
-    if (s && s.v === 1) { const b = blank(P); return { ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], xp: s.xp || 0, sched: s.sched || b.sched }; }
+    if (s && s.v === 1) { const b = blank(P); return { ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched }; }
   } catch { /* fresh start */ }
   return blank(P);
 }
@@ -208,6 +208,21 @@ function App({ pid, onSwitch }) {
           <div className="card col6"><div className="lbl">Level {level}</div><div style={{ fontWeight: 700 }}>{LEVELS[Math.min(level - 1, LEVELS.length - 1)]}</div>
             <div className="bar"><div style={{ width: Math.round(((s.xp - (level - 1) * 500) / 500) * 100) + '%' }} /></div><div className="muted" style={{ fontSize: 14 }}>{s.xp} / {xpNext} XP</div></div>
         </div>
+        {(() => {
+          const today = s.bw.find(e => e.d === todayIso), bars = bwBars(s.bw), lastKg = s.bw.length ? s.bw[s.bw.length - 1].kg : null;
+          const val = ui.bwIn ?? (today ? String(today.kg) : lastKg != null ? String(lastKg) : '');
+          const save = () => { const r = saveBw(s.bw, todayIso, val); if (!r.ok) { say('Enter your weight in kg'); return; } set(p => ({ bw: r.bw, xp: p.xp + (r.first ? 5 : 0) })); setUi(u => ({ ...u, bwIn: null })); say(r.first ? 'Body weight saved · +5 XP' : 'Body weight updated'); };
+          return (<div className="card col8">
+            <div className="row between baseline"><div className="lbl">Body weight</div><div className="muted" style={{ fontSize: 14 }}>{today ? 'Logged today · ' + today.kg + ' kg' : 'Not logged today'}</div></div>
+            {bars.length > 0 && <div className="bwbars">{bars.map(b => <div key={b.d} title={b.d + ' ' + b.kg + ' kg'} style={{ height: b.h }} />)}</div>}
+            <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+              <label htmlFor="bwin" className="sr">Body weight today</label>
+              <input id="bwin" className="in grow" type="number" inputMode="decimal" step="0.1" placeholder="kg" value={val} onChange={e => setUi(u => ({ ...u, bwIn: e.target.value }))} />
+              <span className="muted">kg</span>
+              <button className="btn btn-p" onClick={save}>Save</button>
+            </div>
+          </div>);
+        })()}
         <div className="card col8">
           <div className="lbl">Recent personal bests</div>
           {s.prs.length ? s.prs.slice(0, 3).map((r, i) => (<div key={i} className="prrow"><span style={{ fontWeight: 600, minWidth: 0 }}>{r.ex}</span><span style={{ flexShrink: 0 }}><span className="num" style={{ fontSize: 20 }}>{r.val}</span> <span className="muted" style={{ fontSize: 14 }}>{r.when}</span></span></div>))

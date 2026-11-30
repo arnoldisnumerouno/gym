@@ -1,0 +1,13 @@
+import { saveBw, bwBars } from '../src/logic.js';
+let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+let r = saveBw([], '2026-11-30', '82,4');
+ok(r.ok && r.first && r.bw.length === 1 && r.bw[0].kg === 82.4, 'first save today, comma decimal works');
+r = saveBw(r.bw, '2026-11-30', '82.1');
+ok(r.ok && !r.first && r.bw.length === 1 && r.bw[0].kg === 82.1, 'second save same day replaces, no extra XP');
+r = saveBw(r.bw, '2026-12-01', 81.9);
+ok(r.first && r.bw.length === 2 && r.bw[1].d === '2026-12-01', 'next day adds a new entry');
+ok(!saveBw(r.bw, '2026-12-02', '').ok && !saveBw(r.bw, '2026-12-02', 'abc').ok && !saveBw(r.bw, '2026-12-02', 0).ok, 'empty, text and 0 rejected');
+let many = []; for (let i = 1; i <= 10; i++) many = saveBw(many, '2026-12-' + String(i).padStart(2, '0'), 80 + i / 10).bw;
+const b = bwBars(many); ok(b.length === 7 && b[0].h === 8 && b[6].h === 40, 'bars: last 7, lowest 8px, highest 40px');
+ok(bwBars([]).length === 0 && bwBars([{ d: 'x', kg: 80 }])[0].h === 24, 'bars: empty and flat cases');
+if (fails) { console.log(fails + ' failed'); process.exit(1); } else console.log('all ok');

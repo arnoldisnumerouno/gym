@@ -100,3 +100,5 @@ a{color:#FF2B4A}
 .tag{font-size:14px;background:#262628;color:#30D158;padding:4px 10px;border-radius:99px;font-weight:600}
 button.card{font-family:inherit;width:100%}
 .linkrow{all:unset;cursor:pointer;flex:1;min-height:48px;display:flex;flex-direction:column;justify-content:center}
+.bwbars{display:flex;align-items:flex-end;gap:4px;height:40px}.bwbars div{flex:0 0 calc((100% - 24px) / 7);background:#4A4A4E;border-radius:4px 4px 0 0}.bwbars div:last-child{background:#FF2B4A}
+.sr{position:absolute;left:-9999px}

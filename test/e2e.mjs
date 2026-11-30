@@ -15,14 +15,14 @@ await page.fill('input >> nth=0', 'https://script.google.com/macros/s/TEST/exec'
 await page.click('.navb >> text=Home');
 await page.click('text=Open workout'); await page.click('text=Start workout');
 await page.screenshot({ path: 'test/shot-workout.png' });
-await page.click('text=Cucanj sa sipkom');
+await page.click('text=Barbell back squat');
 await page.locator('.setrow input').nth(1).fill('87.5'); await page.locator('.setrow input').nth(1).blur();
 await page.locator('.tick').first().click();
 await page.screenshot({ path: 'test/shot-exercise.png' }); await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 700)); await page.screenshot({ path: 'test/shot-exercise2.png' });
 const before = await page.locator('.setrow input').nth(3).inputValue();
 // simulate phone lock: reload
 await page.reload(); await page.waitForSelector('.setrow');
-ok((await page.locator('.scroll .disp').first().innerText()).toUpperCase() === 'CUCANJ SA SIPKOM', 'after reload still on same exercise');
+ok((await page.locator('.scroll .disp').first().innerText()).toUpperCase() === 'BARBELL BACK SQUAT', 'after reload still on same exercise');
 ok(await page.locator('.tick.on').count() === 1, 'after reload set 1 still done');
 ok(await page.locator('.setrow input').nth(1).inputValue() === '87.5', 'after reload weight kept');
 ok(before === '87.5' || before === '87.5', 'next sets follow weight change: ' + before);
@@ -50,7 +50,7 @@ await page.click('.navb >> text=Home');
 ok(/DAN 2/i.test(await page.locator('.card .disp').first().innerText()), 'home moves to Dan 2');
 ok(errs.length === 0, 'no page errors ' + errs.join('; '));
 for (const t of ['Plans', 'Exercises', 'Market', 'Profile']) { await page.click('.navb >> text=' + t); await page.waitForTimeout(400); await page.screenshot({ path: 'test/shot-' + t.toLowerCase() + '.png' }); }
-await page.click('.navb >> text=Exercises'); await page.click('text=Deadlift (konvencionalni)'); ok(await page.locator('text=Plan in Ciklus 1').count() === 1, 'exercise detail opens'); await page.screenshot({ path: 'test/shot-detail.png' });
+await page.click('.navb >> text=Exercises'); await page.click('text=Conventional deadlift'); ok(await page.locator('text=Plan in Ciklus 1').count() === 1, 'exercise detail opens'); await page.screenshot({ path: 'test/shot-detail.png' });
 await page.click('.navb >> text=Plans'); await page.click('text=Active program'); ok(await page.locator('text=Open Dan 1').count() === 1, 'program preview opens');
 ok(errs.length === 0, 'no page errors after all screens ' + errs.join('; '));
 await browser.close();
