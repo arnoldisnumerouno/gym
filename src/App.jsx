@@ -111,7 +111,6 @@ function App({ pid, onSwitch }) {
     const k = dayKey(wn, d), wk = drafts[k] || makeWorkout(wn, d, p.log, WEEKS); delete drafts[k];
     return { wk, wn, day: d, drafts, cur: 0, rest: null };
   });
-  const firstOpenDay = n => DAYS.find(d => !s.done[dayKey(n, d)]) ?? 0;
 
   const exState = e => {
     const dn = e.rows.filter(r => r.done).length, sk = e.rows.filter(r => r.skipped).length;
@@ -261,15 +260,13 @@ function App({ pid, onSwitch }) {
           <button className="backbtn" style={{ gap: 6, padding: '0 8px' }} onClick={() => setUi(u => ({ ...u, sheet: 'wknote', noteDraft: w.note || '' }))}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" /></svg>Note</button>
         </div>
         <div className="row between" style={{ alignItems: 'flex-end' }}>
-          <div><div className="disp" style={{ fontSize: 34 }}>{P.dayName(w.wn, w.day)}</div><div className="muted" style={{ fontSize: 15 }}>{progress}</div></div>
+          <div><div className="disp" style={{ fontSize: 34 }}>{P.dayName(w.wn, w.day)}</div><div className="muted" style={{ fontSize: 15 }}>{P.weekName(w.wn)} · {WEEK_NAMES[w.wn - 1]} · {progress}</div></div>
           <div className="num" style={{ fontSize: 40, lineHeight: 1 }}>{mmss(elapsed)}</div>
         </div>
         {!w.startedAt ? <button className="btn btn-p" onClick={() => { unlockAudio(); set(p => ({ wk: { ...p.wk, startedAt: Date.now() } })); }}>Start workout</button>
           : <button className="btn btn-o" onClick={() => go('summary', { rest: null, wk: { ...w, finishedAt: Date.now() } })}>Finish workout</button>}
       </div>
       <div className="scroll" style={{ gap: 10 }}>
-        <div className="grid5" style={P.nWeeks > 5 ? { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' } : {}}>{WKS.map(n => <button key={n} className={'chip tall' + (n === w.wn ? ' chip-on' : '')} onClick={() => openDay(n, firstOpenDay(n))}><span style={{ fontWeight: 700 }}>T{n}</span><span style={{ fontSize: 12, fontWeight: 500 }}>{WEEK_NAMES[n - 1]}</span></button>)}</div>
-        <div className="grid4" style={{ gridTemplateColumns: 'repeat(' + P.nDays + ', minmax(0, 1fr))' }}>{DAYS.map(k => <button key={k} className={'chip tall' + (k === w.day ? ' chip-on' : '')} onClick={() => openDay(w.wn, k)}><span style={{ fontWeight: 700 }}>{P.dayName(w.wn, k)}</span><span style={{ fontSize: 14, fontWeight: 500 }}>{k === w.day ? (w.startedAt ? 'in progress' : 'open') : s.done[dayKey(w.wn, k)] ? 'done' : s.drafts[dayKey(w.wn, k)]?.startedAt ? 'started' : 'not done'}</span></button>)}</div>
         {P.weekNote(w.wn) && <div className="card" style={{ fontSize: 15, padding: '10px 12px' }}>{P.weekNote(w.wn)}</div>}
         <div className="muted" style={{ fontSize: 15 }}>Suggested order. Do them in any order you like.</div>
         {w.ex.map((e, i) => {
