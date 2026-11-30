@@ -11,9 +11,11 @@ export const ARNOLD = {
   dayTags: ['Dan 1', 'Dan 2', 'Dan 3', 'Dan 4'], sides: 'lijeva i desna', lead: 'LIJEVA', follow: 'DESNA', weekNote: () => '',
 };
 
-// Aaron: 8 weeks, Day A and Day B, 3 sessions a week. Odd weeks A, B, A. Even weeks B, A, B.
-export const letters = n => (n % 2 ? ['A', 'B', 'A'] : ['B', 'A', 'B']);
-const BODYWEIGHT = /bodyweight|dead bug|plank|wall squat/i;
+// Aaron: 8 weeks. With Day C in the Sheet: 4 sessions a week (Mon, Tue, Thu, Sat), odd weeks A, C, B, A, even weeks B, C, A, B.
+// Old Sheet without Day C: 3 sessions, odd weeks A, B, A, even weeks B, A, B.
+export const letters = (n, withC = true) => (withC ? (n % 2 ? ['A', 'C', 'B', 'A'] : ['B', 'C', 'A', 'B']) : (n % 2 ? ['A', 'B', 'A'] : ['B', 'A', 'B']));
+export const hasDayC = prog => !!prog?.weeks?.length && prog.weeks.every(W => (W.days.C || []).length > 0);
+const BODYWEIGHT = /bodyweight|dead bug|bird dog|plank|wall squat|stretch/i;
 
 // One exercise row from the Sheet -> one or two app entries (right side first, it is the weaker side).
 export function convertExercise(e) {
@@ -32,19 +34,20 @@ export function convertExercise(e) {
 }
 
 export function makeAaron(prog) {
-  const weeks = (prog?.weeks || []).map(W => letters(W.n).map(L => {
+  const c = hasDayC(prog), L4 = n => letters(n, c);
+  const weeks = (prog?.weeks || []).map(W => L4(W.n).map(L => {
     const rows = [];
     let sec = '';
     (W.days[L] || []).forEach(e => { if (e.sec !== sec) { sec = e.sec; rows.push(sec); } rows.push(...convertExercise(e)); });
     return { letter: L, rows };
   }));
-  const label = (n, d) => { const L = letters(n), k = L.slice(0, d).filter(x => x === L[d]).length; return 'Day ' + L[d] + (k ? ' · 2nd' : ''); };
+  const label = (n, d) => { const L = L4(n), k = L.slice(0, d).filter(x => x === L[d]).length; return 'Day ' + L[d] + (k ? ' · 2nd' : ''); };
   return {
     id: 'aaron', name: 'Aaron', key: 'gym_aaron_v1', ready: weeks.length > 0, results: false, tab: 'Program',
-    weeks, weekNames: (prog?.weeks || []).map(W => W.label), nWeeks: weeks.length, nDays: 3, offsets: [0, 2, 4],
-    title: 'Block 1', subtitle: prog?.title || 'Block 1', minutes: '~55',
-    weekName: n => 'Week ' + n, dayName: label, dayTag: (n, d) => 'Day ' + letters(n)[d],
-    dayTags: ['Day A', 'Day B'], sides: 'right and left', lead: 'RIGHT', follow: 'LEFT',
+    weeks, weekNames: (prog?.weeks || []).map(W => W.label), nWeeks: weeks.length, nDays: c ? 4 : 3, offsets: c ? [0, 1, 3, 5] : [0, 2, 4], layout: c ? 4 : 3,
+    title: 'Block 1', subtitle: prog?.title || 'Block 1', minutes: c ? '55-75' : '~55',
+    weekName: n => 'Week ' + n, dayName: label, dayTag: (n, d) => 'Day ' + L4(n)[d],
+    dayTags: c ? ['Day A', 'Day B', 'Day C'] : ['Day A', 'Day B'], sides: 'right and left', lead: 'RIGHT', follow: 'LEFT',
     weekNote: n => prog?.weeks?.[n - 1]?.note || '',
   };
 }
@@ -63,4 +66,16 @@ export function aaronBody(w, P, date) {
     return { name, weight, done, felt: (w.felt || {})[name] || '', detail };
   });
   return { kind: 'log', week: w.wn, day: P.weeks[w.wn - 1][w.day].letter, date, note: w.note || '', rows };
+}
+
+// Aaron's saved state from the 3-day layout -> 4-day layout. Old day 0, 1, 2 become 0, 2, 3 (letters stay the same),
+// the new day 1 is Day C. Dates are rebuilt from the first planned day with the new weekdays.
+export const MAP3TO4 = [0, 2, 3];
+export function migrateAaron(s, P, buildSched) {
+  if (P.id !== 'aaron' || P.layout !== 4 || s.layout === 4) return s;
+  const re = obj => Object.fromEntries(Object.entries(obj || {}).map(([k, v]) => { const [w, d] = k.split('_').map(Number); return [w + '_' + (MAP3TO4[d] ?? d), v]; }));
+  const drafts = Object.fromEntries(Object.entries(re(s.drafts)).map(([k, v]) => [k, { ...v, day: +k.split('_')[1] }]));
+  const start = (s.sched || {})['1_0'];
+  const wk = s.wk && s.wk.ex && s.wk.ex.length ? { ...s.wk, day: MAP3TO4[s.wk.day] ?? s.wk.day } : s.wk;
+  return { ...s, layout: 4, done: re(s.done), drafts, day: MAP3TO4[s.day] ?? s.day, wk, ...(start ? { sched: buildSched(P, start) } : {}) };
 }

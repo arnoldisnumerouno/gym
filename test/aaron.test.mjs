@@ -65,7 +65,7 @@ ok(P.weeks[0].map(d => d.letter).join('') === 'ABA' && P.weeks[1].map(d => d.let
 ok(P.weekNote(1) === 'Note for week 1.', 'week note comes from the sheet');
 let diffs = 0;
 r.program.weeks.forEach(W => ['A', 'B'].forEach(L => {
-  const d = letters(W.n).indexOf(L), wk = makeWorkout(W.n, d, {}, P.weeks);
+  const d = letters(W.n, false).indexOf(L), wk = makeWorkout(W.n, d, {}, P.weeks);
   W.days[L].forEach(e => {
     const xs = wk.ex.filter(x => x.meta.base === e.name), n = +e.sets;
     const sides = /R\/L/.test(e.reps) && e.type !== 'WARM';
