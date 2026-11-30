@@ -12,11 +12,18 @@ const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', '
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 const EMPTY_WK = { wn: 1, day: 0, ex: [], startedAt: null, note: '' };
-const blank = P => ({ v: 1, layout: P.layout, sched: buildSched(P, iso(new Date())), wn: 1, day: 0, wk: P.ready ? makeWorkout(1, 0, {}, P.weeks) : EMPTY_WK, done: {}, drafts: {}, log: {}, history: [], prs: [], bw: [], xp: 0, view: 'home', cur: 0, rest: null, settings: { url: '', token: '', sound: 'Beep' } });
+const blank = P => ({ v: 1, layout: P.layout, offs: P.offsets.join(), sched: buildSched(P, iso(new Date())), wn: 1, day: 0, wk: P.ready ? makeWorkout(1, 0, {}, P.weeks) : EMPTY_WK, done: {}, drafts: {}, log: {}, history: [], prs: [], bw: [], xp: 0, view: 'home', cur: 0, rest: null, settings: { url: '', token: '', sound: 'Beep' } });
+// Training weekdays changed (P.offsets): planned dates are rebuilt from the first planned day, done days stay done.
+function fixDays(s, P) {
+  const offs = P.offsets.join();
+  if (s.offs === offs) return s;
+  const start = (s.sched || {})[dayKey(1, 0)];
+  return { ...s, offs, ...(start ? { sched: buildSched(P, start) } : {}) };
+}
 function load(P) {
   try {
     const s = JSON.parse(localStorage.getItem(P.key));
-    if (s && s.v === 1) { const b = blank(P); return migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout }, P, buildSched); }
+    if (s && s.v === 1) { const b = blank(P); return fixDays(migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout, offs: s.offs }, P, buildSched), P); }
   } catch { /* fresh start */ }
   return blank(P);
 }

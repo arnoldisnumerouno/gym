@@ -1,0 +1,22 @@
+// Arnold on Mon, Tue, Thu, Sat: an old phone state (Mon, Wed, Fri, Sun) is moved once, done days stay done.
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+const URL = 'http://localhost:4173/gym/';
+let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true })).newPage();
+const errs = []; page.on('pageerror', e => errs.push(e.message));
+await page.clock.setFixedTime(new Date('2026-11-30T15:00:00'));
+await page.goto(URL); await page.waitForSelector('text=Open workout');
+await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_v1')); const d = (n) => { const x = new Date(2026, 10, 30 + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+  delete s.offs; s.sched = {}; for (let w = 1; w <= 5; w++) for (let k = 0; k < 4; k++) s.sched[w + '_' + k] = d((w - 1) * 7 + k * 2);
+  s.done = { '1_0': true }; s.history = [{ ts: new Date(2026, 10, 30, 9).getTime(), synced: true, wn: 1, day: 0 }]; s.wn = 1; s.day = 1; localStorage.setItem('gym_v1', JSON.stringify(s)); });
+await page.reload(); await page.waitForSelector('text=Open workout');
+const t = await page.locator('body').innerText();
+ok(/TUE 1\.12/i.test(t), 'next: Tue 1.12.');
+ok(/Thu 3\.12/.test(t) && /Sat 5\.12/.test(t) && /Mon 7\.12/.test(t), 'coming up: Thu 3.12., Sat 5.12., Mon 7.12.');
+ok(/1 of 4 done/.test(t), 'Monday stays done');
+const s2 = await page.evaluate(() => JSON.parse(localStorage.getItem('gym_v1')));
+ok(s2.offs === '0,1,3,5' && s2.sched['2_1'] === '2026-12-08', 'saved once with new weekdays');
+await page.screenshot({ path: 'test/days-home.png' });
+ok(errs.length === 0, 'no page errors ' + errs.join('; '));
+await browser.close(); console.log(fails ? fails + ' FAILS' : 'DAYS E2E PASS');

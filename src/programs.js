@@ -5,7 +5,7 @@ export const PEOPLE = [['arnold', 'Arnold'], ['aaron', 'Aaron']];
 
 export const ARNOLD = {
   id: 'arnold', name: 'Arnold', key: 'gym_v1', ready: true, results: true, tab: SHEET_TAB,
-  weeks: WEEKS, weekNames: WEEK_NAMES, nWeeks: 5, nDays: 4, offsets: [0, 2, 4, 6],
+  weeks: WEEKS, weekNames: WEEK_NAMES, nWeeks: 5, nDays: 4, offsets: [0, 1, 3, 5], // Mon, Tue, Thu, Sat (together with Aaron)
   title: 'Ciklus 1', subtitle: 'Ciklus 1 · Snaga, deadlift i front lever', minutes: '~75',
   weekName: n => 'Tjedan ' + n, dayName: (n, d) => 'Dan ' + (d + 1), dayTag: (n, d) => 'Dan ' + (d + 1),
   dayTags: ['Dan 1', 'Dan 2', 'Dan 3', 'Dan 4'], sides: 'lijeva i desna', lead: 'LIJEVA', follow: 'DESNA', weekNote: () => '',
@@ -77,5 +77,5 @@ export function migrateAaron(s, P, buildSched) {
   const drafts = Object.fromEntries(Object.entries(re(s.drafts)).map(([k, v]) => [k, { ...v, day: +k.split('_')[1] }]));
   const start = (s.sched || {})['1_0'];
   const wk = s.wk && s.wk.ex && s.wk.ex.length ? { ...s.wk, day: MAP3TO4[s.wk.day] ?? s.wk.day } : s.wk;
-  return { ...s, layout: 4, done: re(s.done), drafts, day: MAP3TO4[s.day] ?? s.day, wk, ...(start ? { sched: buildSched(P, start) } : {}) };
+  return { ...s, layout: 4, offs: P.offsets.join(), done: re(s.done), drafts, day: MAP3TO4[s.day] ?? s.day, wk, ...(start ? { sched: buildSched(P, start) } : {}) };
 }
