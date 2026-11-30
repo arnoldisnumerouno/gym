@@ -71,6 +71,7 @@ function App({ pid, onSwitch }) {
   const keyLabel = k => { const [n, d] = k.split('_').map(Number); return { n, d, name: P.dayName(n, d), week: P.weekName(n) }; };
   const [now, setNow] = useState(Date.now());
   const [toast, setToast] = useState(null);
+  const blurOnEnter = ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.currentTarget.blur(); } };
   const [ui, setUi] = useState({ sheet: null, setMore: 0, effOpen: false, effMode: 'RPE', noteOpen: false, noteDraft: '', copied: null, navN: 0 });
   const beeped = useRef(null), ac = useRef(null), focusW = useRef(null), syncing = useRef(false);
   const set = patch => setS(p => ({ ...p, ...(typeof patch === 'function' ? patch(p) : patch) }));
@@ -363,8 +364,8 @@ function App({ pid, onSwitch }) {
             return (<div key={k}>
               <div className={'setgrid setrow' + (r.done ? ' rowon' : '')} style={r.skipped ? { opacity: 0.5, background: '#121212' } : { background: r.done ? '#262628' : '#1C1C1E' }}>
                 <div className="num" style={{ fontSize: 22, color: '#A6A6AB', textAlign: 'center' }}>{k + 1}</div>
-                <div style={repsSpan}>{isCheck ? <div style={{ fontSize: 17, fontWeight: 600, padding: '10px 4px' }}>{e.plan[0]}</div> : <><input aria-label={'Set ' + (k + 1) + ' reps'} className="setin" style={r.done ? { borderColor: '#4A4A4E', background: '#262628' } : {}} inputMode="numeric" value={r.reps} onChange={ev => { const v = ev.target.value.replace(/[^0-9]/g, '').slice(0, 3); setEx(ci, x => { x.rows[k].reps = v; return x; }); }} /><div className="hint">{isKg ? 'target ' + String(e.plan[Math.min(k, e.plan.length - 1)] || '').replace(' reps', '') : hint}</div></>}</div>
-                {isKg && <div><input aria-label={'Set ' + (k + 1) + ' weight'} className="setin" style={r.done ? { borderColor: '#4A4A4E', background: '#262628' } : lastSet ? { borderColor: '#FFD600' } : {}} inputMode="decimal" value={r.w}
+                <div style={repsSpan}>{isCheck ? <div style={{ fontSize: 17, fontWeight: 600, padding: '10px 4px' }}>{e.plan[0]}</div> : <><input aria-label={'Set ' + (k + 1) + ' reps'} className="setin" style={r.done ? { borderColor: '#4A4A4E', background: '#262628' } : {}} inputMode="numeric" enterKeyHint="done" onKeyDown={blurOnEnter} value={r.reps} onChange={ev => { const v = ev.target.value.replace(/[^0-9]/g, '').slice(0, 3); setEx(ci, x => { x.rows[k].reps = v; return x; }); }} /><div className="hint">{isKg ? 'target ' + String(e.plan[Math.min(k, e.plan.length - 1)] || '').replace(' reps', '') : hint}</div></>}</div>
+                {isKg && <div><input aria-label={'Set ' + (k + 1) + ' weight'} className="setin" style={r.done ? { borderColor: '#4A4A4E', background: '#262628' } : lastSet ? { borderColor: '#FFD600' } : {}} inputMode="decimal" enterKeyHint="done" onKeyDown={blurOnEnter} value={r.w}
                   onFocus={() => { focusW.current = r.w; }}
                   onChange={ev => { const v = ev.target.value.replace(',', '.').replace(/[^0-9.]/g, '').slice(0, 6); setEx(ci, x => { x.rows[k].w = v; return x; }); }}
                   onBlur={ev => { const v = ev.target.value, from = focusW.current; focusW.current = null; if (from != null && String(from) !== String(v)) commitW(k, v, from); }} />
