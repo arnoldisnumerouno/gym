@@ -121,13 +121,18 @@ export function nextDay(wn, d, done, nWeeks = 5, nDays = 4) {
   return wn < nWeeks ? { wn: wn + 1, d: 0 } : { wn, d: (d + 1) % nDays };
 }
 
+// How it felt, remembered per weight: { '25': { f: 'easy', date } }; exercises without kg use '-'.
+export const feltKey = (kind, w) => (kind === 'kg' && w != null ? String(w) : '-');
+export function lastFelt(prev, kind, w) { return prev?.felt?.[feltKey(kind, num(w))] || null; }
 export function updateLog(log, w, date) {
   const out = { ...log };
   w.ex.forEach(x => {
     const dn = x.rows.filter(r => r.done); if (!dn.length) return;
     const ws = dn.map(r => num(r.w)).filter(n => n != null), old = out[x.name] || {};
     const top = ws.length ? Math.max(...ws) : null;
-    out[x.name] = { w: x.kind === 'kg' ? num(dn[dn.length - 1].w) : null, reps: dn.map(r => r.reps), best: top != null ? Math.max(top, old.best || 0) : old.best ?? null, date };
+    const lastW = x.kind === 'kg' ? num(dn[dn.length - 1].w) : null, f = (w.felt || {})[x.meta?.base || splitSide(x.name).base];
+    const felt = f ? { ...(old.felt || {}), [feltKey(x.kind, lastW)]: { f, date } } : old.felt;
+    out[x.name] = { w: lastW, reps: dn.map(r => r.reps), best: top != null ? Math.max(top, old.best || 0) : old.best ?? null, date, ...(felt ? { felt } : {}) };
   });
   return out;
 }

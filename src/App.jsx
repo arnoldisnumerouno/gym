@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ARNOLD, PEOPLE, makeAaron, aaronBody, migrateAaron } from './programs.js';
-import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, splitSide, num, fmt, en, ytUrl, saveBw, bwBars } from './logic.js';
+import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars } from './logic.js';
 
 const RES_NEXT = { DA: 'NE', NE: 'POVECAO', POVECAO: 'DA' };
 const RES_LABEL = { DA: 'DA', NE: 'NE', POVECAO: 'POVEĆAO' };
 const RES_BADGE = { DA: { background: '#262628', color: '#30D158' }, NE: { background: '#262628', color: '#C7C7CC' }, POVECAO: { background: '#262628', color: '#FF9F0A' } };
 const LEVELS = ['Rookie', 'Regular', 'Committed', 'Strong', 'Athlete', 'Beast'];
 const RPE_TEXT = { 6: '4 or more reps left. Felt easy.', 7: '3 reps left.', 8: '2 reps left. Hard, solid form.', 9: '1 rep left.', 10: 'Nothing left. Max effort.' };
+const FELT_COLOR = { easy: '#30D158', ok: '#F2F2F2', hard: '#FF9F0A' };
 const SKIP_REASONS = ['Equipment busy', 'Pain or discomfort', 'No time', "Didn't feel like it", 'Skip without a reason'];
 const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -127,6 +128,8 @@ function App({ pid, onSwitch }) {
     if (dn + sk > 0) return [dn + '/' + e.rows.length, { background: '#262628', color: '#FF9F0A' }];
     return ['Not started', { background: '#262628', color: '#A6A6AB' }];
   };
+  const askEach = s.settings.askEach ?? !P.results;
+  const setFelt = (nm, f) => set(p => ({ wk: { ...p.wk, felt: { ...(p.wk.felt || {}), [nm]: (p.wk.felt || {})[nm] === f ? '' : f } } }));
   const finishedEx = x => x.skipped || x.rows.every(r => r.done || r.skipped);
   const elapsed = w.startedAt ? (w.finishedAt || now) - w.startedAt : 0;
   const doneEx = w.ex.filter(x => finishedEx(x) && (x.skipped || x.rows.some(r => r.done))).length;
@@ -355,6 +358,8 @@ function App({ pid, onSwitch }) {
           <button className="btn grow iconbtn" onClick={() => setUi(u => ({ ...u, sheet: 'swap', q: '' }))}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" /></svg>Swap</button>
           <button className="btn grow iconbtn" onClick={() => setUi(u => ({ ...u, sheet: 'skip' }))}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 5l9 7-9 7zM19 5v14" /></svg>{e.skipped ? 'Undo skip' : 'Skip exercise'}</button>
         </div>
+        {!isCheck && (() => { const cw = isKg ? (e.rows.find(r => !r.done && !r.skipped) || e.rows[e.rows.length - 1])?.w : null, lf = lastFelt(e.prev, e.kind, cw);
+          return lf ? <div className="card felthint" style={{ padding: '10px 12px', fontSize: 15 }}>Last time{isKg ? ' at ' + cw + ' kg' : ''} it felt <b style={{ color: FELT_COLOR[lf.f] }}>{lf.f}</b> <span className="muted">({lf.date})</span></div> : null; })()}
         {e.variant !== null && <div className="col6"><div className="lbl">Variant</div><div className="row" style={{ gap: 6 }}>{['tuck', 'one leg', 'both'].map(v => <button key={v} className={'chip grow' + (e.variant === v ? ' chip-on' : '')} onClick={() => setEx(ci, x => { x.variant = x.variant === v ? '' : v; return x; })}>{v}</button>)}</div></div>}
         {isKg && <div className="grid2" style={{ gap: 8 }}>
           <div className="card" style={{ padding: '10px 12px' }}><div className="lbl">Previous</div><div className="num" style={{ fontSize: 30 }}>{e.prev?.w != null ? e.prev.w + ' kg' : 'None'}</div><div className="muted" style={{ fontSize: 14 }}>{e.prev ? 'reps ' + e.prev.reps.join(', ') : 'First time'}</div></div>
@@ -388,6 +393,9 @@ function App({ pid, onSwitch }) {
             {isKg && <button className="btn" style={{ borderStyle: 'dashed', borderColor: '#FF9F0A', color: '#FF9F0A' }} onClick={() => { const l = e.rows[e.rows.length - 1], n = (num(l.w) || 0) + 5; setEx(ci, x => { x.rows.push({ w: fmt(n), reps: l.reps, done: false, manual: true }); return x; }); say('Added a set at ' + fmt(n) + ' kg'); }}>Felt easy? +5 kg set</button>}
           </div>}
         </div>
+        {askEach && !isCheck && !e.skipped && e.rows.some(r => r.done) && e.rows.every(r => r.done || r.skipped) && (() => { const nm = e.meta?.base || sd.base, cur = (w.felt || {})[nm];
+          return <div className="card col6 askfelt" style={{ borderColor: cur ? '#3A3A3D' : '#FFD600' }}><div className="row between baseline"><div className="lbl">How did it feel?</div><div className="muted" style={{ fontSize: 14 }}>{cur ? 'Saved' : 'Tap to pick'}</div></div>
+            <div className="row" style={{ gap: 6 }}>{['easy', 'ok', 'hard'].map(f => <button key={f} className={'chip grow' + (cur === f ? ' chip-on' : '')} style={cur === f ? { borderColor: FELT_COLOR[f], color: FELT_COLOR[f], background: '#262628', fontWeight: 700 } : {}} onClick={() => setFelt(nm, f)}>{f}</button>)}</div></div>; })()}
 
         {!isCheck && <div className={'card col10' + (over ? ' restover' : '')} style={over ? { background: '#262628', borderColor: '#FFD600' } : running ? { borderColor: '#FF2B4A' } : {}}>
           <div className="row between baseline"><div className="lbl" style={over ? { color: '#FF9F0A' } : {}}>Rest between sets</div><div className="muted" style={{ fontSize: 14 }}>Program: {fmtRest(e.rest)}</div></div>
@@ -494,7 +502,7 @@ function App({ pid, onSwitch }) {
           return <div className="card rise3 col6">
             <div className="row between baseline"><div className="lbl">How did it feel?</div><div className="muted" style={{ fontSize: 14 }}>Tap to pick</div></div>
             {names.map(nm => <div key={nm} className="col" style={{ gap: 6, paddingTop: 6, borderTop: '1px solid #3A3A3D' }}><span style={{ fontWeight: 600 }}>{nm}</span>
-              <div className="row" style={{ gap: 6 }}>{['easy', 'ok', 'hard'].map(f => <button key={f} className={'chip grow' + (felt[nm] === f ? ' chip-on' : '')} onClick={() => set(p => ({ wk: { ...p.wk, felt: { ...(p.wk.felt || {}), [nm]: (p.wk.felt || {})[nm] === f ? '' : f } } }))}>{f}</button>)}</div></div>)}
+              <div className="row" style={{ gap: 6 }}>{['easy', 'ok', 'hard'].map(f => <button key={f} className={'chip grow' + (felt[nm] === f ? ' chip-on' : '')} style={felt[nm] === f ? { borderColor: FELT_COLOR[f], color: FELT_COLOR[f], background: '#262628', fontWeight: 700 } : {}} onClick={() => setFelt(nm, f)}>{f}</button>)}</div></div>)}
           </div>; })()}
         {P.results && <div className="card rise3 col6">
           <div className="row between baseline"><div className="lbl">Napravio?</div><div className="muted" style={{ fontSize: 14 }}>Tap a result to change it</div></div>
@@ -650,6 +658,7 @@ function App({ pid, onSwitch }) {
         </div>
         <div className="card col">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><div style={{ fontWeight: 600 }}>Rest timer sound</div><div className="row" style={{ gap: 6 }}>{['Beep', 'Off'].map(l => <button key={l} className={'chip' + (st.sound === l ? ' chip-on' : '')} onClick={() => set({ settings: { ...st, sound: l } })}>{l}</button>)}</div></div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, paddingTop: 10, marginTop: 10, borderTop: '1px solid #3A3A3D' }}><div><div style={{ fontWeight: 600 }}>Ask how it felt after each exercise</div><div className="muted" style={{ fontSize: 14 }}>Off: only at the end of the workout</div></div><div className="row" style={{ gap: 6 }}>{['On', 'Off'].map(l => <button key={l} aria-label={'Ask after each exercise ' + l} className={'chip' + ((askEach ? 'On' : 'Off') === l ? ' chip-on' : '')} onClick={() => set({ settings: { ...st, askEach: l === 'On' } })}>{l}</button>)}</div></div>
         </div>
         <div className="card col6">
           <div className="row between"><div className="lbl">History</div>{pend > 0 && <button className="btn btn-g" onClick={syncPending}>Retry {pend}</button>}</div>
