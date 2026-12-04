@@ -69,6 +69,14 @@ export const RENAMED = { 'Y podizanje potrbuske': 'Y podizanje u pretklonu 90 st
 export const en = b => EN[b] || b;
 export const ytUrl = b => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(en(b).replace(/[()]/g, '') + ' exercise form');
 
+// Warm-up set: one light set before the working sets on weighted main exercises (not korekcijske, rehab or warm-up items).
+// Same rule for every person. Its weight follows the first working set (50%, rounded to 2.5 kg) until typed by hand.
+// It never counts: not in DA/NE/POVECAO, not in the Sheet, not a PR.
+export const WARM_PCT = 0.5;
+export const warmW = w => { const n = num(w); if (n == null || n <= 0) return ''; const v = Math.round((n * WARM_PCT) / 2.5) * 2.5; return v > 0 ? fmt(v) : ''; };
+export const needsWarm = (kind, sec, meta) => kind === 'kg' && !/korekcij/i.test(sec || '') && !/^(REHAB|WARM)$/i.test(meta?.type || '');
+export const warmShown = x => (!x.warm ? '' : x.warm.manual ? x.warm.w : warmW(x.rows[0]?.w));
+
 export function makeWorkout(wn, d, log = {}, weeks = WEEKS) {
   const D = weeks[wn - 1][d];
   const ex = [];
@@ -83,6 +91,8 @@ export function makeWorkout(wn, d, log = {}, weeks = WEEKS) {
       variant: r[4] === 'lsit' ? '' : null, prev, res: null, meta: r[5] || null,
       rows: sets.map(s => ({ w: s.w || (s.kind === 'kg' && prev?.w != null ? String(prev.w) : ''), reps: s.reps, done: false, manual: false })),
     });
+    const x = ex[ex.length - 1];
+    x.warm = needsWarm(x.kind, sec, x.meta) ? { w: '', reps: sets[0].reps, done: false, skipped: false, manual: false } : null;
   });
   ex.forEach((x, i) => { const s = splitSide(x.name); if (s.side === 'Lijeva') x.pair = ex.findIndex(y => y.name === s.base + ' - DESNA'); if (s.side === 'Right') x.pair = ex.findIndex(y => y.name === s.base + ' - LEFT'); });
   return { wn, day: d, startedAt: null, ex, note: '' };

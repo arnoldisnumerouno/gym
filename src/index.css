@@ -73,6 +73,7 @@ a{color:#FF2B4A}
 .nextbtn{flex-shrink:0;max-width:172px;min-height:56px;display:flex;align-items:center;gap:8px;text-align:left;padding:0 10px 0 14px}
 .xpbadge{display:inline-flex;margin-top:10px;color:#F2F2F2;border:2px solid #FFD600;padding:6px 18px;border-radius:999px;font-size:26px;font-family:'Bebas Neue',sans-serif}
 .toast{position:absolute;bottom:calc(86px + env(safe-area-inset-bottom,0px));pointer-events:none;left:14px;right:14px;z-index:40;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;background:#262628;color:#F2F2F2}
+body:has(.nextbar.askfelt) .toast{bottom:calc(124px + env(safe-area-inset-bottom,0px))}
 /* motion (same as prototype) */
 @keyframes scrIn{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}

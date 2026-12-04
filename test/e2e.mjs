@@ -16,23 +16,23 @@ await page.click('.navb >> text=Home');
 await page.click('text=Open workout'); await page.click('text=Start workout');
 await page.screenshot({ path: 'test/shot-workout.png' });
 await page.click('text=Barbell back squat');
-await page.locator('.setrow input').nth(1).fill('87.5'); await page.locator('.setrow input').nth(1).blur();
-await page.locator('.tick').first().click();
+await page.locator('.setrow:not(.warmrow) input').nth(1).fill('87.5'); await page.locator('.setrow:not(.warmrow) input').nth(1).blur();
+await page.locator('.setrow:not(.warmrow) .tick').first().click();
 await page.screenshot({ path: 'test/shot-exercise.png' }); await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 700)); await page.screenshot({ path: 'test/shot-exercise2.png' });
-const before = await page.locator('.setrow input').nth(3).inputValue();
+const before = await page.locator('.setrow:not(.warmrow) input').nth(3).inputValue();
 // simulate phone lock: reload
-await page.reload(); await page.waitForSelector('.setrow');
+await page.reload(); await page.waitForSelector('.setrow:not(.warmrow)');
 ok((await page.locator('.scroll .disp').first().innerText()).toUpperCase() === 'BARBELL BACK SQUAT', 'after reload still on same exercise');
-ok(await page.locator('.tick.on').count() === 1, 'after reload set 1 still done');
-ok(await page.locator('.setrow input').nth(1).inputValue() === '87.5', 'after reload weight kept');
+ok(await page.locator('.setrow:not(.warmrow) .tick.on').count() === 1, 'after reload set 1 still done');
+ok(await page.locator('.setrow:not(.warmrow) input').nth(1).inputValue() === '87.5', 'after reload weight kept');
 ok(before === '87.5' || before === '87.5', 'next sets follow weight change: ' + before);
 ok(await page.locator('.ringwrap').count() === 1, 'rest timer survives reload');
 // offline
 await page.evaluate(() => navigator.serviceWorker.ready);
 await page.reload(); // ensure SW controls page
 ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'service worker controls page');
-await ctx.setOffline(true); await page.reload(); await page.waitForSelector('.setrow', { timeout: 8000 }).catch(() => {});
-ok(await page.locator('.setrow').count() > 0, 'works offline after reload');
+await ctx.setOffline(true); await page.reload(); await page.waitForSelector('.setrow:not(.warmrow)', { timeout: 8000 }).catch(() => {});
+ok(await page.locator('.setrow:not(.warmrow)').count() > 0, 'works offline after reload');
 await ctx.setOffline(false);
 // manifest
 const man = await page.evaluate(async () => { const l = document.querySelector('link[rel=manifest]'); return l ? (await fetch(l.href)).json() : null; });

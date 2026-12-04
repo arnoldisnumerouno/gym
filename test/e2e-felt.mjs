@@ -15,12 +15,13 @@ ok(await page.locator('[aria-label="Ask after each exercise On"].chip-on').count
 const session = async (fn) => { await page.click('.navb >> text=Home'); await page.click('text=Open workout'); if (await page.locator('text=Start workout').count()) await page.click('text=Start workout'); await fn(); await page.click('text=Exercises'); await page.click('text=Finish workout'); };
 // session 1: Day A, leg press 25 kg
 await session(async () => {
-  await page.click('.exrow >> text=Leg Press'); await page.locator('.setrow input').nth(1).fill('25'); await page.locator('.setrow input').nth(1).blur();
+  await page.click('.exrow >> text=Leg Press'); await page.locator('.setrow:not(.warmrow) input').nth(1).fill('25'); await page.locator('.setrow:not(.warmrow) input').nth(1).blur();
   ok(await page.locator('.felthint').count() === 0, 'first time: no last-time hint');
-  await page.locator('.tick').nth(0).click(); ok(await page.locator('.askfelt').count() === 0, 'not asked before the last set');
-  await page.locator('.tick').nth(1).click(); ok(await page.locator('.askfelt').count() === 1, 'asked after the last set');
-  await page.click('.askfelt .chip >> text=easy'); ok(await page.locator('.askfelt .chip-on >> text=easy').count() === 1, 'easy picked on exercise screen');
-  await page.waitForTimeout(700); await page.locator('.askfelt').screenshot({ path: 'test/felt-ask.png' });
+  await page.locator('.setrow:not(.warmrow) .tick').nth(0).click(); ok(await page.locator('.askfelt').count() === 0, 'not asked before the last set');
+  await page.locator('.setrow:not(.warmrow) .tick').nth(1).click(); ok(await page.locator('.askfelt').count() === 1, 'asked after the last set');
+  ok(await page.locator('.nextbar.askfelt').count() === 1 && await page.locator('.nextbtn').count() === 0, 'asked in the bottom bar, in place of Next');
+  await page.waitForTimeout(700); await page.screenshot({ path: 'test/felt-ask.png' });
+  await page.click('.askfelt .chip >> text=easy'); ok(await page.locator('.askfelt').count() === 0 && await page.locator('.feltsaved .chip-on >> text=easy').count() === 1, 'easy picked: bar back to Next, answer shown on screen');
 });
 ok(await page.locator('.chip-on >> text=easy').count() === 1, 'summary shows easy already picked');
 await page.screenshot({ path: 'test/felt-summary.png', fullPage: true });
@@ -34,17 +35,20 @@ await session(async () => {
   const h = await page.locator('.felthint').innerText().catch(() => '');
   ok(/Last time at 25 kg it felt easy/.test(h), 'hint at same weight: ' + h);
   await page.waitForTimeout(900); await page.locator('.felthint').screenshot({ path: 'test/felt-hint.png' });
-  await page.locator('.setrow input').nth(1).fill('30'); await page.locator('.setrow input').nth(1).blur();
+  await page.locator('.setrow:not(.warmrow) input').nth(1).fill('30'); await page.locator('.setrow:not(.warmrow) input').nth(1).blur();
   ok(await page.locator('.felthint').count() === 0, 'no hint at a different weight (30 kg)');
+  for (let k = 0; k < 2; k++) await page.locator('.setrow:not(.warmrow) .tick').nth(k).click();
+  ok(await page.locator('.nextbar.askfelt').count() === 1, 'asked again after the last set');
+  await page.click('.askfelt .feltskip'); ok(await page.locator('.askfelt').count() === 0 && await page.locator('.feltsaved').count() === 0, 'Skip: no answer saved, bar back to Next');
 });
 await page.click('text=Back to workout'); await page.click('.topbar >> text=Home').catch(() => page.click('button >> text=Home'));
 // toggle off
 await page.click('.navb >> text=Profile'); await page.click('[aria-label="Ask after each exercise Off"]');
 await page.screenshot({ path: 'test/felt-profile.png' });
 await page.click('.navb >> text=Home'); await page.click('text=Resume workout'); await page.click('.exrow >> text=Leg Press');
-for (let k = 0; k < 2; k++) await page.locator('.tick').nth(k).click();
+for (let k = 0; k < 2; k++) await page.locator('.setrow:not(.warmrow) .tick').nth(k).click();
 ok(await page.locator('.askfelt').count() === 0, 'toggle Off: not asked after the last set');
-await page.reload(); await page.waitForSelector('.setrow'); ok(await page.locator('.askfelt').count() === 0, 'Off survives reload');
+await page.reload(); await page.waitForSelector('.setrow:not(.warmrow)'); ok(await page.locator('.askfelt').count() === 0, 'Off survives reload');
 // Arnold default off
 await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_aaron_v1')); s.view = 'home'; localStorage.setItem('gym_aaron_v1', JSON.stringify(s)); }); await page.reload(); await page.waitForSelector('.navb'); await page.click('.navb >> text=Profile'); await page.click('.chip >> text=Arnold'); await page.waitForTimeout(300);
 ok(await page.locator('[aria-label="Ask after each exercise Off"].chip-on').count() === 1, 'Arnold: Off by default');

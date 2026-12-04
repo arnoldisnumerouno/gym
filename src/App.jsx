@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ARNOLD, PEOPLE, makeAaron, aaronBody, migrateAaron } from './programs.js';
-import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED } from './logic.js';
+import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED, warmShown } from './logic.js';
 
 const RES_NEXT = { DA: 'NE', NE: 'POVECAO', POVECAO: 'DA' };
 const RES_LABEL = { DA: 'DA', NE: 'NE', POVECAO: 'POVEĆAO' };
@@ -282,7 +282,8 @@ function App({ pid, onSwitch }) {
           <div className="num" style={{ fontSize: 40, lineHeight: 1 }}>{mmss(elapsed)}</div>
         </div>
         {!w.startedAt ? <button className="btn btn-p" onClick={() => { unlockAudio(); set(p => ({ wk: { ...p.wk, startedAt: Date.now() } })); }}>Start workout</button>
-          : <button className="btn btn-o" onClick={() => go('summary', { rest: null, wk: { ...w, finishedAt: Date.now() } })}>Finish workout</button>}
+          : <><button className="btn btn-o" onClick={() => go('summary', { rest: null, wk: { ...w, finishedAt: Date.now() } })}>Finish workout</button>
+            <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: 'restart' }))}>Restart workout</button></>}
       </div>
       <div className="scroll" style={{ gap: 10 }}>
         {P.weekNote(w.wn) && <div className="card" style={{ fontSize: 15, padding: '10px 12px' }}>{P.weekNote(w.wn)}</div>}
@@ -302,6 +303,12 @@ function App({ pid, onSwitch }) {
           </div>);
         })}
       </div>
+      {ui.sheet === 'restart' && <div className="sheetbg" onClick={() => setUi(u => ({ ...u, sheet: null }))}><div className="sheet" onClick={ev => ev.stopPropagation()}>
+        <div style={{ fontSize: 20, fontWeight: 700 }}>Restart workout?</div>
+        <div className="muted" style={{ fontSize: 15 }}>Clears all sets and the timer for this day. Nothing is sent to the Sheet.</div>
+        <button className="btn btn-p" onClick={() => { set(p => ({ wk: makeWorkout(p.wk.wn, p.wk.day, p.log, WEEKS), rest: null })); setUi(u => ({ ...u, sheet: null })); say('Workout restarted'); }}>Restart workout</button>
+        <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: null }))}>Cancel</button>
+      </div></div>}
       {ui.sheet === 'wknote' && <div className="sheetbg" onClick={() => setUi(u => ({ ...u, sheet: null }))}><div className="sheet" onClick={ev => ev.stopPropagation()}>
         <div style={{ fontSize: 20, fontWeight: 700 }}>Workout note</div>
         <textarea className="in" rows="4" autoFocus placeholder="How is it going today?" value={ui.noteDraft} onChange={ev => setUi(u => ({ ...u, noteDraft: ev.target.value }))} style={{ fontSize: 17, lineHeight: 1.4 }} />
@@ -343,6 +350,10 @@ function App({ pid, onSwitch }) {
     const ringOff = rs ? (364.4 * (1 - Math.max(0, Math.min(1, (rs.endAt - now) / (rs.dur || 1))))).toFixed(1) : 0;
     const queue = w.ex.map((x, i) => i).slice(ci + 1).concat(w.ex.map((x, i) => i).slice(0, ci)).filter(i => !finishedEx(w.ex[i]));
     const nIdx = queue.length ? queue[0] : null, openHere = finishedEx(e) ? 0 : left;
+    // "How did it feel?" is asked in the bottom bar when the exercise is finished, in place of Next, and can be skipped.
+    const feltName = e.meta?.base || sd.base, feltCur = (w.felt || {})[feltName] || '';
+    const feltDone = askEach && e.kind !== 'check' && !e.skipped && e.rows.some(r => r.done) && e.rows.every(r => r.done || r.skipped);
+    const askNow = feltDone && !feltCur && !e.feltSkip;
     const vid = e.meta?.video || ytUrl(sd.base);
     const isCheck = e.kind === 'check';
     const repsSpan = !isKg ? { gridColumn: 'span 2' } : {};
@@ -365,6 +376,7 @@ function App({ pid, onSwitch }) {
           <button className="btn grow iconbtn" onClick={() => setUi(u => ({ ...u, sheet: 'swap', q: '' }))}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" /></svg>Swap</button>
           <button className="btn grow iconbtn" onClick={() => setUi(u => ({ ...u, sheet: 'skip' }))}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 5l9 7-9 7zM19 5v14" /></svg>{e.skipped ? 'Undo skip' : 'Skip exercise'}</button>
         </div>
+        {(e.skipped || e.rows.some(r => r.done || r.skipped) || e.warm?.done || e.warm?.skipped) && <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: 'resetex' }))}>Reset exercise</button>}
         {!isCheck && (() => { const cw = isKg ? (e.rows.find(r => !r.done && !r.skipped) || e.rows[e.rows.length - 1])?.w : null, lf = lastFelt(e.prev, e.kind, cw);
           return lf ? <div className="card felthint" style={{ padding: '10px 12px', fontSize: 15 }}>Last time{isKg ? ' at ' + cw + ' kg' : ''} it felt <b style={{ color: FELT_COLOR[lf.f] }}>{lf.f}</b> <span className="muted">({lf.date})</span></div> : null; })()}
         {e.variant !== null && <div className="col6"><div className="lbl">Variant</div><div className="row" style={{ gap: 6 }}>{['tuck', 'one leg', 'both'].map(v => <button key={v} className={'chip grow' + (e.variant === v ? ' chip-on' : '')} onClick={() => setEx(ci, x => { x.variant = x.variant === v ? '' : v; return x; })}>{v}</button>)}</div></div>}
@@ -377,6 +389,17 @@ function App({ pid, onSwitch }) {
         <div className="card col6" style={{ padding: 12 }}>
           <div className="row between" style={{ padding: '0 2px 4px' }}><div className="lbl">Sets</div><div className="muted" style={{ fontSize: 14 }}>{left === 0 ? 'All sets logged' : left + ' of ' + e.rows.length + ' sets left'}</div></div>
           <div className="setgrid sethead"><span>SET</span><span style={repsSpan}>{isCheck ? 'DO' : e.kind === 'sec' ? 'SECONDS' : 'REPS'}</span>{isKg && <span>KG</span>}<span>DONE</span><span /></div>
+          {e.warm && (() => { const W = e.warm, ww = warmShown(e);
+            return (<div>
+              <div className={'setgrid setrow warmrow' + (W.done ? ' rowon' : '')} style={W.skipped ? { opacity: 0.5, background: '#121212' } : { background: W.done ? '#262628' : '#1C1C1E', borderLeft: '3px solid #FFD600' }}>
+                <div className="num" style={{ fontSize: 22, color: '#FFD600', textAlign: 'center' }}>W</div>
+                <div style={repsSpan}><input aria-label="Warm-up reps" className="setin" inputMode="numeric" enterKeyHint="done" onKeyDown={blurOnEnter} value={W.reps} onChange={ev => { const v = ev.target.value.replace(/[^0-9]/g, '').slice(0, 3); setEx(ci, x => { x.warm.reps = v; return x; }); }} /><div className="hint" style={{ color: '#FFD600' }}>warm-up</div></div>
+                <div><input aria-label="Warm-up weight" className="setin" inputMode="decimal" enterKeyHint="done" onKeyDown={blurOnEnter} value={ww} onChange={ev => { const v = ev.target.value.replace(',', '.').replace(/[^0-9.]/g, '').slice(0, 6); setEx(ci, x => { x.warm.w = v; x.warm.manual = true; return x; }); }} /><div className="hint">~50%</div></div>
+                <button className={'tick' + (W.done ? ' on' : '')} aria-label={W.done ? 'Warm-up done. Tap to undo' : 'Mark warm-up done'} onClick={() => { if (W.skipped) return; unlockAudio(); set(p => { const ex = p.wk.ex.map(y => structuredClone(y)); ex[ci].warm.done = !W.done; return { wk: { ...p.wk, ex, startedAt: p.wk.startedAt || Date.now() } }; }); }}><Tick /></button>
+                <button className="morebtn" style={{ fontSize: 13, fontWeight: 600, color: '#A6A6AB' }} aria-label={W.skipped ? 'Undo skip warm-up' : 'Skip warm-up'} onClick={() => setEx(ci, x => { x.warm.skipped = !x.warm.skipped; x.warm.done = false; return x; })}>{W.skipped ? 'Undo' : 'Skip'}</button>
+              </div>
+              {W.skipped && <div className="muted" style={{ fontSize: 14, padding: '0 0 4px 44px' }}>Warm-up skipped</div>}
+            </div>); })()}
           {e.rows.map((r, k) => {
             const lastSet = isKg && k === e.rows.length - 1 && k >= 1;
             const hint = isKg ? (k >= e.base ? 'extra set' : lastSet ? 'last set' : e.prev && k === 0 ? 'last time ' + e.prev.w : e.planW ? 'from program' : 'kg') : e.plan[k] ? 'target ' + e.plan[k] : '';
@@ -400,8 +423,8 @@ function App({ pid, onSwitch }) {
             {isKg && <button className="btn" style={{ borderStyle: 'dashed', borderColor: '#FF9F0A', color: '#FF9F0A' }} onClick={() => { const l = e.rows[e.rows.length - 1], n = (num(l.w) || 0) + 5; setEx(ci, x => { x.rows.push({ w: fmt(n), reps: l.reps, done: false, manual: true }); return x; }); say('Added a set at ' + fmt(n) + ' kg'); }}>Felt easy? +5 kg set</button>}
           </div>}
         </div>
-        {askEach && !isCheck && !e.skipped && e.rows.some(r => r.done) && e.rows.every(r => r.done || r.skipped) && (() => { const nm = e.meta?.base || sd.base, cur = (w.felt || {})[nm];
-          return <div className="card col6 askfelt" style={{ borderColor: cur ? '#3A3A3D' : '#FFD600' }}><div className="row between baseline"><div className="lbl">How did it feel?</div><div className="muted" style={{ fontSize: 14 }}>{cur ? 'Saved' : 'Tap to pick'}</div></div>
+        {feltDone && feltCur && (() => { const nm = feltName, cur = feltCur;
+          return <div className="card col6 feltsaved" style={{ borderColor: cur ? '#3A3A3D' : '#FFD600' }}><div className="row between baseline"><div className="lbl">How did it feel?</div><div className="muted" style={{ fontSize: 14 }}>{cur ? 'Saved' : 'Tap to pick'}</div></div>
             <div className="row" style={{ gap: 6 }}>{['easy', 'ok', 'hard'].map(f => <button key={f} className={'chip grow' + (cur === f ? ' chip-on' : '')} style={cur === f ? { borderColor: FELT_COLOR[f], color: FELT_COLOR[f], background: '#262628', fontWeight: 700 } : {}} onClick={() => setFelt(nm, f)}>{f}</button>)}</div></div>; })()}
 
         {!isCheck && <div className={'card col10' + (over ? ' restover' : '')} style={over ? { background: '#262628', borderColor: '#FFD600' } : running ? { borderColor: '#FF2B4A' } : {}}>
@@ -441,6 +464,11 @@ function App({ pid, onSwitch }) {
         </div> : e.note ? <div className="card row between" style={{ alignItems: 'flex-start', gap: 10, padding: '12px 14px' }}><div><div className="lbl" style={{ marginBottom: 4 }}>Note</div><div style={{ fontSize: 17, whiteSpace: 'pre-line' }}>{e.note}</div></div><button className="btn btn-g" onClick={() => setUi(u => ({ ...u, noteOpen: true, noteDraft: e.note }))}>Edit</button></div>
           : <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setUi(u => ({ ...u, noteOpen: true, noteDraft: '' }))}>+ Add note</button>}
       </div>
+      {askNow ? <div className="nextbar askfelt" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
+        <div className="row between baseline"><div style={{ fontWeight: 700, fontSize: 17 }}>How did it feel?</div><div className="muted" style={{ fontSize: 14 }}>{en(sd.base)}{e.rows.some(r => r.done && num(r.w) != null) ? ' · ' + e.rows.filter(r => r.done && num(r.w) != null).slice(-1)[0].w + ' kg' : ''}</div></div>
+        <div className="row" style={{ gap: 6 }}>{['easy', 'ok', 'hard'].map(f => <button key={f} className="chip grow tall" style={{ borderColor: FELT_COLOR[f], color: FELT_COLOR[f], fontWeight: 700 }} onClick={() => setFelt(feltName, f)}>{f}</button>)}
+          <button className="chip grow tall feltskip" onClick={() => setEx(ci, x => { x.feltSkip = true; return x; })}>Skip</button></div>
+      </div> :
       <div className="nextbar">
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="lbl">Exercise {ci + 1} of {w.ex.length}</div>
@@ -449,7 +477,13 @@ function App({ pid, onSwitch }) {
         </div>
         {nIdx != null ? <button className="btn btn-p nextbtn" onClick={() => go('exercise', { cur: nIdx })}><span className="col" style={{ minWidth: 0 }}><span style={{ fontSize: 14, fontWeight: 500, color: '#121212' }}>{nIdx < ci ? 'Next unfinished' : 'Next'}</span><span className="ellip" style={{ fontSize: 17 }}>{en(splitSide(w.ex[nIdx].name).base)}</span></span><Chev dir="r" size={18} /></button>
           : <button className="btn btn-w" style={{ flexShrink: 0, minHeight: 56 }} onClick={() => go('summary', { rest: null, wk: { ...w, finishedAt: Date.now() } })}>Finish workout</button>}
-      </div>
+      </div>}
+      {ui.sheet === 'resetex' && <div className="sheetbg" onClick={() => setUi(u => ({ ...u, sheet: null }))}><div className="sheet" onClick={ev => ev.stopPropagation()}>
+        <div style={{ fontSize: 20, fontWeight: 700 }}>Reset {en(e.swap || sd.base)}?</div>
+        <div className="muted" style={{ fontSize: 15 }}>Clears the done and skipped sets of this exercise. Weights stay.</div>
+        <button className="btn btn-p" onClick={() => { setEx(ci, x => { x.rows.forEach(r => { r.done = false; r.skipped = false; }); x.skipped = false; x.painNote = false; x.res = null; x.feltSkip = false; if (x.warm) { x.warm.done = false; x.warm.skipped = false; } return x; }); set(() => ({ rest: null })); setUi(u => ({ ...u, sheet: null })); say('Exercise reset'); }}>Reset exercise</button>
+        <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: null }))}>Cancel</button>
+      </div></div>}
       {ui.sheet === 'skip' && <div className="sheetbg" onClick={() => setUi(u => ({ ...u, sheet: null }))}><div className="sheet" onClick={ev => ev.stopPropagation()}>
         <div style={{ fontSize: 20, fontWeight: 700 }}>{e.skipped ? 'Undo skip?' : 'Skip ' + en(sd.base) + '?'}</div>
         {e.skipped ? <button className="btn btn-p" onClick={() => { setEx(ci, x => { x.skipped = false; x.rows.forEach(r => { r.skipped = false; }); return x; }); setUi(u => ({ ...u, sheet: null })); }}>Undo skip</button>
