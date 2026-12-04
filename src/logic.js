@@ -56,8 +56,8 @@ export const EN = {
   "Suitcase carry jednom rukom": "Single-arm suitcase carry",
   "Abdukcija kuka (sprava)": "Hip abduction machine",
   "Bugarska vreca - bocni zamah": "Bulgarian bag side swing",
-  "Vanjska rotacija bocno lezeci": "Side-lying dumbbell external rotation",
-  "Y podizanje potrbuske": "Prone Y raise",
+  "Vanjska rotacija na kablu": "Cable external rotation",
+  "Y podizanje u pretklonu 90 st (stojeci)": "Bent over Y raise",
   "Tuck front lever negativ": "Tuck front lever negative",
   "Pendlay row": "Pendlay row",
   "Pull-up (dlanovi od sebe)": "Pull-up (overhand grip)",
@@ -65,6 +65,7 @@ export const EN = {
   "Dragon flag negativ": "Dragon flag negative",
   "Ekscentricna ekstenzija zgloba (bucica)": "Eccentric dumbbell wrist extension",
 };
+export const RENAMED = { 'Y podizanje potrbuske': 'Y podizanje u pretklonu 90 st (stojeci)', 'Vanjska rotacija bocno lezeci - LIJEVA': 'Vanjska rotacija na kablu - LIJEVA', 'Vanjska rotacija bocno lezeci - DESNA': 'Vanjska rotacija na kablu - DESNA' };
 export const en = b => EN[b] || b;
 export const ytUrl = b => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(en(b).replace(/[()]/g, '') + ' exercise form');
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ARNOLD, PEOPLE, makeAaron, aaronBody, migrateAaron } from './programs.js';
-import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars } from './logic.js';
+import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED } from './logic.js';
 
 const RES_NEXT = { DA: 'NE', NE: 'POVECAO', POVECAO: 'DA' };
 const RES_LABEL = { DA: 'DA', NE: 'NE', POVECAO: 'POVEĆAO' };
@@ -21,10 +21,17 @@ function fixDays(s, P) {
   const start = (s.sched || {})[dayKey(1, 0)];
   return { ...s, offs, ...(start ? { sched: buildSched(P, start) } : {}) };
 }
+// Renamed exercises: move saved history and an open workout to the new names, so "last time" stays.
+function renameOld(s) {
+  Object.entries(RENAMED).forEach(([o, n]) => {
+    if (s.log && s.log[o] && !s.log[n]) { s.log[n] = s.log[o]; delete s.log[o]; }
+    (s.wk?.ex || []).forEach(x => { if (x.name === o) x.name = n; });
+  });
+}
 function load(P) {
   try {
     const s = JSON.parse(localStorage.getItem(P.key));
-    if (s && s.v === 1) { const b = blank(P); return fixDays(migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout, offs: s.offs }, P, buildSched), P); }
+    if (s && s.v === 1) { renameOld(s); const b = blank(P); return fixDays(migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout, offs: s.offs }, P, buildSched), P); }
   } catch { /* fresh start */ }
   return blank(P);
 }
