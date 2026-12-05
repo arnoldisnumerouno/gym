@@ -29,18 +29,20 @@ ok(PEOPLE.some(([id]) => id === 'jelena'), 'Jelena is in the person switch');
 ok(!GS.doGet({ parameter: { token: 'x' } }).ok, 'wrong key refused');
 const r = GS.doGet({ parameter: { token: 't', action: 'program' } }), prog = r.program;
 ok(r.ok && prog.weeks.length === 6, '6 weeks read from the sheet');
-ok(prog.weeks.every(W => ['A', 'B', 'C'].every(L => W.days[L].filter(e => e.type !== 'WARM').length === 8)), '8 main exercises per day, every week');
+ok(prog.weeks.every(W => ['A', 'B', 'C', 'D'].every(L => W.days[L].filter(e => e.type !== 'WARM').length === 8)), '8 main exercises per day, every week');
 ok(prog.weeks.every(W => Object.values(W.days).flat().every(e => /^https:\/\/www\.youtube\.com\/results\?search_query=/.test(e.video))), 'every exercise has a video link');
 const P = makeJelena(prog);
-ok(P.ready && P.nDays === 3 && P.nWeeks === 6 && makePerson('jelena', prog).id === 'jelena', 'person: 6 weeks x 3 days');
+ok(P.ready && P.nDays === 4 && P.nWeeks === 6 && P.offsets.join() === '0,1,3,5' && makePerson('jelena', prog).id === 'jelena', 'person: 6 weeks x 4 days (Mon A, Tue D, Thu B, Sat C)');
+const wd = makeWorkout(1, 1, {}, P.weeks);
+ok(P.weeks[0][1].letter === 'D' && !wd.ex.some(x => /Romanian|Bulgarian|Leg Press|Hip Thrust/.test(x.name)), 'Tuesday is light Day D, no heavy legs');
 ok(makePerson('aaron', null).id === 'aaron' && makePerson('arnold', null).id === 'arnold', 'other people unchanged');
-for (let n = 1; n <= 6; n++) for (let d = 0; d < 3; d++) {
-  const w = makeWorkout(n, d, {}, P.weeks), L = 'ABC'[d];
+for (let n = 1; n <= 6; n++) for (let d = 0; d < 4; d++) {
+  const w = makeWorkout(n, d, {}, P.weeks), L = 'ADBC'[d];
   const want = prog.weeks[n - 1].days[L].reduce((a, e) => a + (/R\/L/.test(e.reps) && e.type !== 'WARM' ? 2 : 1), 0);
   if (w.ex.length !== want) ok(false, `week ${n} day ${L}: ${w.ex.length} app entries, sheet wants ${want}`);
 }
-ok(true, 'app has every sheet exercise for all 18 sessions (sides split)');
-const w = makeWorkout(1, 1, {}, P.weeks), bss = w.ex.findIndex(x => x.name === 'Bulgarian Split Squat - RIGHT');
+ok(true, 'app has every sheet exercise for all 24 sessions (sides split)');
+const w = makeWorkout(1, 2, {}, P.weeks), bss = w.ex.findIndex(x => x.name === 'Bulgarian Split Squat - RIGHT');
 ok(bss >= 0 && w.ex[bss + 1].name === 'Bulgarian Split Squat - LEFT' && w.ex[bss + 1].rows.length === w.ex[bss].rows.length, 'Bulgarian: right then left, same sets');
 const rdl = w.ex.find(x => x.name === 'Romanian Deadlift (dumbbells)');
 ok(rdl && rdl.kind === 'kg' && rdl.rows.length === 3, 'RDL week 1: 3 sets with kg');

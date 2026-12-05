@@ -81,9 +81,9 @@ export function migrateAaron(s, P, buildSched) {
   return { ...s, layout: 4, offs: P.offsets.join(), done: re(s.done), drafts, day: MAP3TO4[s.day] ?? s.day, wk, ...(start ? { sched: buildSched(P, start) } : {}) };
 }
 
-// Jelena: 6 weeks, Day A, B, C every week (Mon, Thu, Sat). Program and log live in her own Sheet, same Apps Script as Aaron.
+// Jelena: 6 weeks, 4 days with Arnold and Aaron: Mon A, Tue D (light), Thu B, Sat C. Program and log live in her own Sheet, same Apps Script as Aaron.
 export function makeJelena(prog) {
-  const L3 = ['A', 'B', 'C'];
+  const L3 = ['A', 'D', 'B', 'C'];
   const weeks = (prog?.weeks || []).map(W => L3.map(L => {
     const rows = [];
     let sec = '';
@@ -92,10 +92,10 @@ export function makeJelena(prog) {
   }));
   return {
     id: 'jelena', name: 'Jelena', key: 'gym_jelena_v1', ready: weeks.length > 0, results: false, tab: 'Program',
-    weeks, weekNames: (prog?.weeks || []).map(W => W.label), nWeeks: weeks.length, nDays: 3, offsets: [0, 3, 5],
+    weeks, weekNames: (prog?.weeks || []).map(W => W.label), nWeeks: weeks.length, nDays: 4, offsets: [0, 1, 3, 5],
     title: 'Ciklus 1', subtitle: prog?.title || 'Ciklus 1', minutes: '60-75',
     weekName: n => 'Week ' + n, dayName: (n, d) => 'Day ' + L3[d], dayTag: (n, d) => 'Day ' + L3[d],
-    dayTags: ['Day A', 'Day B', 'Day C'], sides: 'right and left', lead: 'RIGHT', follow: 'LEFT',
+    dayTags: ['Day A', 'Day B', 'Day C', 'Day D'], sides: 'right and left', lead: 'RIGHT', follow: 'LEFT',
     weekNote: n => prog?.weeks?.[n - 1]?.note || '',
   };
 }
