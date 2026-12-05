@@ -55,7 +55,8 @@ export function makeAaron(prog) {
 // What Aaron's Sheet gets: one entry per Sheet row (sides merged). Weight = last weight done, right side first.
 export function aaronBody(w, P, date) {
   const groups = new Map();
-  w.ex.forEach(x => { const b = x.meta?.base || splitSide(x.name).base; if (!groups.has(b)) groups.set(b, []); groups.get(b).push(x); });
+  // "Warm-up sets" was removed from the Sheet (each exercise has its own warm-up row now); a workout opened before that must not send it.
+  w.ex.filter(x => (x.meta?.base || splitSide(x.name).base) !== 'Warm-up sets').forEach(x => { const b = x.meta?.base || splitSide(x.name).base; if (!groups.has(b)) groups.set(b, []); groups.get(b).push(x); });
   const rows = [...groups].map(([name, xs]) => {
     const done = xs.every(x => !x.skipped && x.rows.filter(r => r.done).length >= x.base);
     let weight = '';
