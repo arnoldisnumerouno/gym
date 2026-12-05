@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ARNOLD, PEOPLE, makeAaron, aaronBody, migrateAaron } from './programs.js';
+import { ARNOLD, PEOPLE, makePerson, KEYS, aaronBody, migrateAaron } from './programs.js';
 import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED, warmShown } from './logic.js';
 
 const RES_NEXT = { DA: 'NE', NE: 'POVECAO', POVECAO: 'DA' };
@@ -64,7 +64,7 @@ async function postToSheet(settings, item) {
 const Chev = ({ dir = 'l', size = 20 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={dir === 'l' ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} /></svg>;
 const Tick = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 
-const loadProg = () => { try { return JSON.parse(localStorage.getItem('gym_aaron_v1'))?.prog || null; } catch { return null; } };
+const loadProg = pid => { try { return JSON.parse(localStorage.getItem(KEYS[pid]))?.prog || null; } catch { return null; } };
 async function fetchProgram(settings) {
   if (!settings.url || !settings.token) throw new Error('Fill in the URL and key first.');
   const res = await fetch(settings.url + (settings.url.includes('?') ? '&' : '?') + 'action=program&token=' + encodeURIComponent(settings.token));
@@ -80,8 +80,8 @@ export default function Root() {
 }
 
 function App({ pid, onSwitch }) {
-  const [s, setS] = useState(() => load(pid === 'aaron' ? makeAaron(loadProg()) : ARNOLD));
-  const P = useMemo(() => (pid === 'aaron' ? makeAaron(s.prog) : ARNOLD), [pid, s.prog]);
+  const [s, setS] = useState(() => load(makePerson(pid, loadProg(pid))));
+  const P = useMemo(() => makePerson(pid, s.prog), [pid, s.prog]);
   const WEEKS = P.weeks, WEEK_NAMES = P.weekNames, SHEET_TAB = P.tab, ALL_KEYS = allKeys(P), DAYS = range(P.nDays), WKS = range(P.nWeeks).map(i => i + 1);
   const keyLabel = k => { const [n, d] = k.split('_').map(Number); return { n, d, name: P.dayName(n, d), week: P.weekName(n) }; };
   const [now, setNow] = useState(Date.now());
@@ -694,7 +694,7 @@ function App({ pid, onSwitch }) {
           <label className="col6"><span className="muted" style={{ fontSize: 14 }}>Apps Script web app URL</span><input className="in" value={st.url} placeholder="https://script.google.com/macros/s/…/exec" onChange={ev => set({ settings: { ...st, url: ev.target.value.trim() } })} /></label>
           <label className="col6"><span className="muted" style={{ fontSize: 14 }}>Key (token)</span><input className="in" value={st.token} onChange={ev => set({ settings: { ...st, token: ev.target.value.trim() } })} /></label>
           <button className="btn" onClick={() => postToSheet(st, { cell: 'PING', rows: [] }).then(() => say('Connection works ✓', true), er => say('Not working: ' + er.message))}>Test connection</button>
-          {pid === 'aaron' && <button className="btn btn-p" onClick={() => fetchProgram(st).then(prog => { set(p => { const np = makeAaron(prog), fresh = !p.wk.ex.length || !p.prog; return { ...migrateAaron(p, np, buildSched), prog, view: 'profile', ...(fresh ? { wk: makeWorkout(1, 0, p.log, np.weeks), wn: 1, day: 0, sched: buildSched(np, iso(new Date())) } : {}) }; }); say('Program loaded: ' + (prog.weeks || []).length + ' weeks ✓', true); }, er => say('Not loaded: ' + er.message))}>{P.ready ? 'Reload program from Sheet' : 'Load program'}</button>}
+          {pid !== 'arnold' && <button className="btn btn-p" onClick={() => fetchProgram(st).then(prog => { set(p => { const np = makePerson(pid, prog), fresh = !p.wk.ex.length || !p.prog; return { ...migrateAaron(p, np, buildSched), prog, view: 'profile', ...(fresh ? { wk: makeWorkout(1, 0, p.log, np.weeks), wn: 1, day: 0, sched: buildSched(np, iso(new Date())) } : {}) }; }); say('Program loaded: ' + (prog.weeks || []).length + ' weeks ✓', true); }, er => say('Not loaded: ' + er.message))}>{P.ready ? 'Reload program from Sheet' : 'Load program'}</button>}
           <div className="muted" style={{ fontSize: 14 }}>Saved on this phone only.</div>
         </div>
         <div className="card col">

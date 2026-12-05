@@ -1,7 +1,7 @@
 // One app, more people. Each person has a program (P) with its own data, labels and Sheet sync.
 import { WEEKS, WEEK_NAMES, SHEET_TAB, splitSide, num } from './logic.js';
 
-export const PEOPLE = [['arnold', 'Arnold'], ['aaron', 'Aaron']];
+export const PEOPLE = [['arnold', 'Arnold'], ['aaron', 'Aaron'], ['jelena', 'Jelena']];
 
 export const ARNOLD = {
   id: 'arnold', name: 'Arnold', key: 'gym_v1', ready: true, results: true, tab: SHEET_TAB,
@@ -18,7 +18,7 @@ export const hasDayC = prog => !!prog?.weeks?.length && prog.weeks.every(W => (W
 const BODYWEIGHT = /bodyweight|dead bug|bird dog|plank|wall squat|stretch/i;
 
 // One exercise row from the Sheet -> one or two app entries (right side first, it is the weaker side).
-export function convertExercise(e) {
+export function convertExercise(e, follow = 'Same weight and reps as the right side.') {
   const video = e.video || '';
   if (e.type === 'WARM') return [[e.name, e.how, '0', [{ kind: 'check', w: '', reps: '', label: e.reps }], null, { base: e.name, type: e.type, video }]];
   const reps = String(e.reps), sides = /R\/L/.test(reps), extra = /\+1 set right/i.test(reps);
@@ -30,7 +30,7 @@ export function convertExercise(e) {
   const meta = { base: e.name, type: e.type, video };
   const mk = (k, name, how) => [name, how, rest, Array.from({ length: k }, () => ({ ...set })), null, meta];
   if (!sides) return [mk(n, e.name, e.how)];
-  return [mk(n + (extra ? 1 : 0), e.name + ' - RIGHT', e.how), mk(n, e.name + ' - LEFT', 'Same weight and reps as the right side.')];
+  return [mk(n + (extra ? 1 : 0), e.name + ' - RIGHT', e.how), mk(n, e.name + ' - LEFT', follow)];
 }
 
 export function makeAaron(prog) {
@@ -80,3 +80,24 @@ export function migrateAaron(s, P, buildSched) {
   const wk = s.wk && s.wk.ex && s.wk.ex.length ? { ...s.wk, day: MAP3TO4[s.wk.day] ?? s.wk.day } : s.wk;
   return { ...s, layout: 4, offs: P.offsets.join(), done: re(s.done), drafts, day: MAP3TO4[s.day] ?? s.day, wk, ...(start ? { sched: buildSched(P, start) } : {}) };
 }
+
+// Jelena: 6 weeks, Day A, B, C every week (Mon, Thu, Sat). Program and log live in her own Sheet, same Apps Script as Aaron.
+export function makeJelena(prog) {
+  const L3 = ['A', 'B', 'C'];
+  const weeks = (prog?.weeks || []).map(W => L3.map(L => {
+    const rows = [];
+    let sec = '';
+    (W.days[L] || []).forEach(e => { if (e.sec !== sec) { sec = e.sec; rows.push(sec); } rows.push(...convertExercise(e, 'Ista kilaža i ponavljanja kao desna.')); });
+    return { letter: L, rows };
+  }));
+  return {
+    id: 'jelena', name: 'Jelena', key: 'gym_jelena_v1', ready: weeks.length > 0, results: false, tab: 'Program',
+    weeks, weekNames: (prog?.weeks || []).map(W => W.label), nWeeks: weeks.length, nDays: 3, offsets: [0, 3, 5],
+    title: 'Ciklus 1', subtitle: prog?.title || 'Ciklus 1', minutes: '60-75',
+    weekName: n => 'Week ' + n, dayName: (n, d) => 'Day ' + L3[d], dayTag: (n, d) => 'Day ' + L3[d],
+    dayTags: ['Day A', 'Day B', 'Day C'], sides: 'right and left', lead: 'RIGHT', follow: 'LEFT',
+    weekNote: n => prog?.weeks?.[n - 1]?.note || '',
+  };
+}
+export const makePerson = (pid, prog) => (pid === 'aaron' ? makeAaron(prog) : pid === 'jelena' ? makeJelena(prog) : ARNOLD);
+export const KEYS = { arnold: 'gym_v1', aaron: 'gym_aaron_v1', jelena: 'gym_jelena_v1' };
