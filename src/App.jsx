@@ -64,6 +64,8 @@ async function postToSheet(settings, item) {
 const Chev = ({ dir = 'l', size = 20 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={dir === 'l' ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} /></svg>;
 const Tick = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 
+// A workout with nothing ticked can be rebuilt from a reloaded program without losing anything.
+const touched = w => !!w?.ex?.some(x => (x.rows || []).some(r => r.done) || x.warm?.done || x.skipped);
 const loadProg = pid => { try { return JSON.parse(localStorage.getItem(KEYS[pid]))?.prog || null; } catch { return null; } };
 async function fetchProgram(settings) {
   if (!settings.url || !settings.token) throw new Error('Fill in the URL and key first.');
@@ -694,7 +696,7 @@ function App({ pid, onSwitch }) {
           <label className="col6"><span className="muted" style={{ fontSize: 14 }}>Apps Script web app URL</span><input className="in" value={st.url} placeholder="https://script.google.com/macros/s/…/exec" onChange={ev => set({ settings: { ...st, url: ev.target.value.trim() } })} /></label>
           <label className="col6"><span className="muted" style={{ fontSize: 14 }}>Key (token)</span><input className="in" value={st.token} onChange={ev => set({ settings: { ...st, token: ev.target.value.trim() } })} /></label>
           <button className="btn" onClick={() => postToSheet(st, { cell: 'PING', rows: [] }).then(() => say('Connection works ✓', true), er => say('Not working: ' + er.message))}>Test connection</button>
-          {pid !== 'arnold' && <button className="btn btn-p" onClick={() => fetchProgram(st).then(prog => { set(p => { const np = makePerson(pid, prog), fresh = !p.wk.ex.length || !p.prog; return { ...migrateAaron(p, np, buildSched), prog, view: 'profile', ...(fresh ? { wk: makeWorkout(1, 0, p.log, np.weeks), wn: 1, day: 0, sched: buildSched(np, iso(new Date())) } : {}) }; }); say('Program loaded: ' + (prog.weeks || []).length + ' weeks ✓', true); }, er => say('Not loaded: ' + er.message))}>{P.ready ? 'Reload program from Sheet' : 'Load program'}</button>}
+          {pid !== 'arnold' && <button className="btn btn-p" onClick={() => fetchProgram(st).then(prog => { set(p => { const np = makePerson(pid, prog), fresh = !p.wk.ex.length || !p.prog; const m = migrateAaron(p, np, buildSched); const drafts = Object.fromEntries(Object.entries(m.drafts || {}).filter(([, w]) => touched(w))); return { ...m, prog, drafts, view: 'profile', ...(fresh ? { wk: makeWorkout(1, 0, p.log, np.weeks), wn: 1, day: 0, sched: buildSched(np, iso(new Date())) } : !touched(m.wk) ? { wk: makeWorkout(m.wk.wn, m.wk.day, p.log, np.weeks) } : {}) }; }); say('Program loaded: ' + (prog.weeks || []).length + ' weeks ✓', true); }, er => say('Not loaded: ' + er.message))}>{P.ready ? 'Reload program from Sheet' : 'Load program'}</button>}
           <div className="muted" style={{ fontSize: 14 }}>Saved on this phone only.</div>
         </div>
         <div className="card col">
