@@ -134,7 +134,7 @@ function App({ pid, onSwitch }) {
     const dn = e.rows.filter(r => r.done).length, sk = e.rows.filter(r => r.skipped).length;
     if (e.skipped) return ['Skipped', { background: '#262628', color: '#C7C7CC' }];
     if (dn + sk === e.rows.length && dn > 0) return ['Done', { background: '#262628', color: '#30D158' }];
-    if (dn + sk > 0) return [dn + '/' + e.rows.length, { background: '#262628', color: '#FF9F0A' }];
+    if (dn + sk > 0) return [dn + '/' + (e.rows.length - sk), { background: '#262628', color: '#FF9F0A' }];
     return ['Not started', { background: '#262628', color: '#A6A6AB' }];
   };
   const askEach = s.settings.askEach ?? !P.results;
@@ -323,6 +323,7 @@ function App({ pid, onSwitch }) {
   else if (view === 'exercise') {
     const ci = Math.min(s.cur, w.ex.length - 1), e = w.ex[ci], sd = splitSide(e.name);
     const left = e.rows.filter(r => !r.done && !r.skipped).length, isKg = e.kind === 'kg';
+    const live = e.rows.length - e.rows.filter(r => r.skipped).length, lastIdx = e.rows.reduce((a, r, k) => r.skipped ? a : k, -1);
     const best = e.prev?.best ?? null;
     const commitW = (k, v, fromRaw) => set(p => {
       const ex = p.wk.ex.map(y => structuredClone(y)), x = ex[ci], from = num(fromRaw), nv = num(v);
@@ -389,7 +390,7 @@ function App({ pid, onSwitch }) {
         </div>}
 
         <div className="card col6" style={{ padding: 12 }}>
-          <div className="row between" style={{ padding: '0 2px 4px' }}><div className="lbl">Sets</div><div className="muted" style={{ fontSize: 14 }}>{left === 0 ? 'All sets logged' : left + ' of ' + e.rows.length + ' sets left'}</div></div>
+          <div className="row between" style={{ padding: '0 2px 4px' }}><div className="lbl">Sets</div><div className="muted" style={{ fontSize: 14 }}>{left === 0 ? 'All sets logged' : left + ' of ' + live + ' sets left'}</div></div>
           <div className="setgrid sethead"><span>SET</span><span style={repsSpan}>{isCheck ? 'DO' : e.kind === 'sec' ? 'SECONDS' : 'REPS'}</span>{isKg && <span>KG</span>}<span>DONE</span><span /></div>
           {e.warm && (() => { const W = e.warm, ww = warmShown(e);
             return (<div>
@@ -403,7 +404,7 @@ function App({ pid, onSwitch }) {
               {W.skipped && <div className="muted" style={{ fontSize: 14, padding: '0 0 4px 44px' }}>Warm-up skipped</div>}
             </div>); })()}
           {e.rows.map((r, k) => {
-            const lastSet = isKg && k === e.rows.length - 1 && k >= 1;
+            const lastSet = isKg && k === lastIdx && k >= 1;
             const hint = isKg ? (k >= e.base ? 'extra set' : lastSet ? 'last set' : e.prev && k === 0 ? 'last time ' + e.prev.w : e.planW ? 'from program' : 'kg') : e.plan[k] ? 'target ' + e.plan[k] : '';
             return (<div key={k}>
               <div className={'setgrid setrow' + (r.done ? ' rowon' : '')} style={r.skipped ? { opacity: 0.5, background: '#121212' } : { background: r.done ? '#262628' : '#1C1C1E' }}>
@@ -475,7 +476,7 @@ function App({ pid, onSwitch }) {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="lbl">Exercise {ci + 1} of {w.ex.length}</div>
           <div className="ellip" style={{ fontWeight: 700, fontSize: 17 }}>{en(sd.base)}{sd.side ? ' · ' + sd.side : ''}</div>
-          <div style={{ fontSize: 14, ...(openHere === 0 ? { color: '#30D158', fontWeight: 600 } : { color: '#A6A6AB' }) }}>{e.skipped ? 'Skipped' : e.rows.filter(r => r.done).length + ' of ' + e.rows.length + ' sets done'}</div>
+          <div style={{ fontSize: 14, ...(openHere === 0 ? { color: '#30D158', fontWeight: 600 } : { color: '#A6A6AB' }) }}>{e.skipped ? 'Skipped' : e.rows.filter(r => r.done).length + ' of ' + live + ' sets done'}</div>
         </div>
         {nIdx != null ? <button className="btn btn-p nextbtn" onClick={() => go('exercise', { cur: nIdx })}><span className="col" style={{ minWidth: 0 }}><span style={{ fontSize: 14, fontWeight: 500, color: '#121212' }}>{nIdx < ci ? 'Next unfinished' : 'Next'}</span><span className="ellip" style={{ fontSize: 17 }}>{en(splitSide(w.ex[nIdx].name).base)}</span></span><Chev dir="r" size={18} /></button>
           : <button className="btn btn-w" style={{ flexShrink: 0, minHeight: 56 }} onClick={() => go('summary', { rest: null, wk: { ...w, finishedAt: Date.now() } })}>Finish workout</button>}

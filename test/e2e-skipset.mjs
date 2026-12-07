@@ -1,0 +1,28 @@
+// Skipping a set: counters drop the skipped set (2/3, not 2/4) and the yellow "last set" moves to the last set still to do.
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+const URL = 'http://localhost:4173/gym/';
+let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
+const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
+await page.goto(URL); await page.waitForSelector('text=Open workout');
+await page.click('text=Open workout'); await page.click('text=Start workout');
+await page.click('.exrow >> text=Barbell back squat');
+const rows = page.locator('.setrow:not(.warmrow)'); const n = await rows.count();
+const hint = k => rows.nth(k).locator('.hint').last().innerText();
+ok(n >= 3, 'squat has ' + n + ' sets');
+ok(await hint(n - 1) === 'last set', 'before skip: last row is "last set"');
+await rows.nth(0).locator('.tick').click(); await rows.nth(1).locator('.tick').click();
+await page.click('[aria-label="More actions for set ' + n + '"]'); await page.click('.sheet button >> text=Skip this set');
+ok(await hint(n - 2) === 'last set', 'after skip: set ' + (n - 1) + ' is "last set"');
+ok(await hint(n - 1) !== 'last set', 'skipped set no longer "last set"');
+const live = n - 1, left = live - 2;
+ok(await page.locator('text=' + left + ' of ' + live + ' sets left').count() === 1, 'sets left counts ' + live);
+ok(await page.locator('text=2 of ' + live + ' sets done').count() === 1, 'bottom bar 2 of ' + live);
+await page.click('text=Exercises');
+ok(await page.locator('.exrow', { hasText: 'Barbell back squat' }).locator('text=2/' + live).count() === 1, 'list badge 2/' + live);
+await page.click('.exrow >> text=Barbell back squat');
+await page.click('[aria-label="More actions for set ' + n + '"]'); await page.click('.sheet button >> text=Undo skip');
+ok(await hint(n - 1) === 'last set', 'undo skip: last row is "last set" again');
+ok(errs.length === 0, 'no page errors ' + errs.join('; '));
+await browser.close(); process.exit(fails ? 1 : 0);
