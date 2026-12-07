@@ -19,7 +19,10 @@ const BODYWEIGHT = /bodyweight|dead bug|bird dog|plank|wall squat|stretch/i;
 
 // One exercise row from the Sheet -> one or two app entries (right side first, it is the weaker side).
 export function convertExercise(e, follow = 'Same weight and reps as the right side.') {
-  const video = e.video || '';
+  // Use the Sheet's video link only when it searches for this exercise; a renamed row can keep an old link.
+  const q = String(e.video || '').toLowerCase().replace(/\+/g, ' '), nm = String(e.name).toLowerCase().replace(/[()]/g, '').replace(/\s+/g, ' ').trim();
+  let dq = q; try { dq = decodeURIComponent(q); } catch { /* keep raw */ }
+  const video = e.video && dq.includes(nm) ? e.video : '';
   if (e.type === 'WARM') return [[e.name, e.how, '0', [{ kind: 'check', w: '', reps: '', label: e.reps }], null, { base: e.name, type: e.type, video }]];
   const reps = String(e.reps), sides = /R\/L/.test(reps), extra = /\+1 set right/i.test(reps);
   const clean = reps.replace(/\(\s*\+1 set right\s*\)/i, '').replace(/R\/L/, '').replace(/\s+/g, ' ').trim();
