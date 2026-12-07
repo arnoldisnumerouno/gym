@@ -24,5 +24,41 @@ ok(await page.locator('.exrow', { hasText: 'Barbell back squat' }).locator('text
 await page.click('.exrow >> text=Barbell back squat');
 await page.click('[aria-label="More actions for set ' + n + '"]'); await page.click('.sheet button >> text=Undo skip');
 ok(await hint(n - 1) === 'last set', 'undo skip: last row is "last set" again');
+
+// skip exercise, then undo: a set skipped by hand before stays skipped
+await page.click('[aria-label="More actions for set ' + n + '"]'); await page.click('.sheet button >> text=Skip this set');
+await page.click('text=Skip exercise'); await page.locator('.sheet button').nth(0).click();
+await page.click('.exrow >> text=Barbell back squat'); await page.click('text=Undo skip'); await page.click('.sheet button >> text=Undo skip');
+ok(await rows.nth(n - 1).locator('text=skipped').count() + await page.locator('text=Set ' + n + ' skipped').count() >= 1, 'undo exercise skip keeps set ' + n + ' skipped');
+ok(await page.locator('text=Set 3 skipped').count() === 0, 'undo exercise skip restores set 3');
+// skip every set by hand: shows Skipped and counts as finished
+await page.click('text=Reset exercise'); await page.click('.sheet button >> text=Reset exercise');
+const prog0 = await page.locator('.topbar').innerText();
+for (let k = 1; k <= n; k++) { await page.click('[aria-label="More actions for set ' + k + '"]'); await page.click('.sheet button >> text=Skip this set'); }
+ok(await page.locator('text=All sets skipped').count() === 1, 'header: All sets skipped');
+ok(await page.locator('.nextbar >> text=Skipped').count() === 1, 'bottom bar: Skipped');
+const prog1 = await page.locator('.topbar').innerText(); const d = s => +s.match(/(\d+) of \d+ exercises/)[1];
+ok(d(prog1) === d(prog0) + 1, 'all sets skipped counts as finished (' + d(prog0) + ' -> ' + d(prog1) + ')');
+await page.click('text=Exercises');
+ok(await page.locator('.exrow', { hasText: 'Barbell back squat' }).locator('text=Skipped').count() === 1, 'list badge Skipped, not 0/0');
+// PR follows the ticks
+await page.click('.exrow >> text=Barbell back squat'); await page.click('text=Reset exercise'); await page.click('.sheet button >> text=Reset exercise');
+await page.evaluate(() => { const st = JSON.parse(localStorage.getItem('gym_v1')); const x = st.wk.ex[st.cur]; x.prev = { w: 5, reps: [8], best: 5 }; localStorage.setItem('gym_v1', JSON.stringify(st)); });
+await page.reload(); await page.waitForSelector('.setrow');
+const r2 = page.locator('.setrow:not(.warmrow)');
+await r2.nth(0).locator('.tick').click(); await page.waitForTimeout(100);
+const prs = () => page.evaluate(() => (JSON.parse(localStorage.getItem('gym_v1')).wk.newPrs || []).length);
+ok(await prs() === 1, 'tick above best: 1 new PR');
+await r2.nth(0).locator('.tick').click(); await page.waitForTimeout(100);
+ok(await prs() === 0, 'untick: PR removed');
+await r2.nth(0).locator('.tick').click(); await page.click('[aria-label="More actions for set 1"]'); await page.click('.sheet button >> text=Skip this set'); await page.waitForTimeout(100);
+ok(await prs() === 0, 'skip the PR set: PR removed');
+// warm-up weight stays once ticked
+const wv0 = await page.locator('[aria-label="Warm-up weight"]').inputValue();
+await page.click('[aria-label="Mark warm-up done"]');
+const w1 = page.locator('[aria-label="Set 1 weight"]'); await w1.fill(String(+(await w1.inputValue()) + 20)); await w1.press('Enter'); await page.waitForTimeout(100);
+ok(await page.locator('[aria-label="Warm-up weight"]').inputValue() === wv0, 'warm-up stays ' + wv0 + ' after ticking');
+await page.click('[aria-label="Warm-up done. Tap to undo"]');
+ok(await page.locator('[aria-label="Warm-up weight"]').inputValue() !== wv0, 'warm-up follows again after undo');
 ok(errs.length === 0, 'no page errors ' + errs.join('; '));
 await browser.close(); process.exit(fails ? 1 : 0);
