@@ -352,7 +352,7 @@ function App({ pid, onSwitch }) {
         const before = x.prBest || 0, { newPrs } = fixPr({ ...p.wk, ex }, ci);
         if (will && x.prBest > before && x.prBest === wv) pr = wv;
         const restSec = x.restSel || x.rest;
-        return { wk: { ...p.wk, ex, newPrs, startedAt: p.wk.startedAt || (will ? Date.now() : null) }, rest: will && x.kind !== 'check' && restSec > 0 ? { endAt: Date.now() + restSec * 1000, dur: restSec * 1000 } : p.rest };
+        return { wk: { ...p.wk, ex, newPrs, startedAt: p.wk.startedAt || (will ? Date.now() : null) }, rest: will && x.kind !== 'check' && restSec > 0 ? { endAt: Date.now() + restSec * 1000, dur: restSec * 1000 } : will ? p.rest : null };
       });
       try { will && navigator.vibrate && navigator.vibrate(35); } catch { /* none */ }
       setTimeout(() => say(pr ? 'New personal best: ' + en(sd.base) + ' ' + pr + ' kg' : will && isCheck ? 'Done ✓' : will ? 'Set ' + (k + 1) + ' done · ' + (r.reps || 0) + (e.kind === 'sec' ? ' s' : ' reps') + (isKg ? ' × ' + wv + ' kg' : '') : 'Set ' + (k + 1) + ' marked as not done', !!pr), 0);

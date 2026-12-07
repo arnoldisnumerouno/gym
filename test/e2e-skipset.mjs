@@ -60,5 +60,9 @@ const w1 = page.locator('[aria-label="Set 1 weight"]'); await w1.fill(String(+(a
 ok(await page.locator('[aria-label="Warm-up weight"]').inputValue() === wv0, 'warm-up stays ' + wv0 + ' after ticking');
 await page.click('[aria-label="Warm-up done. Tap to undo"]');
 ok(await page.locator('[aria-label="Warm-up weight"]').inputValue() !== wv0, 'warm-up follows again after undo');
+// unticking a set stops the rest timer
+await page.click('text=Reset exercise'); await page.click('.sheet button >> text=Reset exercise');
+await r2.nth(1).locator('.tick').click(); ok(await page.locator('.ringwrap').count() === 1, 'tick starts rest');
+await r2.nth(1).locator('.tick').click(); ok(await page.locator('.ringwrap').count() === 0, 'untick stops rest');
 ok(errs.length === 0, 'no page errors ' + errs.join('; '));
 await browser.close(); process.exit(fails ? 1 : 0);
