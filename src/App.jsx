@@ -9,6 +9,7 @@ const LEVELS = ['Rookie', 'Regular', 'Committed', 'Strong', 'Athlete', 'Beast'];
 const RPE_TEXT = { 6: '4 or more reps left. Felt easy.', 7: '3 reps left.', 8: '2 reps left. Hard, solid form.', 9: '1 rep left.', 10: 'Nothing left. Max effort.' };
 const FELT_COLOR = { easy: '#30D158', ok: '#F2F2F2', hard: '#FF9F0A' };
 const SKIP_REASONS = ['Equipment busy', 'Pain or discomfort', 'No time', "Didn't feel like it", 'Skip without a reason'];
+const DAY_SKIP_REASONS = ["Couldn't get to the gym", 'Ill or tired', 'Pain or discomfort', 'No time', 'Skip without a reason'];
 const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -93,6 +94,35 @@ function App({ pid, onSwitch }) {
   const beeped = useRef(null), ac = useRef(null), focusW = useRef(null), syncing = useRef(false);
   const set = patch => setS(p => ({ ...p, ...(typeof patch === 'function' ? patch(p) : patch) }));
   const say = (text, warm) => setToast({ text, warm, id: Date.now() });
+  // A skipped day is done[k] = 'skip': the plan moves on, but it is not a workout (no Sheet, no weights, no streak).
+  const isDone = k => s.done[k] === true, isSkip = k => s.done[k] === 'skip';
+  const real = s.history.filter(h => !h.skip);
+  const skipDay = (k, reason) => {
+    const l = keyLabel(k);
+    set(p => {
+      const done = { ...p.done, [k]: 'skip' }, drafts = { ...p.drafts }; delete drafts[k];
+      const item = { ts: Date.now(), skip: true, key: k, name: P.weekName(l.n) + ' · ' + l.name, date: shortDate(new Date()), reason, synced: true, err: '' };
+      let extra = {};
+      if (p.wk.wn === l.n && p.wk.day === l.d && !p.wk.startedAt) {
+        const nx = nextDay(l.n, l.d, done, P.nWeeks, P.nDays), nk = dayKey(nx.wn, nx.d), wk = drafts[nk] || makeWorkout(nx.wn, nx.d, p.log, WEEKS); delete drafts[nk];
+        extra = { wk, wn: nx.wn, day: nx.d };
+      }
+      return { done, drafts, history: [item, ...p.history].slice(0, 300), ...extra };
+    });
+    setUi(u => ({ ...u, sheet: null })); say(l.name + ' skipped. Undo it in Profile > History.');
+  };
+  const undoSkip = ts => { const h = s.history.find(x => x.ts === ts); set(p => { const done = { ...p.done }; if (h && done[h.key] === 'skip') delete done[h.key]; return { done, history: p.history.filter(x => x.ts !== ts) }; }); say((h ? keyLabel(h.key).name : 'Day') + ' is back in the plan'); };
+  const pastOf = (n, d) => s.history.find(h => !h.skip && (h.key === dayKey(n, d) || (!h.key && h.name === P.weekName(n) + ' · ' + P.dayName(n, d))));
+  // Reload: save, ask the service worker for a new version and wait until it is active (max 8 s), then reload the page.
+  const reloadApp = async () => {
+    try { localStorage.setItem(P.key, JSON.stringify(s)); } catch { /* storage full */ }
+    say('Loading the newest version…');
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      if (reg) { await reg.update(); const sw = reg.installing || reg.waiting; if (sw) await new Promise(r => { sw.addEventListener('statechange', () => { if (sw.state === 'activated') r(); }); setTimeout(r, 8000); }); }
+    } catch { /* offline: just reload */ }
+    window.location.reload();
+  };
 
   useEffect(() => { try { localStorage.setItem(P.key, JSON.stringify(s)); } catch { /* storage full */ } }, [s]); // eslint-disable-line
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t); }, []);
@@ -109,7 +139,7 @@ function App({ pid, onSwitch }) {
   const syncPending = async () => {
     if (syncing.current) return;
     const st = sRef.current; if (!st.settings.url) return;
-    const pending = st.history.filter(h => !h.synced); if (!pending.length) return;
+    const pending = st.history.filter(h => !h.synced && !h.skip); if (!pending.length) return;
     syncing.current = true;
     for (const h of pending) {
       try { await postToSheet(st.settings, h); set(p => ({ history: p.history.map(x => (x.ts === h.ts ? { ...x, synced: true, err: '' } : x)) })); }
@@ -156,7 +186,7 @@ function App({ pid, onSwitch }) {
 
   // weekly streak: consecutive weeks (Mon-Sun) with at least one saved workout, counting back from this week (or last)
   const streak = (() => {
-    const weeks = new Set(s.history.map(h => mondayOf(new Date(h.ts)).getTime()));
+    const weeks = new Set(real.map(h => mondayOf(new Date(h.ts)).getTime()));
     let m = mondayOf(new Date()), n = 0;
     if (!weeks.has(m.getTime())) m.setDate(m.getDate() - 7);
     while (weeks.has(m.getTime())) { n++; m.setDate(m.getDate() - 7); }
@@ -174,7 +204,7 @@ function App({ pid, onSwitch }) {
     ['market', 'Market', <path key="p" d="M4 9l1.5-5h13L20 9M4 9h16v11H4zM4 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3" />],
     ['profile', 'Profile', <g key="p"><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></g>],
   ];
-  const TAB_OF = { preview: 'plans', exDetail: 'library' };
+  const TAB_OF = { preview: 'plans', exDetail: 'library', past: 'profile' };
   const Nav = () => (
     <div className="navbar">
       {TABS.map(([v, label, icon]) => (
@@ -196,7 +226,7 @@ function App({ pid, onSwitch }) {
   const view = P.ready ? s.view : 'profile';
   // ---------------- HOME ----------------
   if (view === 'home') {
-    const d0 = new Date(), todayIso = iso(d0), monday = mondayOf(d0), logged = s.history.map(h => iso(new Date(h.ts)));
+    const d0 = new Date(), todayIso = iso(d0), monday = mondayOf(d0), logged = real.map(h => iso(new Date(h.ts)));
     const open = ALL_KEYS.filter(k => !s.done[k]).sort((a, b) => (s.sched[a] < s.sched[b] ? -1 : s.sched[a] > s.sched[b] ? 1 : ALL_KEYS.indexOf(a) - ALL_KEYS.indexOf(b)));
     const curKey = dayKey(w.wn, w.day), nextKey = w.startedAt ? curKey : open[0] || curKey, nk = keyLabel(nextKey), nDate = s.sched[nextKey];
     const isToday = nDate === todayIso, late = nDate < todayIso;
@@ -214,7 +244,7 @@ function App({ pid, onSwitch }) {
           <div className="lbl" style={late ? { color: '#FF9F0A' } : {}}>{w.startedAt ? 'In progress' : isToday ? 'Today' : late ? 'Missed · ' + niceDate(nDate) : 'Next · ' + niceDate(nDate)} · {nk.week} · {WEEK_NAMES[nk.n - 1]}</div>
           <div className="disp" style={{ fontSize: 34 }}>{nk.name}</div>
           <div className="muted" style={{ fontSize: 17 }}>{WEEKS[nk.n - 1][nk.d].rows.filter(r => typeof r !== 'string').length} exercises · rest from the program</div>
-          <div className="row" style={{ gap: 10 }}><button className="btn btn-p grow" onClick={() => openKey(nextKey)}>{w.startedAt ? 'Resume workout' : 'Open workout'}</button>{!w.startedAt && <button className="btn btn-o" onClick={() => setUi(u => ({ ...u, sheet: 'move', mvKey: nextKey, mvTo: null }))}>Move</button>}</div>
+          <div className="row" style={{ gap: 10 }}><button className="btn btn-p grow" onClick={() => openKey(nextKey)}>{w.startedAt ? 'Resume workout' : 'Open workout'}</button>{!w.startedAt && <button className="btn btn-o" onClick={() => setUi(u => ({ ...u, sheet: 'move', mvKey: nextKey, mvTo: null }))}>Move</button>}{!w.startedAt && <button className="btn btn-o" onClick={() => setUi(u => ({ ...u, sheet: 'skipday', skKey: nextKey }))}>Skip</button>}</div>
         </div>
         <div className="card col12">
           <div className="row between baseline"><div className="lbl">This week</div><div className="muted" style={{ fontSize: 14 }}>{week.filter(x => x.did).length} of {weekPlanned} done</div></div>
@@ -228,7 +258,7 @@ function App({ pid, onSwitch }) {
         </div>
         <div className="card col8">
           <div className="lbl">Coming up</div>
-          {upcoming.map(k => { const l = keyLabel(k); return (<div key={k} className="uprow"><button className="linkrow" onClick={() => openKey(k)}><div style={{ fontWeight: 600 }}>{l.name} · {l.week}</div><div className="muted" style={{ fontSize: 14 }}>{niceDate(s.sched[k])}</div></button><button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: 'move', mvKey: k, mvTo: null }))}>Move</button></div>); })}
+          {upcoming.map(k => { const l = keyLabel(k); return (<div key={k} className="uprow"><button className="linkrow" onClick={() => openKey(k)}><div style={{ fontWeight: 600 }}>{l.name} · {l.week}</div><div className="muted" style={{ fontSize: 14 }}>{niceDate(s.sched[k])}</div></button><button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: 'move', mvKey: k, mvTo: null }))}>Move</button><button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: 'skipday', skKey: k }))}>Skip</button></div>); })}
           {!upcoming.length && <div className="muted" style={{ fontSize: 15, paddingTop: 8 }}>Nothing else planned. {P.title} is almost done.</div>}
         </div>
         <div className="grid2">
@@ -525,7 +555,8 @@ function App({ pid, onSwitch }) {
     const xpEarned = 50 + setsDone * 2 + (w.note ? 5 : 0) + newPrs.length * 10, cell = WEEKS[w.wn - 1][w.day].cell;
     const untouched = w.ex.filter(x => !x.skipped && x.rows.every(r => !r.done && !r.skipped)).length;
     const save = () => {
-      const d = new Date(), item = { ts: Date.now(), name: P.weekName(w.wn) + ' · ' + P.dayName(w.wn, w.day), date: shortDate(d), dur: mmss(elapsed), sets: setsDone, xp: xpEarned, note: w.note, synced: false, err: '',
+      const d = new Date(), snap = w.ex.map(x => ({ n: x.name, k: x.kind, s: x.skipped ? 1 : 0, f: (w.felt || {})[x.meta?.base || splitSide(x.name).base] || '', r: x.rows.map(r => [r.w, r.reps, r.done ? 1 : r.skipped ? 2 : 0]) }));
+      const item = { ts: Date.now(), key: dayKey(w.wn, w.day), ex: snap, name: P.weekName(w.wn) + ' · ' + P.dayName(w.wn, w.day), date: shortDate(d), dur: mmss(elapsed), sets: setsDone, xp: xpEarned, note: w.note, synced: false, err: '',
         ...(P.results ? { cell, rows: sheetRows(w) } : { body: aaronBody(w, P, iso(d)) }) };
       set(p => {
         const done = { ...p.done, [dayKey(w.wn, w.day)]: true }, log = updateLog(p.log, w, shortDate(d)), nx = nextDay(w.wn, w.day, done, P.nWeeks, P.nDays);
@@ -580,21 +611,21 @@ function App({ pid, onSwitch }) {
   }
   // ---------------- PLANS ----------------
   else if (view === 'plans') {
-    const daysDone = Object.keys(s.done).length;
+    const daysDone = ALL_KEYS.filter(isDone).length, daysSkip = ALL_KEYS.filter(isSkip).length;
     screen = (<>
       <div className="scroll">
         <div className="disp" style={{ fontSize: 34, paddingTop: 4 }}>Plans</div>
         <button className="card col6" style={{ borderColor: '#FF2B4A', cursor: 'pointer' }} onClick={() => go('preview', { pvWeek: w.wn })}>
           <div className="lbl" style={{ color: '#30D158' }}>Active program</div>
           <div style={{ fontSize: 20, fontWeight: 700 }}>{P.subtitle}</div>
-          <div className="muted" style={{ fontSize: 15 }}>{P.nWeeks} weeks · {P.nDays} days a week · now {P.weekName(w.wn)} · {daysDone} of {ALL_KEYS.length} days done</div>
-          <div className="bar"><div style={{ width: Math.round((daysDone / ALL_KEYS.length) * 100) + '%' }} /></div>
+          <div className="muted" style={{ fontSize: 15 }}>{P.nWeeks} weeks · {P.nDays} days a week · now {P.weekName(w.wn)} · {daysDone} of {ALL_KEYS.length} days done{daysSkip ? ' · ' + daysSkip + ' skipped' : ''}</div>
+          <div className="bar"><div style={{ width: Math.round(((daysDone + daysSkip) / ALL_KEYS.length) * 100) + '%' }} /></div>
         </button>
         <div className="lbl" style={{ marginTop: 6 }}>Weeks</div>
-        {WEEK_NAMES.map((nm, i) => { const n = i + 1, dn = DAYS.filter(d => s.done[dayKey(n, d)]).length; return (
+        {WEEK_NAMES.map((nm, i) => { const n = i + 1, dn = DAYS.filter(d => isDone(dayKey(n, d))).length, sk = DAYS.filter(d => isSkip(dayKey(n, d))).length, all = dn + sk === P.nDays; return (
           <button key={n} className="card row between" style={{ padding: '12px 16px', cursor: 'pointer' }} onClick={() => go('preview', { pvWeek: n })}>
-            <div><div style={{ fontWeight: 600 }}>{P.weekName(n)} · {nm}</div><div className="muted" style={{ fontSize: 14 }}>{dn} of {P.nDays} days done</div></div>
-            <span className="pill" style={dn === P.nDays ? { background: '#262628', color: '#30D158' } : n === w.wn ? { background: '#262628', color: '#FF9F0A' } : { background: '#262628', color: '#A6A6AB' }}>{dn === P.nDays ? 'Done' : n === w.wn ? 'Current' : 'Planned'}</span>
+            <div><div style={{ fontWeight: 600 }}>{P.weekName(n)} · {nm}</div><div className="muted" style={{ fontSize: 14 }}>{dn} of {P.nDays} days done{sk ? ' · ' + sk + ' skipped' : ''}</div></div>
+            <span className="pill" style={all ? { background: '#262628', color: '#30D158' } : n === w.wn ? { background: '#262628', color: '#FF9F0A' } : { background: '#262628', color: '#A6A6AB' }}>{all ? 'Done' : n === w.wn ? 'Current' : 'Planned'}</span>
           </button>); })}
         {P.id === 'arnold' && <><div className="lbl" style={{ marginTop: 6 }}>Finished</div>
         <div className="card row between" style={{ padding: '12px 16px' }}><div><div style={{ fontWeight: 600 }}>Tjedan 0 · Testiranje</div><div className="muted" style={{ fontSize: 14 }}>Test week · results in the Sheet</div></div><span className="pill" style={{ background: '#262628', color: '#30D158' }}>Done</span></div></>}
@@ -613,9 +644,14 @@ function App({ pid, onSwitch }) {
         <div className="grid3">{[[String(P.nDays), 'days / week'], [String(P.nWeeks), 'weeks'], [P.minutes, 'min / workout']].map(([v, l]) => <div key={l} className="card" style={{ textAlign: 'center', padding: 10 }}><div className="num" style={{ fontSize: 24 }}>{v}</div><div className="muted" style={{ fontSize: 14 }}>{l}</div></div>)}</div>
         {WEEKS[n - 1].map((D, d) => { const ex = D.rows.filter(r => typeof r !== 'string' && !isFollower(splitSide(r[0]).side)); return (
           <div key={d} className="card col" style={{ padding: '12px 16px' }}>
-            <div className="row between baseline" style={{ paddingBottom: 6 }}><div style={{ fontWeight: 700, fontSize: 17 }}>{P.dayName(n, d)}{s.done[dayKey(n, d)] ? ' ✓' : ''}</div><div className="muted" style={{ fontSize: 14 }}>{ex.length} exercises</div></div>
+            <div className="row between baseline" style={{ paddingBottom: 6 }}><div style={{ fontWeight: 700, fontSize: 17 }}>{P.dayName(n, d)}{isDone(dayKey(n, d)) ? ' ✓' : isSkip(dayKey(n, d)) ? ' · skipped' : ''}</div><div className="muted" style={{ fontSize: 14 }}>{ex.length} exercises</div></div>
             {ex.map((r, i) => <div key={i} className="row between" style={{ minHeight: 38, borderTop: '1px solid #3A3A3D', gap: 8 }}><span style={{ minWidth: 0 }}>{en(splitSide(r[0]).base)}</span><span className="num" style={{ fontSize: 17, color: '#C7C7CC', flexShrink: 0 }}>{planLbl(r[3].length, typeof r[3][0] === 'object' ? r[3][0].label : r[3][0])}</span></div>)}
-            <button className="btn btn-o" style={{ marginTop: 10 }} onClick={() => { openDay(n, d); go('workout'); }}>Open {P.dayName(n, d)}</button>
+            {(() => { const k = dayKey(n, d), past = isDone(k) && pastOf(n, d), sh = isSkip(k) && s.history.find(h => h.skip && h.key === k), busy = w.startedAt && w.wn === n && w.day === d; return <div className="row" style={{ gap: 10, marginTop: 10 }}>
+              {past ? <button className="btn btn-p grow" onClick={() => go('past', { pastTs: past.ts, pastBack: 'preview' })}>View workout</button>
+                : <button className="btn btn-o grow" onClick={() => { openDay(n, d); go('workout'); }}>Open {P.dayName(n, d)}</button>}
+              {sh ? <button className="btn btn-o" onClick={() => undoSkip(sh.ts)}>Undo skip</button>
+                : !isDone(k) && !isSkip(k) && !busy && <button className="btn btn-o" onClick={() => setUi(u => ({ ...u, sheet: 'skipday', skKey: k }))}>Skip</button>}
+            </div>; })()}
           </div>); })}
       </div>
       <Nav />
@@ -680,10 +716,34 @@ function App({ pid, onSwitch }) {
       <Nav />
     </>);
   }
+  // ---------------- PAST WORKOUT (read only) ----------------
+  else if (view === 'past') {
+    const h = s.history.find(x => x.ts === s.pastTs), back = s.pastBack || 'profile';
+    const setTxt = (k, w0, reps) => k === 'kg' ? (reps || '') + ' × ' + (w0 !== '' && w0 != null ? w0 + ' kg' : 'no weight') : k === 'sec' ? (reps || '') + ' s' : k === 'check' ? 'done' : (reps || '') + ' reps';
+    const items = !h ? [] : h.ex ? h.ex.map(x => { const sd = splitSide(x.n), dn = x.r.filter(r => r[2] === 1);
+        return { name: en(sd.base) + (sd.side ? ' · ' + sd.side : ''), felt: x.f, lines: x.s && !dn.length ? ['Skipped'] : x.r.map((r, i) => (r[2] === 1 ? 'Set ' + (i + 1) + ': ' + setTxt(x.k, r[0], r[1]) : r[2] === 2 ? 'Set ' + (i + 1) + ': skipped' : null)).filter(Boolean).concat(dn.length || x.s ? [] : ['Not done']) }; })
+      : h.body?.rows ? h.body.rows.map(r => ({ name: en(r.name), felt: r.felt, lines: String(r.detail || '').split(' | ').filter(Boolean) }))
+      : (h.rows || []).filter(r => r.name).map(r => { const sd = splitSide(r.name), v = r.values.slice(0, 5).filter(q => q !== '' && q != null); return { name: en(sd.base) + (sd.side ? ' · ' + sd.side : ''), felt: '', lines: [v.length ? v.join(' · ') : 'Not done', r.values[5] ? 'Napravio: ' + r.values[5] : null].filter(Boolean) }; });
+    screen = (<>
+      <div className="scroll">
+        <BackBtn label={back === 'preview' ? 'Plan' : 'Profile'} onClick={() => go(back)} />
+        {!h ? <div className="muted">This workout is no longer in history.</div> : <>
+          <div><div className="lbl">{h.date} · {h.dur} · {h.sets} sets</div><div className="disp" style={{ fontSize: 30 }}>{h.name}</div></div>
+          {h.note && <div className="card"><div className="lbl">Note</div><div style={{ fontSize: 16 }}>{h.note}</div></div>}
+          {items.map((x, i) => (<div key={i} className="card col pastex" style={{ padding: '12px 16px', gap: 4 }}>
+            <div className="row between baseline"><div style={{ fontWeight: 700, fontSize: 17 }}>{x.name}</div>{x.felt && <span style={{ fontSize: 14, color: FELT_COLOR[x.felt] || '#C7C7CC' }}>{x.felt}</span>}</div>
+            {x.lines.map((l, j) => <div key={j} className="muted" style={{ fontSize: 15 }}>{l}</div>)}
+          </div>))}
+          {!h.ex && <div className="muted" style={{ fontSize: 14 }}>Saved before the detailed view existed, so this shows what was sent to the Sheet.</div>}
+        </>}
+      </div>
+      <Nav />
+    </>);
+  }
   // ---------------- PROFILE ----------------
   else {
-    const st = s.settings, pend = s.history.filter(h => !h.synced).length, nW = s.history.length;
-    const badges = [['1', 'First workout', nW >= 1], ['5', '5 workouts', nW >= 5], ['10', '10 workouts', nW >= 10], ['PR', 'First PR', s.prs.length >= 1], ['W', 'Week done', WKS.some(n => DAYS.every(d => s.done[dayKey(n, d)]))], ['4W', '4 week streak', streak >= 4], [P.id === 'arnold' ? 'C1' : 'B1', P.title + ' done', P.ready && Object.keys(s.done).length >= ALL_KEYS.length], ['S', 'Synced to Sheet', s.history.some(h => h.synced)]];
+    const st = s.settings, pend = s.history.filter(h => !h.synced && !h.skip).length, nW = real.length;
+    const badges = [['1', 'First workout', nW >= 1], ['5', '5 workouts', nW >= 5], ['10', '10 workouts', nW >= 10], ['PR', 'First PR', s.prs.length >= 1], ['W', 'Week done', WKS.some(n => DAYS.every(d => isDone(dayKey(n, d))))], ['4W', '4 week streak', streak >= 4], [P.id === 'arnold' ? 'C1' : 'B1', P.title + ' done', P.ready && ALL_KEYS.every(isDone)], ['S', 'Synced to Sheet', s.history.some(h => h.synced)]];
     screen = (<>
       <div className="scroll">
         <div className="disp" style={{ fontSize: 34, paddingTop: 4 }}>Profile</div>
@@ -716,10 +776,18 @@ function App({ pid, onSwitch }) {
         <div className="card col6">
           <div className="row between"><div className="lbl">History</div>{pend > 0 && <button className="btn btn-g" onClick={syncPending}>Retry {pend}</button>}</div>
           {!s.history.length && <div className="muted" style={{ fontSize: 15 }}>No saved workouts yet.</div>}
-          {s.history.map(h => (<div key={h.ts} className="row" style={{ justifyContent: 'space-between', gap: 8, minHeight: 44, borderTop: '1px solid #3A3A3D' }}>
+          {s.history.map(h => h.skip ? (<div key={h.ts} className="row histrow" style={{ justifyContent: 'space-between', gap: 8, minHeight: 44, borderTop: '1px solid #3A3A3D' }}>
+            <div style={{ flex: 1 }}><div style={{ fontWeight: 600, color: '#A6A6AB' }}>{h.name}</div><div className="muted" style={{ fontSize: 14 }}>Skipped{h.reason && h.reason !== 'Skip without a reason' ? ' · ' + h.reason : ''} · {h.date}</div></div>
+            <button className="btn btn-g" onClick={() => undoSkip(h.ts)}>Undo</button>
+          </div>) : (<button key={h.ts} className="row histrow" style={{ justifyContent: 'space-between', gap: 8, minHeight: 44, borderTop: '1px solid #3A3A3D', width: '100%', textAlign: 'left', background: 'none', color: 'inherit', padding: '6px 0', cursor: 'pointer' }} onClick={() => go('past', { pastTs: h.ts, pastBack: 'profile' })}>
             <div style={{ flex: 1 }}><div style={{ fontWeight: 600 }}>{h.name}</div><div className="muted" style={{ fontSize: 14 }}>{h.dur} · {h.sets} sets · <span style={{ color: h.synced ? '#30D158' : '#FF9F0A' }}>{h.synced ? 'in Sheet ✓' : 'not in Sheet' + (h.err ? ': ' + h.err : '')}</span></div></div>
-            <div className="muted" style={{ fontSize: 14 }}>{h.date}</div>
-          </div>))}
+            <div className="muted" style={{ fontSize: 14 }}>{h.date}</div><Chev dir="r" size={16} />
+          </button>))}
+        </div>
+        <div className="card col6">
+          <div className="lbl">App</div>
+          <div className="muted" style={{ fontSize: 14 }}>Loads the newest version of the app. Your workouts and an open workout stay saved.</div>
+          <button className="btn btn-o" onClick={reloadApp}>Reload app</button>
         </div>
       </div>
       <Nav />
@@ -733,6 +801,12 @@ function App({ pid, onSwitch }) {
         <div style={{ fontWeight: 600, fontSize: 17 }}>{toast.text}</div>
       </div>}
       {screen}
+      {ui.sheet === 'skipday' && ui.skKey && (() => { const l = keyLabel(ui.skKey), close = () => setUi(u => ({ ...u, sheet: null })); return <div className="sheetbg" onClick={close}><div className="sheet" onClick={ev => ev.stopPropagation()}>
+        <div style={{ fontSize: 20, fontWeight: 700 }}>Skip {l.name} · {l.week}?</div>
+        <div className="muted" style={{ fontSize: 15 }}>The next workout comes up instead. Weights stay as they are and nothing goes to the Sheet. You can undo it in Profile &gt; History.</div>
+        {DAY_SKIP_REASONS.map(r => <button key={r} className="btn" onClick={() => skipDay(ui.skKey, r)}>{r}</button>)}
+        <button className="btn btn-g" onClick={close}>Cancel</button>
+      </div></div>; })()}
     </div>
   );
 }
