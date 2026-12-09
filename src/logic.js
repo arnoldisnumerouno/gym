@@ -28,7 +28,7 @@ export function splitSide(name) {
 }
 
 // English display names. The Croatian name stays the key for logs and the Sheet (Apps Script checks column A).
-export const EN = {
+export const EN = { 'Sklekovi': 'Push-up',
   "Clamshell s gumom": "Banded clamshell",
   "Copenhagen plank": "Copenhagen plank",
   "Cucanj sa sipkom": "Barbell back squat",

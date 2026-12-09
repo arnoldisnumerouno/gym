@@ -29,10 +29,23 @@ function renameOld(s) {
     (s.wk?.ex || []).forEach(x => { if (x.name === o) x.name = n; });
   });
 }
+// Program changed (exercise added or removed): an open workout or draft gets the new exercise list; exercises already there keep their sets.
+function fitProgram(s, P) {
+  if (!P.results) return s;
+  const fit = w => {
+    if (!w?.ex?.length || !P.weeks[w.wn - 1]?.[w.day]) return w;
+    const want = makeWorkout(w.wn, w.day, s.log || {}, P.weeks);
+    if (want.ex.map(x => x.name).join('|') === w.ex.map(x => x.name).join('|')) return w;
+    const old = new Map(w.ex.map(x => [x.name, x]));
+    return { ...w, ex: want.ex.map(x => old.get(x.name) || x), cur: 0 };
+  };
+  const drafts = {}; Object.entries(s.drafts || {}).forEach(([k, w]) => { drafts[k] = fit(w); });
+  return { ...s, wk: fit(s.wk), drafts };
+}
 function load(P) {
   try {
     const s = JSON.parse(localStorage.getItem(P.key));
-    if (s && s.v === 1) { renameOld(s); const b = blank(P); return fixDays(migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout, offs: s.offs }, P, buildSched), P); }
+    if (s && s.v === 1) { renameOld(s); const b = blank(P); return fitProgram(fixDays(migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout, offs: s.offs }, P, buildSched), P), P); }
   } catch { /* fresh start */ }
   return blank(P);
 }
