@@ -90,7 +90,7 @@ ext.rows.forEach(q => { q.done = true; q.w = '12'; }); w1.ex[ext.pair].rows.forE
 w1.ex.find(x => x.name === 'Cat-Cow').rows[0].done = true;
 w1.felt = { 'Leg Press': 'ok', 'Single-Leg Leg Extension': 'hard' };
 const body = aaronBody(w1, P, '2026-12-01');
-ok(body.week === 1 && body.day === 'A' && body.rows.length === r.program.weeks[0].days.A.length, 'one entry per sheet row');
+ok(body.week === 1 && body.day === 'A' && body.rows.length === r.program.weeks[0].days.A.filter(e => e.name !== 'Warm-up sets').length, 'one entry per sheet row (old Warm-up sets row left out)');
 const ex1 = body.rows.find(x => x.name === 'Single-Leg Leg Extension');
 ok(ex1.done && ex1.weight === 12 && /^R 15 x 12 kg/.test(ex1.detail) && /L 15 x 14 kg/.test(ex1.detail), 'leg extension: done, right weight, detail ' + ex1.detail);
 ok(!body.rows.find(x => x.name === 'Machine Chest Press').done, 'untouched exercise not done');

@@ -17,12 +17,21 @@ export const letters = (n, withC = true) => (withC ? (n % 2 ? ['A', 'C', 'B', 'A
 export const hasDayC = prog => !!prog?.weeks?.length && prog.weeks.every(W => (W.days.C || []).length > 0);
 const BODYWEIGHT = /bodyweight|dead bug|bird dog|plank|wall squat|stretch/i;
 
+// A Sheet link fits when its YouTube search has every word of the exercise name outside brackets (any order, plural or -ing ignored; 'light'/'easy' are not part of the movement).
+// A renamed exercise (dumbbell -> machine) keeps an old link that misses the new words, so it falls back to the app's own search.
+const STEM = w => w.replace(/(ing|es|s)$/, '');
+export function videoFits(url, name) {
+  if (!url) return false;
+  let q = String(url).toLowerCase().replace(/\+/g, ' '); try { q = decodeURIComponent(q); } catch { /* keep raw */ }
+  const words = t => t.toLowerCase().replace(/['’]/g, '').split(/[^a-z0-9]+/).filter(w => w.length > 1).map(STEM);
+  const have = new Set(words(q.split('search_query=')[1] || q));
+  const need = words(String(name).replace(/\([^)]*\)/g, ' ').replace(/\s+light$/i, '')).filter(w => !['light', 'easy'].includes(w));
+  return need.length > 0 && need.every(w => have.has(w));
+}
 // One exercise row from the Sheet -> one or two app entries (right side first, it is the weaker side).
 export function convertExercise(e, follow = 'Same weight and reps as the right side.') {
   // Use the Sheet's video link only when it searches for this exercise; a renamed row can keep an old link.
-  const q = String(e.video || '').toLowerCase().replace(/\+/g, ' '), nm = String(e.name).toLowerCase().replace(/[()]/g, '').replace(/\s+/g, ' ').trim();
-  let dq = q; try { dq = decodeURIComponent(q); } catch { /* keep raw */ }
-  const video = e.video && dq.includes(nm) ? e.video : '';
+  const video = videoFits(e.video, e.name) ? e.video : '';
   if (e.type === 'WARM') return [[e.name, e.how, '0', [{ kind: 'check', w: '', reps: '', label: e.reps }], null, { base: e.name, type: e.type, video }]];
   const reps = String(e.reps), sides = /R\/L/.test(reps), extra = /\+1 set right/i.test(reps);
   const clean = reps.replace(/\(\s*\+1 set right\s*\)/i, '').replace(/R\/L/, '').replace(/\s+/g, ' ').trim();

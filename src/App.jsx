@@ -31,10 +31,12 @@ function renameOld(s) {
 }
 // Program changed (exercise added or removed): an open workout or draft gets the new exercise list; exercises already there keep their sets.
 function fitProgram(s, P) {
-  if (!P.results) return s;
+  if (!P.ready || !P.weeks?.length) return s;
   const fit = w => {
     if (!w?.ex?.length || !P.weeks[w.wn - 1]?.[w.day]) return w;
     const want = makeWorkout(w.wn, w.day, s.log || {}, P.weeks);
+    // Sheet people: the exercise list comes from the Sheet; only refresh video links (the rule for which Sheet link fits can change).
+    if (!P.results) { const vid = new Map(want.ex.map(x => [x.name, x.meta?.video || ''])); return { ...w, ex: w.ex.map(x => (x.meta && vid.has(x.name) && vid.get(x.name) !== (x.meta.video || '') ? { ...x, meta: { ...x.meta, video: vid.get(x.name) } } : x)) }; }
     if (want.ex.map(x => x.name).join('|') === w.ex.map(x => x.name).join('|')) return w;
     const old = new Map(w.ex.map(x => [x.name, x]));
     return { ...w, ex: want.ex.map(x => old.get(x.name) || x), cur: 0 };

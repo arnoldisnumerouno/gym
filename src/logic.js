@@ -70,7 +70,7 @@ export const RENAMED = {
   'Incline Dumbbell Press': 'Incline Machine Chest Press', 'Single-Arm Dumbbell Row - RIGHT': 'Single-Arm Machine Row - RIGHT', 'Single-Arm Dumbbell Row - LEFT': 'Single-Arm Machine Row - LEFT', 'Seated Dumbbell Shoulder Press': 'Machine Shoulder Press', 'Seated Dumbbell Curl': 'Machine Biceps Curl', 'Hammer Curl': 'Cable Rope Hammer Curl', 'Seated Wrist Curl': 'Cable Wrist Curl', 'Reverse Wrist Curl': 'Cable Reverse Wrist Curl', 
   'Y podizanje potrbuske': 'Y podizanje u pretklonu 90 st (stojeci)', 'Vanjska rotacija bocno lezeci - LIJEVA': 'Vanjska rotacija na kablu - LIJEVA', 'Vanjska rotacija bocno lezeci - DESNA': 'Vanjska rotacija na kablu - DESNA' };
 export const en = b => EN[b] || b;
-export const ytUrl = b => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(en(b).replace(/[()]/g, '') + ' exercise form');
+export const ytUrl = b => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(en(b).replace(/\((light|easy)\)|\s+light$/gi, '').replace(/[()]/g, '').replace(/\s+/g, ' ').trim() + ' exercise form');
 
 // Warm-up set: one light set before the working sets on weighted main exercises (not korekcijske, rehab or warm-up items).
 // Same rule for every person. Its weight follows the first working set (50%, rounded to 2.5 kg) until typed by hand.
