@@ -77,7 +77,7 @@ async function postToSheet(settings, item) {
   return j;
 }
 
-const Chev = ({ dir = 'l', size = 20 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={dir === 'l' ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} /></svg>;
+const Chev = ({ dir = 'l', size = 20 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={{ l: 'M15 6l-6 6 6 6', r: 'M9 6l6 6-6 6', u: 'M6 15l6-6 6 6', d: 'M6 9l6 6 6-6' }[dir]} /></svg>;
 const Tick = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 
 // A workout with nothing ticked can be rebuilt from a reloaded program without losing anything.
@@ -245,9 +245,16 @@ function App({ pid, onSwitch }) {
     const open = ALL_KEYS.filter(k => !s.done[k]).sort((a, b) => (s.sched[a] < s.sched[b] ? -1 : s.sched[a] > s.sched[b] ? 1 : ALL_KEYS.indexOf(a) - ALL_KEYS.indexOf(b)));
     const curKey = dayKey(w.wn, w.day), nextKey = w.startedAt ? curKey : open[0] || curKey, nk = keyLabel(nextKey), nDate = s.sched[nextKey];
     const isToday = nDate === todayIso, late = nDate < todayIso;
-    const week = Array.from({ length: 7 }, (_, i) => { const dt = new Date(monday); dt.setDate(monday.getDate() + i); const t = iso(dt); return { dow: 'MTWTFSS'[i], num: dt.getDate(), today: t === todayIso, did: logged.includes(t), planned: ALL_KEYS.some(k => !s.done[k] && s.sched[k] === t) }; });
+    // calendar card: browse weeks with arrows, expand to see which workout falls on which day
+    const off = ui.wkOff || 0, calMon = new Date(monday); calMon.setDate(monday.getDate() + off * 7);
+    const allDates = Object.values(s.sched).concat(s.history.map(h => iso(new Date(h.ts)))).sort();
+    const minOff = allDates.length ? Math.min(0, Math.floor(dayDiff(iso(monday), allDates[0]) / 7)) : 0, maxOff = allDates.length ? Math.max(0, Math.floor(dayDiff(iso(monday), allDates[allDates.length - 1]) / 7)) : 0;
+    const week = Array.from({ length: 7 }, (_, i) => { const dt = new Date(calMon); dt.setDate(calMon.getDate() + i); const t = iso(dt);
+      const items = s.history.filter(h => iso(new Date(h.ts)) === t).map(h => ({ hist: h })).concat(open.filter(k => s.sched[k] === t).map(k => ({ key: k })));
+      return { t, dow: 'MTWTFSS'[i], num: dt.getDate(), today: t === todayIso, did: logged.includes(t), planned: open.some(k => s.sched[k] === t), items }; });
     const weekPlanned = week.filter(x => x.did || x.planned).length;
-    const upcoming = open.filter(k => k !== nextKey).slice(0, 3);
+    const calTitle = off === 0 ? 'This week' : off === 1 ? 'Next week' : off === -1 ? 'Last week' : 'Week of ' + niceDate(iso(calMon)).split(' ')[1];
+    const progWeeks = [...new Set(week.flatMap(d => d.items.filter(x => x.key).map(x => keyLabel(x.key).week)))];
     const openKey = k => { const { n, d } = keyLabel(k); openDay(n, d); go('workout'); };
     screen = (<>
       <div className="scroll">
@@ -261,20 +268,29 @@ function App({ pid, onSwitch }) {
           <div className="muted" style={{ fontSize: 17 }}>{WEEKS[nk.n - 1][nk.d].rows.filter(r => typeof r !== 'string').length} exercises · rest from the program</div>
           <div className="row" style={{ gap: 10 }}><button className="btn btn-p grow" onClick={() => openKey(nextKey)}>{w.startedAt ? 'Resume workout' : 'Open workout'}</button>{!w.startedAt && <button className="btn btn-o" onClick={() => setUi(u => ({ ...u, sheet: 'move', mvKey: nextKey, mvTo: null }))}>Move</button>}{!w.startedAt && <button className="btn btn-o" onClick={() => setUi(u => ({ ...u, sheet: 'skipday', skKey: nextKey }))}>Skip</button>}</div>
         </div>
-        <div className="card col12">
-          <div className="row between baseline"><div className="lbl">This week</div><div className="muted" style={{ fontSize: 14 }}>{week.filter(x => x.did).length} of {weekPlanned} done</div></div>
-          <div className="grid7">{week.map((d, i) => (
+        <div className="card col12 calcard">
+          <div className="row between" style={{ gap: 4 }}>
+            <button className="calarrow" aria-label="Previous week" disabled={off <= minOff} onClick={() => setUi(u => ({ ...u, wkOff: off - 1 }))}><Chev size={20} /></button>
+            <div style={{ textAlign: 'center', minWidth: 0 }}><div className="lbl">{calTitle}</div><div className="muted" style={{ fontSize: 14 }}>{week.filter(x => x.did).length} of {weekPlanned} done{progWeeks.length ? ' · ' + progWeeks.join(', ') : ''}</div></div>
+            <button className="calarrow" aria-label="Next week" disabled={off >= maxOff} onClick={() => setUi(u => ({ ...u, wkOff: off + 1 }))}><Chev dir="r" size={20} /></button>
+          </div>
+          <button className="grid7 calgrid" aria-expanded={!!ui.calOpen} aria-label={ui.calOpen ? 'Hide days' : 'Show which workout is on which day'} onClick={() => setUi(u => ({ ...u, calOpen: !u.calOpen }))}>{week.map((d, i) => (
             <div key={i} className="daycol" style={d.today ? { background: '#262628' } : {}}>
               <div className="muted" style={{ fontSize: 14 }}>{d.dow}</div><div className="num" style={{ fontSize: 18 }}>{d.num}</div>
               <div className="dot" style={d.did ? { background: '#30D158' } : d.planned ? { border: '2px solid ' + (d.today ? '#FF2B4A' : '#A6A6AB') } : {}} />
             </div>))}
-          </div>
-          <div className="muted" style={{ display: 'flex', gap: 14, fontSize: 14 }}><span>● done</span><span>○ planned</span></div>
-        </div>
-        <div className="card col8">
-          <div className="lbl">Coming up</div>
-          {upcoming.map(k => { const l = keyLabel(k); return (<div key={k} className="uprow"><button className="linkrow" onClick={() => openKey(k)}><div style={{ fontWeight: 600 }}>{l.name} · {l.week}</div><div className="muted" style={{ fontSize: 14 }}>{niceDate(s.sched[k])}</div></button><button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: 'move', mvKey: k, mvTo: null }))}>Move</button><button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: 'skipday', skKey: k }))}>Skip</button></div>); })}
-          {!upcoming.length && <div className="muted" style={{ fontSize: 15, paddingTop: 8 }}>Nothing else planned. {P.title} is almost done.</div>}
+          </button>
+          {ui.calOpen && <div className="col">
+            {week.filter(d => d.items.length).map(d => d.items.map((it, j) => { const dl = niceDate(d.t);
+              if (it.hist) return <button key={d.t + j} className="uprow linkrow calrow" onClick={() => !it.hist.skip && go('past', { pastTs: it.hist.ts, pastBack: 'home' })}>
+                <div className="calday">{j ? '' : dl}</div><div className="grow" style={{ minWidth: 0 }}><div style={{ fontWeight: 600, color: it.hist.skip ? '#A6A6AB' : '#F2F2F2' }}>{it.hist.name}</div></div>
+                <span style={{ fontSize: 14, fontWeight: 600, color: it.hist.skip ? '#A6A6AB' : '#30D158' }}>{it.hist.skip ? 'Skipped' : 'Done ✓'}</span></button>;
+              const l = keyLabel(it.key);
+              return <div key={it.key} className="uprow calrow"><button className="linkrow" style={{ flexDirection: 'row', alignItems: 'center', gap: 0 }} onClick={() => openKey(it.key)}><div className="calday" style={d.t < todayIso ? { color: '#FF9F0A' } : {}}>{j ? '' : dl}</div><div style={{ fontWeight: 600 }}>{l.name} · {l.week}</div></button>
+                <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: 'move', mvKey: it.key, mvTo: null }))}>Move</button><button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: 'skipday', skKey: it.key }))}>Skip</button></div>; }))}
+            {!week.some(d => d.items.length) && <div className="muted" style={{ fontSize: 15, paddingTop: 8 }}>Nothing planned this week.</div>}
+          </div>}
+          <button className="row between calmore" onClick={() => setUi(u => ({ ...u, calOpen: !u.calOpen }))}><span className="muted" style={{ display: 'flex', gap: 14, fontSize: 14 }}><span>● done</span><span>○ planned</span></span><span style={{ color: '#FF2B4A', fontWeight: 600, fontSize: 15, display: 'flex', alignItems: 'center', gap: 4 }}>{ui.calOpen ? 'Hide days' : 'Show days'}<Chev dir={ui.calOpen ? 'u' : 'd'} size={16} /></span></button>
         </div>
         <div className="grid2">
           <div className="card col6"><div className="lbl">Weekly streak</div><div><span className="num" style={{ fontSize: 34 }}>{streak}</span> <span className="muted">weeks</span></div><div className="muted" style={{ fontSize: 14 }}>At least one workout a week</div></div>
@@ -618,7 +634,7 @@ function App({ pid, onSwitch }) {
         </div>
         {untouched > 0 && <div className="card" style={{ borderColor: '#FF9F0A', fontSize: 15 }}>{untouched} exercises were never opened. They are saved as {P.results ? 'NE' : 'not done'}.</div>}
         <label className="lbl" htmlFor="wknote">Workout note</label>
-        <textarea id="wknote" className="in" rows="3" placeholder="How did it go?" value={w.note} onChange={ev => set(p => ({ wk: { ...p.wk, note: ev.target.value } }))} />
+        <textarea id="wknote" className="in" rows="3" placeholder="How did it go?" onFocus={ev => { const el = ev.target; setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300); }} value={w.note} onChange={ev => set(p => ({ wk: { ...p.wk, note: ev.target.value } }))} />
         <button className="btn btn-p" onClick={save}>Save and close</button>
         <button className="btn btn-g" onClick={() => go('workout', { wk: { ...w, finishedAt: null } })}>Back to workout</button>
       </div>

@@ -13,7 +13,9 @@ await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_v1'))
 await page.reload(); await page.waitForSelector('text=Open workout');
 const t = await page.locator('body').innerText();
 ok(/TUE 1\.12/i.test(t), 'next: Tue 1.12.');
-ok(/Thu 3\.12/.test(t) && /Sat 5\.12/.test(t) && /Mon 7\.12/.test(t), 'coming up: Thu 3.12., Sat 5.12., Mon 7.12.');
+await page.click('text=Show days'); const c1 = await page.locator('.calcard').innerText();
+await page.click('[aria-label="Next week"]'); const c2 = await page.locator('.calcard').innerText(); await page.click('[aria-label="Previous week"]'); await page.click('text=Hide days');
+ok(/Thu 3\.12/.test(c1) && /Sat 5\.12/.test(c1) && /Mon 7\.12/.test(c2), 'calendar days: Thu 3.12., Sat 5.12., next week Mon 7.12.');
 ok(/1 of 4 done/.test(t), 'Monday stays done');
 const s2 = await page.evaluate(() => JSON.parse(localStorage.getItem('gym_v1')));
 ok(s2.offs === '0,1,3,5' && s2.sched['2_1'] === '2026-12-08', 'saved once with new weekdays');
