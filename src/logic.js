@@ -163,3 +163,42 @@ export function bwBars(list, n = 7) {
   const vals = last.map(e => e.kg), mn = Math.min(...vals), mx = Math.max(...vals);
   return last.map(e => ({ ...e, h: mx === mn ? 24 : Math.round(8 + ((e.kg - mn) / (mx - mn)) * 32) }));
 }
+
+// ---- Supersets ----
+// Pairs are saved per person per day template (Arnold: 'd0'..'d3', Sheet people: the day letter), as [baseA, baseB].
+// An exercise done on both sides (R/L rows) counts as one station per side; a round is A1 (all sides), then A2, then rest.
+export const baseOf = x => x.meta?.base || splitSide(x.name).base;
+export const dayTpl = (weeks, wn, d) => { const D = weeks?.[wn - 1]?.[d]; return D?.letter || 'd' + d; };
+export const pairOf = (pairs, b) => (pairs || []).find(p => p.includes(b)) || null;
+export function ssGroup(ex, pairs, ci) {
+  const p = pairOf(pairs, baseOf(ex[ci])); if (!p) return null;
+  const idx = p.flatMap(b => ex.map((x, i) => (baseOf(x) === b && x.kind !== 'check' ? i : -1)).filter(i => i >= 0));
+  return p.every(b => idx.some(i => baseOf(ex[i]) === b)) ? idx : null;
+}
+const openRow = x => !x.skipped && x.rows.some(r => !r.done && !r.skipped);
+// After a set of ex[ci] is ticked: where to go and whether the round is over (then rest).
+export function ssAfterTick(ex, pairs, ci) {
+  const g = ssGroup(ex, pairs, ci); if (!g) return null;
+  const pos = g.indexOf(ci);
+  for (let k = 1; k <= g.length; k++) {
+    const j = g[(pos + k) % g.length];
+    if (openRow(ex[j])) return { next: j, endRound: pos + k >= g.length, group: g };
+  }
+  return { next: null, endRound: true, group: g };
+}
+export const ssRest = (ex, g) => Math.max(...g.map(i => ex[i].restSel || ex[i].rest || 0));
+// Set a pair (removes any pair either exercise was in) or remove the pair of b (partner null).
+export function setPair(pairs, b, partner) {
+  const out = (pairs || []).filter(p => !p.includes(b) && (partner == null || !p.includes(partner)));
+  return partner == null ? out : out.concat([[b, partner]]);
+}
+// Display order for the exercise list: a pair is shown together where its first exercise is.
+export function listOrder(ex, pairs) {
+  const seen = new Set(), out = [];
+  ex.forEach((x, i) => {
+    if (seen.has(i)) return;
+    const g = ssGroup(ex, pairs, i);
+    (g || [i]).forEach(j => { if (!seen.has(j)) { seen.add(j); out.push(j); } });
+  });
+  return out;
+}

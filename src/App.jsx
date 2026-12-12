@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ARNOLD, PEOPLE, makePerson, KEYS, aaronBody, migrateAaron } from './programs.js';
-import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED, warmShown } from './logic.js';
+import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED, warmShown, baseOf, dayTpl, ssGroup, ssAfterTick, ssRest, setPair, listOrder } from './logic.js';
 
 const RES_NEXT = { DA: 'NE', NE: 'POVECAO', POVECAO: 'DA' };
 const RES_LABEL = { DA: 'DA', NE: 'NE', POVECAO: 'POVEĆAO' };
@@ -14,7 +14,7 @@ const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', '
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 const EMPTY_WK = { wn: 1, day: 0, ex: [], startedAt: null, note: '' };
-const blank = P => ({ v: 1, layout: P.layout, offs: P.offsets.join(), sched: buildSched(P, iso(new Date())), wn: 1, day: 0, wk: P.ready ? makeWorkout(1, 0, {}, P.weeks) : EMPTY_WK, done: {}, drafts: {}, log: {}, history: [], prs: [], bw: [], xp: 0, view: 'home', cur: 0, rest: null, settings: { url: '', token: '', sound: 'Beep' } });
+const blank = P => ({ v: 1, layout: P.layout, offs: P.offsets.join(), sched: buildSched(P, iso(new Date())), wn: 1, day: 0, wk: P.ready ? makeWorkout(1, 0, {}, P.weeks) : EMPTY_WK, done: {}, drafts: {}, log: {}, history: [], prs: [], bw: [], xp: 0, ss: structuredClone(P.ssDefault || {}), view: 'home', cur: 0, rest: null, settings: { url: '', token: '', sound: 'Beep' } });
 // Training weekdays changed (P.offsets): planned dates are rebuilt from the first planned day, done days stay done.
 function fixDays(s, P) {
   const offs = P.offsets.join();
@@ -166,6 +166,9 @@ function App({ pid, onSwitch }) {
   useEffect(() => { syncPending(); const f = () => syncPending(); window.addEventListener('online', f); return () => window.removeEventListener('online', f); }, [s.settings.url]); // eslint-disable-line
 
   const w = s.wk;
+  // Supersets of the open day (same pairs every week for that day).
+  const tpl = dayTpl(WEEKS, w.wn, w.day), pairs = (s.ss || {})[tpl] || [];
+  const setPairs = fn => set(p => ({ ss: { ...(p.ss || {}), [tpl]: fn(((p.ss || {})[tpl]) || []) } }));
   // New PRs follow the ticked sets: untick, skip, remove or reset a PR set and the PR goes away (or drops to the next best done set).
   const fixPr = (wk, i) => {
     const x = wk.ex[i]; if (!x || x.kind !== 'kg') return wk;
@@ -360,15 +363,17 @@ function App({ pid, onSwitch }) {
       <div className="scroll" style={{ gap: 10 }}>
         {P.weekNote(w.wn) && <div className="card" style={{ fontSize: 15, padding: '10px 12px' }}>{P.weekNote(w.wn)}</div>}
         <div className="muted" style={{ fontSize: 15 }}>Suggested order. Do them in any order you like.</div>
-        {w.ex.map((e, i) => {
-          const sd = splitSide(e.name), st = exState(e);
+        {listOrder(w.ex, pairs).map((i, pos, ord) => {
+          const e = w.ex[i], sd = splitSide(e.name), st = exState(e), g = ssGroup(w.ex, pairs, i), prev = pos ? w.ex[ord[pos - 1]] : null;
+          const mate = g ? pairs.find(p => p.includes(baseOf(e))).find(b => b !== baseOf(e)) : null, firstOf = g && (pos === 0 || !g.includes(ord[pos - 1]));
           return (<div key={i} style={{ display: 'contents' }}>
-            {(i === 0 || w.ex[i - 1].sec !== e.sec) && <div className="lbl" style={{ padding: '6px 2px 0' }}>{e.sec}</div>}
-            <button className="exrow" onClick={() => go('exercise', { cur: i })}>
-              <div className="num" style={{ fontSize: 22, width: 24, flexShrink: 0, color: '#A6A6AB' }}>{i + 1}</div>
+            {(!prev || prev.sec !== e.sec) && <div className="lbl" style={{ padding: '6px 2px 0' }}>{e.sec}</div>}
+            {firstOf && <div className="lbl" style={{ padding: '4px 2px 0', color: '#FFD600' }}>Superset · no rest between</div>}
+            <button className={'exrow' + (g ? ' ssex' : '')} style={g ? { borderLeft: '3px solid #FFD600' } : {}} onClick={() => go('exercise', { cur: i })}>
+              <div className="num" style={{ fontSize: 22, width: 24, flexShrink: 0, color: '#A6A6AB' }}>{pos + 1}</div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="clamp2">{en(e.swap || sd.base)}</div>
-                <div className="row" style={{ gap: 6, marginTop: 2, minWidth: 0 }}>{sd.side && <span className="sidetag">{sd.side}</span>}<span className="muted ellip" style={{ fontSize: 15 }}>{e.kind === 'check' ? e.plan[0] : <>{e.rows.filter(r => !r.skipped).length || e.rows.length} × {e.kind === 'kg' ? e.rows[0].reps : e.plan[0]} · rest {e.restSel || e.rest} s</>}</span></div>
+                <div className="row" style={{ gap: 6, marginTop: 2, minWidth: 0 }}>{sd.side && <span className="sidetag">{sd.side}</span>}<span className="muted ellip" style={{ fontSize: 15 }}>{e.kind === 'check' ? e.plan[0] : <>{e.rows.filter(r => !r.skipped).length || e.rows.length} × {e.kind === 'kg' ? e.rows[0].reps : e.plan[0]} · {mate ? 'with ' + en(mate) : 'rest ' + (e.restSel || e.rest) + ' s'}</>}</span></div>
               </div>
               <span className="pill" style={st[1]}>{st[0]}</span>
             </button>
@@ -408,25 +413,40 @@ function App({ pid, onSwitch }) {
       if (r.skipped) { say('Set ' + (k + 1) + ' is skipped. Undo it from the ⋯ menu.'); return; }
       const will = !r.done, wv = num(r.w) || 0; let pr = null;
       if (will) unlockAudio();
+      let jump = null;
       set(p => {
         const ex = p.wk.ex.map(y => structuredClone(y)), x = ex[ci]; x.rows[k].done = will;
         const before = x.prBest || 0, { newPrs } = fixPr({ ...p.wk, ex }, ci);
         if (will && x.prBest > before && x.prBest === wv) pr = wv;
+        const wk = { ...p.wk, ex, newPrs, startedAt: p.wk.startedAt || (will ? Date.now() : null) };
+        // Superset: no rest inside a round, go straight to the partner; rest after the round, back to the first open exercise.
+        const ss = will && x.kind !== 'check' ? ssAfterTick(ex, pairs, ci) : null;
+        if (ss && ss.next != null) {
+          const sec = ss.endRound ? ssRest(ex, ss.group) : 0;
+          jump = { to: ss.next, sec };
+          return { wk, cur: ss.next, rest: sec > 0 ? { endAt: Date.now() + sec * 1000, dur: sec * 1000 } : null };
+        }
         const restSec = x.restSel || x.rest;
-        return { wk: { ...p.wk, ex, newPrs, startedAt: p.wk.startedAt || (will ? Date.now() : null) }, rest: will && x.kind !== 'check' && restSec > 0 ? { endAt: Date.now() + restSec * 1000, dur: restSec * 1000 } : will ? p.rest : null };
+        return { wk, rest: will && x.kind !== 'check' && restSec > 0 ? { endAt: Date.now() + restSec * 1000, dur: restSec * 1000 } : will ? p.rest : null };
       });
+      if (jump) setUi(u => ({ ...u, sheet: null, effOpen: false, noteOpen: false, navN: u.navN + 1 }));
+      const jmsg = () => { if (!jump) return null; const nsd = splitSide(w.ex[jump.to].name), nm = en(nsd.base) + (nsd.side ? ' ' + nsd.side : ''); return jump.sec ? 'Round done · rest ' + fmtRest(jump.sec) + ', then ' + nm : 'Superset · now ' + nm; };
       try { will && navigator.vibrate && navigator.vibrate(35); } catch { /* none */ }
-      setTimeout(() => say(pr ? 'New personal best: ' + en(sd.base) + ' ' + pr + ' kg' : will && isCheck ? 'Done ✓' : will ? 'Set ' + (k + 1) + ' done · ' + (r.reps || 0) + (e.kind === 'sec' ? ' s' : ' reps') + (isKg ? ' × ' + wv + ' kg' : '') : 'Set ' + (k + 1) + ' marked as not done', !!pr), 0);
+      setTimeout(() => say(pr ? 'New personal best: ' + en(sd.base) + ' ' + pr + ' kg' : jmsg() ? jmsg() : will && isCheck ? 'Done ✓' : will ? 'Set ' + (k + 1) + ' done · ' + (r.reps || 0) + (e.kind === 'sec' ? ' s' : ' reps') + (isKg ? ' × ' + wv + ' kg' : '') : 'Set ' + (k + 1) + ' marked as not done', !!pr), 0);
     };
     const rs = s.rest, running = rs && rs.endAt > now, over = rs && rs.endAt <= now;
     const restSel = e.restSel || e.rest, presets = [60, 90, 120, 180], isCustom = !!e.restCustom || !presets.includes(restSel);
     const ringOff = rs ? (364.4 * (1 - Math.max(0, Math.min(1, (rs.endAt - now) / (rs.dur || 1))))).toFixed(1) : 0;
     const queue = w.ex.map((x, i) => i).slice(ci + 1).concat(w.ex.map((x, i) => i).slice(0, ci)).filter(i => !finishedEx(w.ex[i]));
-    const nIdx = queue.length ? queue[0] : null, openHere = finishedEx(e) ? 0 : left;
+    const g = ssGroup(w.ex, pairs, ci), gNext = g ? (() => { const pos = g.indexOf(ci); for (let k = 1; k < g.length; k++) { const j = g[(pos + k) % g.length]; if (!finishedEx(w.ex[j])) return j; } return null; })() : null;
+    const nIdx = gNext != null ? gNext : queue.length ? queue[0] : null, openHere = finishedEx(e) ? 0 : left;
     // "How did it feel?" is asked in the bottom bar when the exercise is finished, in place of Next, and can be skipped.
     const feltName = e.meta?.base || sd.base, feltCur = (w.felt || {})[feltName] || '';
     const feltDone = askEach && e.kind !== 'check' && !e.skipped && e.rows.some(r => r.done) && e.rows.every(r => r.done || r.skipped);
-    const askNow = feltDone && !feltCur && !e.feltSkip;
+    const feltNeed = x => askEach && x.kind !== 'check' && !x.skipped && x.rows.some(r => r.done) && x.rows.every(r => r.done || r.skipped) && !(w.felt || {})[baseOf(x)] && !x.feltSkip;
+    // In a superset the partner finished earlier without being asked (the app moved on), so ask for it when the whole pair is done.
+    const askIdx = feltNeed(e) ? ci : g && g.every(i => finishedEx(w.ex[i])) ? (g.find(i => feltNeed(w.ex[i])) ?? null) : null;
+    const askNow = askIdx != null, ax = askNow ? w.ex[askIdx] : e;
     const vid = e.meta?.video || ytUrl(sd.base);
     const isCheck = e.kind === 'check';
     const repsSpan = !isKg ? { gridColumn: 'span 2' } : {};
@@ -445,6 +465,12 @@ function App({ pid, onSwitch }) {
           {e.painNote && <div style={{ fontSize: 14, color: '#FF9F0A', marginTop: 4 }}>Last time you skipped this for pain or discomfort.</div>}
           <div className="muted" style={{ fontSize: 15, marginTop: 4 }}>How: {e.how}</div>
         </div>
+        {!isCheck && (g ? <div className="card col6 sscard" style={{ borderColor: '#FFD600', padding: '10px 12px' }}>
+          <div className="row between baseline"><div className="lbl" style={{ color: '#FFD600' }}>Superset</div><button className="btn btn-g" style={{ minHeight: 36, padding: '0 10px' }} onClick={() => setUi(u => ({ ...u, sheet: 'ssPick' }))}>Change</button></div>
+          {g.map((j, n) => { const x = w.ex[j], xs = splitSide(x.name), dn = x.rows.filter(r => r.done).length, lv = x.rows.filter(r => !r.skipped).length;
+            return <button key={j} className={'ssrow' + (j === ci ? ' sson' : '')} onClick={() => j !== ci && go('exercise', { cur: j })}><span className="num" style={{ color: '#FFD600', width: 26 }}>{pairs.findIndex(p => p.includes(baseOf(x))) >= 0 ? (pairs.find(p => p.includes(baseOf(x))).indexOf(baseOf(x)) ? '2' : '1') : n + 1}</span><span className="ellip" style={{ flex: 1, textAlign: 'left' }}>{en(xs.base)}{xs.side ? ' · ' + xs.side : ''}</span><span className="muted" style={{ fontSize: 14 }}>{dn}/{lv}</span></button>; })}
+          <div className="muted" style={{ fontSize: 14 }}>No rest between them. Rest {fmtRest(ssRest(w.ex, g))} after each round.</div>
+        </div> : <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: 'ssPick' }))}>+ Superset with…</button>)}
         <div className="row" style={{ gap: 8 }}>
           <button className="btn grow iconbtn" onClick={() => setUi(u => ({ ...u, sheet: 'swap', q: '' }))}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" /></svg>Swap</button>
           <button className="btn grow iconbtn" onClick={() => setUi(u => ({ ...u, sheet: 'skip' }))}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 5l9 7-9 7zM19 5v14" /></svg>{e.skipped ? 'Undo skip' : 'Skip exercise'}</button>
@@ -538,9 +564,9 @@ function App({ pid, onSwitch }) {
           : <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setUi(u => ({ ...u, noteOpen: true, noteDraft: '' }))}>+ Add note</button>}
       </div>
       {askNow ? <div className="nextbar askfelt" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
-        <div className="row between baseline"><div style={{ fontWeight: 700, fontSize: 17 }}>How did it feel?</div><div className="muted" style={{ fontSize: 14 }}>{en(sd.base)}{e.rows.some(r => r.done && num(r.w) != null) ? ' · ' + e.rows.filter(r => r.done && num(r.w) != null).slice(-1)[0].w + ' kg' : ''}</div></div>
-        <div className="row" style={{ gap: 6 }}>{['easy', 'ok', 'hard'].map(f => <button key={f} className="chip grow tall" style={{ borderColor: FELT_COLOR[f], color: FELT_COLOR[f], fontWeight: 700 }} onClick={() => setFelt(feltName, f)}>{f}</button>)}
-          <button className="chip grow tall feltskip" onClick={() => setEx(ci, x => { x.feltSkip = true; return x; })}>Skip</button></div>
+        <div className="row between baseline"><div style={{ fontWeight: 700, fontSize: 17 }}>How did it feel?</div><div className="muted" style={{ fontSize: 14 }}>{en(baseOf(ax))}{ax.rows.some(r => r.done && num(r.w) != null) ? ' · ' + ax.rows.filter(r => r.done && num(r.w) != null).slice(-1)[0].w + ' kg' : ''}</div></div>
+        <div className="row" style={{ gap: 6 }}>{['easy', 'ok', 'hard'].map(f => <button key={f} className="chip grow tall" style={{ borderColor: FELT_COLOR[f], color: FELT_COLOR[f], fontWeight: 700 }} onClick={() => setFelt(baseOf(ax), f)}>{f}</button>)}
+          <button className="chip grow tall feltskip" onClick={() => setEx(askIdx, x => { x.feltSkip = true; return x; })}>Skip</button></div>
       </div> :
       <div className="nextbar">
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -571,6 +597,17 @@ function App({ pid, onSwitch }) {
         {LIB.filter(l => l.name !== sd.base && (l.name + ' ' + en(l.name)).toLowerCase().includes((ui.q || '').toLowerCase())).slice(0, 8).map(l => <button key={l.name} className="btn" style={{ textAlign: 'left' }} onClick={() => { setEx(ci, x => { x.swap = l.name; return x; }); setUi(u => ({ ...u, sheet: null })); say('Swapped to ' + en(l.name)); }}>{en(l.name)}</button>)}
         <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: null }))}>Cancel</button>
       </div></div>}
+      {ui.sheet === 'ssPick' && (() => { const me = baseOf(e), mine = pairs.find(p => p.includes(me));
+        const opts = [...new Set(w.ex.filter(x => x.kind !== 'check' && baseOf(x) !== me).map(baseOf))];
+        return <div className="sheetbg" onClick={() => setUi(u => ({ ...u, sheet: null }))}><div className="sheet" onClick={ev => ev.stopPropagation()}>
+          <div style={{ fontSize: 20, fontWeight: 700 }}>Superset {en(sd.base)} with</div>
+          <div className="muted" style={{ fontSize: 15 }}>Pick an exercise for another muscle group. Saved for {P.dayTag(w.wn, w.day)} in every week.</div>
+          <div className="col6" style={{ maxHeight: '45vh', overflowY: 'auto' }}>{opts.map(b => { const other = pairs.find(p => p.includes(b)), on = mine && mine.includes(b);
+            return <button key={b} className={'btn' + (on ? ' chip-on' : '')} style={{ textAlign: 'left', ...(on ? { borderColor: '#FFD600', color: '#FFD600' } : {}) }} onClick={() => { setPairs(ps => setPair(ps, me, b)); setUi(u => ({ ...u, sheet: null })); say('Superset: ' + en(me) + ' + ' + en(b)); }}>
+              <div>{en(b)}{on ? ' ✓' : ''}</div>{other && !on && <div className="muted" style={{ fontSize: 13 }}>now with {en(other.find(o => o !== b))}</div>}</button>; })}</div>
+          {mine && <button className="btn" style={{ color: '#FF2B4A' }} onClick={() => { setPairs(ps => setPair(ps, me, null)); setUi(u => ({ ...u, sheet: null })); say('Superset removed'); }}>Remove superset</button>}
+          <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: null }))}>Cancel</button>
+        </div></div>; })()}
       {ui.sheet === 'setmore' && <div className="sheetbg" onClick={() => setUi(u => ({ ...u, sheet: null }))}><div className="sheet" onClick={ev => ev.stopPropagation()}>
         <div style={{ fontSize: 20, fontWeight: 700 }}>Set {ui.setMore + 1}</div>
         <button className="btn" onClick={() => { const k = ui.setMore, was = e.rows[k]?.skipped; setEx(ci, x => { x.rows[k].skipped = !x.rows[k].skipped; x.rows[k].done = false; return x; }); setUi(u => ({ ...u, sheet: null })); say(was ? 'Set ' + (k + 1) + ' restored' : 'Set ' + (k + 1) + ' skipped. Saved in history.'); }}>{e.rows[ui.setMore]?.skipped ? 'Undo skip' : 'Skip this set'}</button>

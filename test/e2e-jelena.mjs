@@ -18,6 +18,8 @@ await page.click('.navb >> text=Profile'); await page.click('.chip >> text=Jelen
 await page.waitForSelector('text=Program not loaded yet'); ok(true, 'Jelena starts with program not loaded');
 await page.fill('input >> nth=0', 'https://script.google.com/macros/s/JELENA/exec'); await page.fill('input >> nth=1', 'jkey');
 await page.click('button.btn-p >> text=Load program'); await page.waitForSelector('text=Reload program from Sheet');
+// supersets off here: this test checks one exercise at a time (supersets: test/e2e-superset.mjs)
+await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_jelena_v1')); s.ss = {}; localStorage.setItem('gym_jelena_v1', JSON.stringify(s)); }); await page.reload(); await page.waitForSelector('text=Reload program from Sheet');
 await page.click('.navb >> text=Home'); await page.waitForSelector('text=Hi, Jelena');
 ok(/DAY A/i.test(await page.locator('.card .disp').first().innerText()), 'home: next is Day A');
 await page.screenshot({ path: 'test/jelena-home.png' });

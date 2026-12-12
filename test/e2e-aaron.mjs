@@ -23,6 +23,8 @@ await page.waitForSelector('text=Program not loaded yet'); ok(true, 'Aaron start
 await page.screenshot({ path: 'test/aaron-setup.png' });
 await page.fill('input >> nth=0', 'https://script.google.com/macros/s/AARON/exec'); await page.fill('input >> nth=1', 'aaronkey');
 await page.click('button.btn-p >> text=Load program'); await page.waitForSelector('text=Reload program from Sheet');
+// supersets off here: this test checks one exercise at a time (supersets: test/e2e-superset.mjs)
+await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_aaron_v1')); s.ss = {}; localStorage.setItem('gym_aaron_v1', JSON.stringify(s)); }); await page.reload(); await page.waitForSelector('text=Reload program from Sheet');
 ok(gets === 1, 'program fetched once');
 await page.click('.navb >> text=Home'); await page.waitForSelector('text=Hi, Aaron');
 ok(/DAY A/i.test(await page.locator('.card .disp').first().innerText()), 'home: next is Day A');

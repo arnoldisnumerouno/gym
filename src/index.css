@@ -113,3 +113,5 @@ textarea.in{min-height:96px;resize:vertical}
 .calmore{display:flex;justify-content:space-between;align-items:center;min-height:36px}
 .calrow{flex-direction:row!important;align-items:center;gap:0;width:100%;box-sizing:border-box}
 .calday{width:84px;flex-shrink:0;font-size:14px;color:#A6A6AB;font-weight:600}
+.ssrow{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 8px;border-radius:10px;background:#262628;border:1px solid #3A3A3D;color:#F2F2F2;font-size:16px;font-weight:600;width:100%}
+.ssrow.sson{border-color:#FFD600}

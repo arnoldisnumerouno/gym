@@ -11,6 +11,8 @@ await page.goto(URL); await page.waitForSelector('text=Open workout');
 await page.click('.navb >> text=Profile'); await page.click('.chip >> text=Aaron');
 await page.fill('input >> nth=0', 'https://script.google.com/macros/s/AARON/exec'); await page.fill('input >> nth=1', 'k');
 await page.click('button.btn-p >> text=Load program'); await page.waitForSelector('text=Reload program from Sheet');
+// supersets off here: this test checks one exercise at a time (supersets: test/e2e-superset.mjs)
+await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_aaron_v1')); s.ss = {}; localStorage.setItem('gym_aaron_v1', JSON.stringify(s)); }); await page.reload(); await page.waitForSelector('text=Reload program from Sheet');
 ok(await page.locator('[aria-label="Ask after each exercise On"].chip-on').count() === 1, 'Aaron: ask after each exercise is On by default');
 const session = async (fn) => { await page.click('.navb >> text=Home'); await page.click('text=Open workout'); if (await page.locator('text=Start workout').count()) await page.click('text=Start workout'); await fn(); await page.click('text=Exercises'); await page.click('text=Finish workout'); };
 // session 1: Day A, leg press 25 kg

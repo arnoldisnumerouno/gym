@@ -45,6 +45,20 @@ export function convertExercise(e, follow = 'Same weight and reps as the right s
   return [mk(n + (extra ? 1 : 0), e.name + ' - RIGHT', e.how), mk(n, e.name + ' - LEFT', follow)];
 }
 
+// Suggested supersets (2026-12-12): never two leg exercises together; Wall Squat stays alone and first on Day B (warms up the knees).
+export const SS_AARON = {
+  A: [['Leg Press', 'Machine Chest Press'], ['Single-Leg Leg Extension', 'Seated Cable Row'], ['Step-Up / Step-Down', 'Dead Bug'], ['Lying Hamstring Curl', 'Forearm Plank']],
+  B: [['Single-Leg Leg Extension', 'Lat Pulldown'], ['Split Squat', 'Incline Machine Chest Press'], ['Seated Leg Curl', 'Single-Arm Machine Row'], ['Hip Abduction Machine', 'Machine Shoulder Press']],
+  C: [['Machine Biceps Curl', 'Cable Triceps Pushdown (rope)'], ['Cable Rope Hammer Curl', 'Overhead Cable Triceps Extension'], ['Cable Wrist Curl', 'Cable Reverse Wrist Curl'], ['EZ Bar Reverse Curl', 'Bird Dog'], ["Farmer's Hold", 'Side Plank (from knees)']],
+};
+// Jelena: heavy main lifts (Hip Thrust Day A pairs only with light Face Pull, RDL alone) keep full rest.
+export const SS_JELENA = {
+  A: [['Hip Thrust (machine)', 'Face Pull'], ['Leg Press', 'Lat Pulldown'], ['Machine Chest Press', 'Hip Abduction Machine']],
+  B: [['Bulgarian Split Squat', 'Seated Cable Row'], ['Cable Kickback', 'Machine Shoulder Press'], ['Hip Adduction Machine', 'Sit-Up']],
+  C: [['Hip Thrust (machine) light', 'Low Row'], ['Seated Leg Curl', 'Dumbbell Biceps Curl'], ['Hip Abduction Machine', 'Triceps Pushdown']],
+  D: [['Glute Bridge (pause)', 'Y Raise (bent over)'], ['Cable Kickback', 'Hammer Curl'], ['Cable Hip Abduction', 'Overhead Cable Triceps Extension']],
+};
+
 export function makeAaron(prog) {
   const c = hasDayC(prog), L4 = n => letters(n, c);
   const weeks = (prog?.weeks || []).map(W => L4(W.n).map(L => {
@@ -55,7 +69,7 @@ export function makeAaron(prog) {
   }));
   const label = (n, d) => { const L = L4(n), k = L.slice(0, d).filter(x => x === L[d]).length; return 'Day ' + L[d] + (k ? ' · 2nd' : ''); };
   return {
-    id: 'aaron', name: 'Aaron', key: 'gym_aaron_v1', ready: weeks.length > 0, results: false, tab: 'Program',
+    id: 'aaron', name: 'Aaron', key: 'gym_aaron_v1', ssDefault: SS_AARON, ready: weeks.length > 0, results: false, tab: 'Program',
     weeks, weekNames: (prog?.weeks || []).map(W => W.label), nWeeks: weeks.length, nDays: c ? 4 : 3, offsets: c ? [0, 1, 3, 5] : [0, 2, 4], layout: c ? 4 : 3,
     title: 'Block 1', subtitle: prog?.title || 'Block 1', minutes: c ? '55-75' : '~55',
     weekName: n => 'Week ' + n, dayName: label, dayTag: (n, d) => 'Day ' + L4(n)[d],
@@ -103,7 +117,7 @@ export function makeJelena(prog) {
     return { letter: L, rows };
   }));
   return {
-    id: 'jelena', name: 'Jelena', key: 'gym_jelena_v1', ready: weeks.length > 0, results: false, tab: 'Program',
+    id: 'jelena', name: 'Jelena', key: 'gym_jelena_v1', ssDefault: SS_JELENA, ready: weeks.length > 0, results: false, tab: 'Program',
     weeks, weekNames: (prog?.weeks || []).map(W => W.label), nWeeks: weeks.length, nDays: 4, offsets: [0, 1, 3, 5],
     title: 'Ciklus 1', subtitle: prog?.title || 'Ciklus 1', minutes: '60-75',
     weekName: n => 'Week ' + n, dayName: (n, d) => 'Day ' + L3[d], dayTag: (n, d) => 'Day ' + L3[d],
