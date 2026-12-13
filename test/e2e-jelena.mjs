@@ -40,7 +40,7 @@ const rdl = posted && posted.rows.find(r => r.name === 'Romanian Deadlift (dumbb
 ok(rdl && rdl.weight === 8 && rdl.done === true, 'RDL row ' + JSON.stringify(rdl));
 ok(posted && posted.rows.some(r => r.name === 'Bulgarian Split Squat'), 'Bulgarian sent as one row');
 await page.click('.navb >> text=Profile'); await page.click('.chip >> text=Arnold'); await page.waitForTimeout(300);
-const strip = t => { const o = JSON.parse(t); delete o.view; return JSON.stringify(o); };
+const strip = t => { const o = JSON.parse(t); delete o.view; delete o.monday; return JSON.stringify(o); }; // monday: one-time schedule check flag
 ok(strip(await page.evaluate(() => localStorage.getItem('gym_v1'))) === strip(arnoldBefore), 'Arnold data unchanged');
 ok(!errs.length, 'no page errors ' + errs.join(' | '));
 await browser.close(); console.log(fails ? fails + ' FAILED' : 'all ok'); process.exit(fails ? 1 : 0);

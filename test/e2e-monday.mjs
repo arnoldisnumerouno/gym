@@ -1,0 +1,38 @@
+// Plans always sit on Mon/Tue/Thu/Sat. A phone whose plan started on a Sunday (Jelena) is moved once; reload buttons show they are working.
+import fs from 'fs';
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+const URL = 'http://localhost:4173/gym/', PROG = JSON.parse(fs.readFileSync('test/jelena-program.json'));
+let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const add = (t, n) => { const [y, m, d] = t.split('-').map(Number); const x = new Date(y, m - 1, d + n); return iso(x); };
+const dow = t => { const [y, m, d] = t.split('-').map(Number); return new Date(y, m - 1, d).getDay(); };
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
+const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
+await ctx.route('https://script.google.com/**', async r => { await new Promise(f => setTimeout(f, 700)); r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, program: PROG }) }); });
+await page.goto(URL); await page.waitForSelector('text=Open workout');
+await page.click('.navb >> text=Profile'); await page.click('.chip >> text=Jelena');
+await page.fill('input >> nth=0', 'https://script.google.com/macros/s/JELENA/exec'); await page.fill('input >> nth=1', 'jkey');
+await page.click('button.btn-p >> text=Load program');
+ok(await page.locator('button.btn-p >> text=Loading from Sheet…').count() === 1, 'Load program shows "Loading from Sheet…" while waiting');
+await page.waitForSelector('text=Reload program from Sheet');
+let st = await page.evaluate(() => JSON.parse(localStorage.getItem('gym_jelena_v1')));
+ok(dow(st.sched['1_0']) === 1 && dow(st.sched['1_1']) === 2 && dow(st.sched['1_2']) === 4 && dow(st.sched['1_3']) === 6, 'fresh plan: Day A Mon, D Tue, B Thu, C Sat (' + st.sched['1_0'] + ')');
+// old phone: plan started on a Sunday 3 weeks ago, week 1 done
+const today = iso(new Date()), sun = add(today, -((new Date().getDay() + 7) % 7) - 7), off = [0, 1, 3, 5];
+st.sched = {}; for (let w = 1; w <= 6; w++) for (let d = 0; d < 4; d++) st.sched[w + '_' + d] = add(sun, (w - 1) * 7 + off[d]);
+st.done = { '1_0': 'skip', '1_1': 1, '1_2': 1, '1_3': 1 }; delete st.monday;
+await page.evaluate(s => localStorage.setItem('gym_jelena_v1', JSON.stringify(s)), st); await page.reload(); await page.waitForTimeout(800);
+st = await page.evaluate(() => JSON.parse(localStorage.getItem('gym_jelena_v1')));
+const mon = add(sun, 8);
+ok(st.sched['2_0'] === mon && dow(st.sched['2_0']) === 1, 'week 2 Day A moved to Monday ' + mon);
+ok(st.sched['2_1'] === add(mon, 1) && st.sched['2_2'] === add(mon, 3) && st.sched['2_3'] === add(mon, 5), 'week 2 Day D Tue, B Thu, C Sat');
+ok(st.sched['1_1'] === add(sun, 1), 'done days keep their dates');
+// the fix runs once: a later move stays
+st.sched['3_0'] = add(st.sched['3_0'], 1); await page.evaluate(s => localStorage.setItem('gym_jelena_v1', JSON.stringify(s)), st); await page.reload(); await page.waitForTimeout(500);
+ok((await page.evaluate(() => JSON.parse(localStorage.getItem('gym_jelena_v1')))).sched['3_0'] === st.sched['3_0'], 'a day moved by hand afterwards stays moved');
+// reload app button
+await page.click('.navb >> text=Profile'); await page.click('text=Reload app');
+await page.waitForSelector('text=App reloaded ✓', { timeout: 15000 }).then(() => ok(true, 'toast "App reloaded ✓" after reload'), () => ok(false, 'toast "App reloaded ✓" after reload'));
+ok(!errs.length, 'no page errors ' + errs.join(' | '));
+await browser.close(); process.exitCode = fails ? 1 : 0; console.log(fails ? fails + ' FAILS' : 'all ok');

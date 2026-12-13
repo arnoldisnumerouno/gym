@@ -22,6 +22,15 @@ function fixDays(s, P) {
   const start = (s.sched || {})[dayKey(1, 0)];
   return { ...s, offs, ...(start ? { sched: buildSched(P, start) } : {}) };
 }
+// Plans started on a day that is not Monday (Jelena loaded hers on a Sunday): open days move to the Monday grid, done days keep their dates. Runs once.
+function anchorMonday(s, P) {
+  if (s.monday) return s;
+  const start = (s.sched || {})[dayKey(1, 0)];
+  if (!start || fromIso(start).getDay() === 1) return { ...s, monday: 1 };
+  const fresh = buildSched(P, start), sched = { ...s.sched };
+  Object.keys(fresh).forEach(k => { if (!s.done?.[k]) sched[k] = fresh[k]; });
+  return { ...s, sched, monday: 1 };
+}
 // Renamed exercises: move saved history and an open workout to the new names, so "last time" stays.
 function renameOld(s) {
   Object.entries(RENAMED).forEach(([o, n]) => {
@@ -47,7 +56,7 @@ function fitProgram(s, P) {
 function load(P) {
   try {
     const s = JSON.parse(localStorage.getItem(P.key));
-    if (s && s.v === 1) { renameOld(s); if (SS_RENAMED[P.id]) s.ss = renamePairs(s.ss, SS_RENAMED[P.id]); const b = blank(P); return fitProgram(fixDays(migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout, offs: s.offs }, P, buildSched), P), P); }
+    if (s && s.v === 1) { renameOld(s); if (SS_RENAMED[P.id]) s.ss = renamePairs(s.ss, SS_RENAMED[P.id]); const b = blank(P); return fitProgram(anchorMonday(fixDays(migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout, offs: s.offs }, P, buildSched), P), P), P); }
   } catch { /* fresh start */ }
   return blank(P);
 }
@@ -64,7 +73,9 @@ const fromIso = t => { const [y, m, d] = t.split('-').map(Number); return new Da
 const addDays = (t, n) => { const d = fromIso(t); d.setDate(d.getDate() + n); return iso(d); };
 const dayDiff = (a, b) => Math.round((fromIso(b) - fromIso(a)) / 86400000);
 const niceDate = t => { const d = fromIso(t); return DOW[d.getDay()].slice(0, 3) + ' ' + d.getDate() + '.' + (d.getMonth() + 1) + '.'; };
-function buildSched(P, start) { // P.nDays a week, every other day (+0, +2, +4, ...), next week starts 7 days later
+const toMonday = t => addDays(t, (8 - fromIso(t).getDay()) % 7); // same day if Monday, else the next Monday
+function buildSched(P, start) { // P.nDays a week on P.offsets from Monday, next week starts 7 days later
+  start = toMonday(start);
   const out = {}; allKeys(P).forEach((k, i) => { const wk = Math.floor(i / P.nDays), d = i % P.nDays; out[k] = addDays(start, wk * 7 + P.offsets[d]); }); return out;
 }
 
@@ -131,7 +142,8 @@ function App({ pid, onSwitch }) {
   // Reload: save, ask the service worker for a new version and wait until it is active (max 8 s), then reload the page.
   const reloadApp = async () => {
     try { localStorage.setItem(P.key, JSON.stringify(s)); } catch { /* storage full */ }
-    say('Loading the newest version…');
+    setUi(u => ({ ...u, busy: 'app' })); say('Loading the newest version…');
+    try { sessionStorage.setItem('gym_reloaded', '1'); } catch { /* private mode */ }
     try {
       const reg = await navigator.serviceWorker?.getRegistration();
       if (reg) { await reg.update(); const sw = reg.installing || reg.waiting; if (sw) await new Promise(r => { sw.addEventListener('statechange', () => { if (sw.state === 'activated') r(); }); setTimeout(r, 8000); }); }
@@ -141,6 +153,7 @@ function App({ pid, onSwitch }) {
 
   useEffect(() => { try { localStorage.setItem(P.key, JSON.stringify(s)); } catch { /* storage full */ } }, [s]); // eslint-disable-line
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t); }, []);
+  useEffect(() => { try { if (sessionStorage.getItem('gym_reloaded')) { sessionStorage.removeItem('gym_reloaded'); say('App reloaded ✓', true); } } catch { /* private mode */ } }, []); // eslint-disable-line
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2800); return () => clearTimeout(t); }, [toast]);
 
   const beep = () => {
@@ -834,7 +847,7 @@ function App({ pid, onSwitch }) {
           <label className="col6"><span className="muted" style={{ fontSize: 14 }}>Apps Script web app URL</span><input className="in" value={st.url} placeholder="https://script.google.com/macros/s/…/exec" onChange={ev => set({ settings: { ...st, url: ev.target.value.trim() } })} /></label>
           <label className="col6"><span className="muted" style={{ fontSize: 14 }}>Key (token)</span><input className="in" value={st.token} onChange={ev => set({ settings: { ...st, token: ev.target.value.trim() } })} /></label>
           <button className="btn" onClick={() => postToSheet(st, { cell: 'PING', rows: [] }).then(() => say('Connection works ✓', true), er => say('Not working: ' + er.message))}>Test connection</button>
-          {pid !== 'arnold' && <button className="btn btn-p" onClick={() => fetchProgram(st).then(prog => { set(p => { const np = makePerson(pid, prog), fresh = !p.wk.ex.length || !p.prog; const m = migrateAaron(p, np, buildSched); const drafts = Object.fromEntries(Object.entries(m.drafts || {}).filter(([, w]) => touched(w))); return { ...m, prog, drafts, view: 'profile', ...(fresh ? { wk: makeWorkout(1, 0, p.log, np.weeks), wn: 1, day: 0, sched: buildSched(np, iso(new Date())) } : !touched(m.wk) ? { wk: makeWorkout(m.wk.wn, m.wk.day, p.log, np.weeks) } : {}) }; }); say('Program loaded: ' + (prog.weeks || []).length + ' weeks ✓', true); }, er => say('Not loaded: ' + er.message))}>{P.ready ? 'Reload program from Sheet' : 'Load program'}</button>}
+          {pid !== 'arnold' && <button className="btn btn-p" disabled={ui.busy === 'prog'} style={ui.busy === 'prog' ? { opacity: 0.6 } : {}} onClick={() => { setUi(u => ({ ...u, busy: 'prog' })); fetchProgram(st).finally(() => setUi(u => ({ ...u, busy: null }))).then(prog => { set(p => { const np = makePerson(pid, prog), fresh = !p.wk.ex.length || !p.prog; const m = migrateAaron(p, np, buildSched); const drafts = Object.fromEntries(Object.entries(m.drafts || {}).filter(([, w]) => touched(w))); return { ...m, prog, drafts, view: 'profile', ...(fresh ? { wk: makeWorkout(1, 0, p.log, np.weeks), wn: 1, day: 0, sched: buildSched(np, iso(new Date())) } : !touched(m.wk) ? { wk: makeWorkout(m.wk.wn, m.wk.day, p.log, np.weeks) } : {}) }; }); say('Program loaded: ' + (prog.weeks || []).length + ' weeks ✓', true); }, er => say('Not loaded: ' + er.message)); }}>{ui.busy === 'prog' ? 'Loading from Sheet…' : P.ready ? 'Reload program from Sheet' : 'Load program'}</button>}
           <div className="muted" style={{ fontSize: 14 }}>Saved on this phone only.</div>
         </div>
         <div className="card col">
@@ -855,7 +868,7 @@ function App({ pid, onSwitch }) {
         <div className="card col6">
           <div className="lbl">App</div>
           <div className="muted" style={{ fontSize: 14 }}>Loads the newest version of the app. Your workouts and an open workout stay saved.</div>
-          <button className="btn btn-o" onClick={reloadApp}>Reload app</button>
+          <button className="btn btn-o" disabled={ui.busy === 'app'} style={ui.busy === 'app' ? { opacity: 0.6 } : {}} onClick={reloadApp}>{ui.busy === 'app' ? 'Reloading…' : 'Reload app'}</button>
         </div>
       </div>
       <Nav />
