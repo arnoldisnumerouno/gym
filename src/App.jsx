@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ARNOLD, PEOPLE, makePerson, KEYS, aaronBody, migrateAaron } from './programs.js';
+import { ARNOLD, PEOPLE, makePerson, KEYS, aaronBody, migrateAaron, SS_RENAMED, renamePairs } from './programs.js';
 import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED, warmShown, baseOf, dayTpl, ssGroup, ssAfterTick, ssRest, setPair, listOrder } from './logic.js';
 
 const RES_NEXT = { DA: 'NE', NE: 'POVECAO', POVECAO: 'DA' };
@@ -47,7 +47,7 @@ function fitProgram(s, P) {
 function load(P) {
   try {
     const s = JSON.parse(localStorage.getItem(P.key));
-    if (s && s.v === 1) { renameOld(s); const b = blank(P); return fitProgram(fixDays(migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout, offs: s.offs }, P, buildSched), P), P); }
+    if (s && s.v === 1) { renameOld(s); if (SS_RENAMED[P.id]) s.ss = renamePairs(s.ss, SS_RENAMED[P.id]); const b = blank(P); return fitProgram(fixDays(migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout, offs: s.offs }, P, buildSched), P), P); }
   } catch { /* fresh start */ }
   return blank(P);
 }

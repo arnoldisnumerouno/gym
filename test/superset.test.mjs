@@ -1,6 +1,6 @@
 // Supersets: round flow (no rest inside a round, rest after), sides, pairs editing, list order, default pairs exist in the real Sheets.
 import { makeWorkout, ssAfterTick, ssGroup, ssRest, setPair, listOrder, baseOf, WEEKS } from '../src/logic.js';
-import { SS_AARON, SS_JELENA } from '../src/programs.js';
+import { SS_AARON, SS_JELENA, SS_RENAMED, renamePairs } from '../src/programs.js';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const x = (name, n, rest = 60, side) => ({ name: side ? name + ' - ' + side : name, kind: 'kg', rest, rows: Array.from({ length: n }, () => ({ done: false })), meta: { base: name } });
 // A1 = Leg Press 2 sets, A2 = Chest Press 3 sets, other exercise between them
@@ -40,15 +40,15 @@ ok(JSON.stringify(listOrder(ex3, p3)) === '[0,1,2]', 'sides stay together');
 const w = makeWorkout(1, 1); const bs = [...new Set(w.ex.filter(q => q.kind !== 'check').map(baseOf))];
 ok(ssGroup(w.ex, [[bs[0], bs[1]]], w.ex.findIndex(q => baseOf(q) === bs[1])) !== null, 'Arnold Dan 2 pair builds a group (' + bs[0] + ' + ' + bs[1] + ')');
 ok(WEEKS.length === 5, 'Arnold program loaded');
-// default pairs: every name is in that day of the real Sheets (week 1, read 2026-12-12)
+// default pairs: every name is in that day of the real Sheets (Aaron week 1, read 2026-12-12; Jelena week 2, read 2026-12-13)
 const REAL = {
   aaron: { A: ['Leg Press', 'Single-Leg Leg Extension', 'Step-Up / Step-Down', 'Glute Bridge (bodyweight)', 'Machine Chest Press', 'Seated Cable Row', 'Lying Hamstring Curl', 'Seated Calf Raise', 'Dead Bug', 'Forearm Plank'],
     B: ['Wall Squat', 'Single-Leg Leg Extension', 'Split Squat', 'Hip Abduction Machine', 'Seated Leg Curl', 'Lat Pulldown', 'Incline Machine Chest Press', 'Single-Arm Machine Row', 'Machine Shoulder Press', 'Pallof Press'],
     C: ['Machine Biceps Curl', 'Cable Triceps Pushdown (rope)', 'Cable Rope Hammer Curl', 'Overhead Cable Triceps Extension', 'Cable Wrist Curl', 'Cable Reverse Wrist Curl', 'EZ Bar Reverse Curl', "Farmer's Hold", 'Bird Dog', 'Side Plank (from knees)'] },
   jelena: { A: ['Hip Thrust (machine)', 'Leg Press', 'Lat Pulldown', 'Machine Chest Press', 'Hip Abduction Machine', 'Face Pull', 'Dead Bug', 'Forearm Plank'],
     B: ['Bulgarian Split Squat', 'Romanian Deadlift (dumbbells)', 'Cable Kickback', 'Seated Cable Row', 'Machine Shoulder Press', 'Hip Adduction Machine', 'Sit-Up', 'Russian Twist'],
-    C: ['Hip Thrust (machine) light', 'Seated Leg Curl', 'Hip Abduction Machine', 'Low Row', 'Dumbbell Biceps Curl', 'Triceps Pushdown', 'Leg Raise (machine)', 'Forearm Plank'],
-    D: ['Glute Bridge (pause)', 'Cable Kickback', 'Cable Hip Abduction', 'Y Raise (bent over)', 'Hammer Curl', 'Overhead Cable Triceps Extension', 'Side Plank', 'Pallof Press'] } };
+    C: ['Smith Machine Squat', 'Seated Leg Curl', 'Hip Abduction Machine', 'Low Row', 'Dumbbell Biceps Curl', 'Triceps Pushdown', 'Leg Raise (machine)', 'Forearm Plank'],
+    D: ['Standing Calf Raise', 'Cable Kickback', 'Cable Hip Abduction', 'Y Raise (bent over)', 'Hammer Curl', 'Overhead Cable Triceps Extension', 'Side Plank', 'Pallof Press'] } };
 for (const [who, SS] of [['aaron', SS_AARON], ['jelena', SS_JELENA]]) for (const [L, list] of Object.entries(SS)) {
   const all = list.flat(); ok(all.every(n => REAL[who][L].includes(n)), who + ' Day ' + L + ': every paired exercise is in the Sheet');
   ok(new Set(all).size === all.length, who + ' Day ' + L + ': no exercise in two pairs');
@@ -57,4 +57,7 @@ for (const [who, SS] of [['aaron', SS_AARON], ['jelena', SS_JELENA]]) for (const
 const LEGS = /leg press|leg extension|step-up|split squat|wall squat|hamstring|leg curl|calf/i;
 ok(Object.values(SS_AARON).flat().every(p => !(LEGS.test(p[0]) && LEGS.test(p[1]))), 'Aaron: no pair with two leg exercises');
 ok(!Object.values(SS_AARON.B).flat().includes('Wall Squat'), 'Aaron: Wall Squat stays alone');
+// saved Jelena pairs follow the swapped exercises
+const moved = renamePairs({ C: [['Hip Thrust (machine) light', 'Low Row']], D: [['Glute Bridge (pause)', 'Y Raise (bent over)'], ['Cable Kickback', 'Hammer Curl']] }, SS_RENAMED.jelena);
+ok(JSON.stringify(moved.C) === JSON.stringify(SS_JELENA.C.slice(0, 1)) && JSON.stringify(moved.D) === JSON.stringify(SS_JELENA.D.slice(0, 2)), 'Jelena saved pairs renamed to Smith squat and calf raise');
 process.exitCode = fails ? 1 : 0; console.log(fails ? fails + ' FAILED' : 'all ok');

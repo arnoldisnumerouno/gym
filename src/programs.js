@@ -55,9 +55,13 @@ export const SS_AARON = {
 export const SS_JELENA = {
   A: [['Hip Thrust (machine)', 'Face Pull'], ['Leg Press', 'Lat Pulldown'], ['Machine Chest Press', 'Hip Abduction Machine']],
   B: [['Bulgarian Split Squat', 'Seated Cable Row'], ['Cable Kickback', 'Machine Shoulder Press'], ['Hip Adduction Machine', 'Sit-Up']],
-  C: [['Hip Thrust (machine) light', 'Low Row'], ['Seated Leg Curl', 'Dumbbell Biceps Curl'], ['Hip Abduction Machine', 'Triceps Pushdown']],
-  D: [['Glute Bridge (pause)', 'Y Raise (bent over)'], ['Cable Kickback', 'Hammer Curl'], ['Cable Hip Abduction', 'Overhead Cable Triceps Extension']],
+  C: [['Smith Machine Squat', 'Low Row'], ['Seated Leg Curl', 'Dumbbell Biceps Curl'], ['Hip Abduction Machine', 'Triceps Pushdown']],
+  D: [['Standing Calf Raise', 'Y Raise (bent over)'], ['Cable Kickback', 'Hammer Curl'], ['Cable Hip Abduction', 'Overhead Cable Triceps Extension']],
 };
+
+// Exercises swapped in a Sheet: saved superset pairs on the phone follow the new name (Jelena 2026-12-13, weeks 2-6).
+export const SS_RENAMED = { jelena: { 'Hip Thrust (machine) light': 'Smith Machine Squat', 'Glute Bridge (pause)': 'Standing Calf Raise' } };
+export const renamePairs = (ss, map) => Object.fromEntries(Object.entries(ss || {}).map(([k, list]) => [k, (list || []).map(p => p.map(b => (map || {})[b] || b))]));
 
 export function makeAaron(prog) {
   const c = hasDayC(prog), L4 = n => letters(n, c);
