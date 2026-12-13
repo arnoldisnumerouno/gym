@@ -54,6 +54,15 @@ ok(st.sched['3_0'] === add(nm, 7), 'photo case: week 3 a week later');
 await page.click('.navb >> text=Home'); await page.waitForTimeout(300);
 const lbl2 = await page.locator('.card .lbl').first().innerText();
 ok(!/today/i.test(lbl2) && /week 2/i.test(lbl2), 'photo case home: ' + lbl2);
+// her phone after 8efd478 (photo 18:02): week 1 closed, flags set, but week 2 Day A on Mon 21.12. -> back to Mon 14.12.
+st = await page.evaluate(() => JSON.parse(localStorage.getItem('gym_jelena_v1')));
+for (let w = 2; w <= 6; w++) for (let d = 0; d < 4; d++) st.sched[w + '_' + d] = add('2026-12-21', (w - 2) * 7 + off[d]);
+st.monday = 1; st.w1closed = 1; delete st.w2fix;
+await page.evaluate(s => localStorage.setItem('gym_jelena_v1', JSON.stringify(s)), st); await page.reload(); await page.waitForTimeout(800);
+st = await page.evaluate(() => JSON.parse(localStorage.getItem('gym_jelena_v1')));
+ok(st.sched['2_0'] === '2026-12-14' && st.sched['2_1'] === '2026-12-15' && st.sched['2_2'] === '2026-12-17' && st.sched['2_3'] === '2026-12-19' && st.sched['3_0'] === '2026-12-21', 'photo 18:02: week 2 back to Mon 14 / Tue 15 / Thu 17 / Sat 19, week 3 Mon 21');
+st.sched['2_0'] = '2026-12-15'; await page.evaluate(s => localStorage.setItem('gym_jelena_v1', JSON.stringify(s)), st); await page.reload(); await page.waitForTimeout(500);
+ok((await page.evaluate(() => JSON.parse(localStorage.getItem('gym_jelena_v1')))).sched['2_0'] === '2026-12-15', 'runs once: a later move stays');
 // reload app button
 await page.click('.navb >> text=Profile'); await page.click('text=Reload app');
 await page.waitForSelector('text=App reloaded ✓', { timeout: 15000 }).then(() => ok(true, 'toast "App reloaded ✓" after reload'), () => ok(false, 'toast "App reloaded ✓" after reload'));

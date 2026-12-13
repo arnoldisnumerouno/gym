@@ -33,6 +33,15 @@ function anchorMonday(s, P) {
   open.forEach(k => { const [w, d] = parse(k); sched[k] = addDays(base, (w - w0) * 7 + P.offsets[d]); });
   return { ...s, sched, monday: 1 };
 }
+// Jelena 2026-12-13: the first fix put week 2 on Mon 21.12. Her open days go back to week 2 starting Mon 14.12. Runs once.
+function jelenaWeek2(s, P) {
+  if (P.id !== 'jelena' || s.w2fix) return s;
+  const sched = { ...(s.sched || {}) }, open = allKeys(P).filter(k => !s.done?.[k]);
+  if (!s.history?.length || !open.length) return { ...s, w2fix: 1 };
+  const w0 = Math.min(...open.map(k => +k.split('_')[0]));
+  open.forEach(k => { const [w, d] = k.split('_').map(Number); sched[k] = addDays('2026-12-14', (w - w0) * 7 + P.offsets[d]); });
+  return { ...s, sched, w2fix: 1 };
+}
 // Jelena 2026-12-13: week 1 is closed (every day done or skipped), she starts week 2 Day A. Runs once.
 function closeWeek1(s, P) {
   if (P.id !== 'jelena' || s.w1closed) return s;
@@ -67,7 +76,7 @@ function fitProgram(s, P) {
 function load(P) {
   try {
     const s = JSON.parse(localStorage.getItem(P.key));
-    if (s && s.v === 1) { renameOld(s); if (SS_RENAMED[P.id]) s.ss = renamePairs(s.ss, SS_RENAMED[P.id]); const b = blank(P); return fitProgram(anchorMonday(closeWeek1(fixDays(migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout, offs: s.offs }, P, buildSched), P), P), P), P); }
+    if (s && s.v === 1) { renameOld(s); if (SS_RENAMED[P.id]) s.ss = renamePairs(s.ss, SS_RENAMED[P.id]); const b = blank(P); return fitProgram(jelenaWeek2(anchorMonday(closeWeek1(fixDays(migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout, offs: s.offs }, P, buildSched), P), P), P), P), P); }
   } catch { /* fresh start */ }
   return blank(P);
 }
