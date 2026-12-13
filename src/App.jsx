@@ -31,6 +31,15 @@ function anchorMonday(s, P) {
   Object.keys(fresh).forEach(k => { if (!s.done?.[k]) sched[k] = fresh[k]; });
   return { ...s, sched, monday: 1 };
 }
+// Jelena 2026-12-13: week 1 is closed (every day done or skipped), she starts week 2 Day A. Runs once.
+function closeWeek1(s, P) {
+  if (P.id !== 'jelena' || s.w1closed) return s;
+  if (!s.history?.length) return { ...s, w1closed: 1 }; // a new phone starts at week 1 as usual
+  const done = { ...s.done }, drafts = { ...s.drafts };
+  for (let d = 0; d < P.nDays; d++) { const k = dayKey(1, d); if (!done[k]) done[k] = 'skip'; delete drafts[k]; }
+  const move = P.ready && P.weeks?.[1] && s.wk?.wn === 1 && !s.wk.startedAt;
+  return { ...s, done, drafts, w1closed: 1, ...(move ? { wk: makeWorkout(2, 0, s.log || {}, P.weeks), wn: 2, day: 0 } : {}) };
+}
 // Renamed exercises: move saved history and an open workout to the new names, so "last time" stays.
 function renameOld(s) {
   Object.entries(RENAMED).forEach(([o, n]) => {
@@ -56,7 +65,7 @@ function fitProgram(s, P) {
 function load(P) {
   try {
     const s = JSON.parse(localStorage.getItem(P.key));
-    if (s && s.v === 1) { renameOld(s); if (SS_RENAMED[P.id]) s.ss = renamePairs(s.ss, SS_RENAMED[P.id]); const b = blank(P); return fitProgram(anchorMonday(fixDays(migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout, offs: s.offs }, P, buildSched), P), P), P); }
+    if (s && s.v === 1) { renameOld(s); if (SS_RENAMED[P.id]) s.ss = renamePairs(s.ss, SS_RENAMED[P.id]); const b = blank(P); return fitProgram(anchorMonday(closeWeek1(fixDays(migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout, offs: s.offs }, P, buildSched), P), P), P), P); }
   } catch { /* fresh start */ }
   return blank(P);
 }

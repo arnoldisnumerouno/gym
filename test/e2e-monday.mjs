@@ -31,6 +31,16 @@ ok(st.sched['1_1'] === add(sun, 1), 'done days keep their dates');
 // the fix runs once: a later move stays
 st.sched['3_0'] = add(st.sched['3_0'], 1); await page.evaluate(s => localStorage.setItem('gym_jelena_v1', JSON.stringify(s)), st); await page.reload(); await page.waitForTimeout(500);
 ok((await page.evaluate(() => JSON.parse(localStorage.getItem('gym_jelena_v1')))).sched['3_0'] === st.sched['3_0'], 'a day moved by hand afterwards stays moved');
+// Jelena: week 1 with Day A still open and her workout on week 1 Day A -> whole week closed, she is on week 2 Day A on Monday
+st = await page.evaluate(() => JSON.parse(localStorage.getItem('gym_jelena_v1')));
+st.done = { '1_1': true, '1_2': true }; delete st.w1closed; st.history = [{ ts: Date.now() - 864e5, key: '1_1', name: 'Week 1 · Day D', date: 'x', synced: true }]; st.wk.wn = 1; st.wk.day = 0; delete st.wk.startedAt;
+await page.evaluate(s => localStorage.setItem('gym_jelena_v1', JSON.stringify(s)), st); await page.reload(); await page.waitForTimeout(800);
+st = await page.evaluate(() => JSON.parse(localStorage.getItem('gym_jelena_v1')));
+ok(['1_0', '1_1', '1_2', '1_3'].every(k => st.done[k]) && st.done['1_1'] === true && st.done['1_0'] === 'skip', 'week 1 closed: open days skipped, done days stay done');
+ok(st.wk.wn === 2 && st.wk.day === 0 && st.wn === 2, 'workout moved to week 2 Day A');
+await page.click('.navb >> text=Home'); await page.waitForTimeout(300);
+const lbl = await page.locator('.card .lbl').first().innerText();
+ok(/Mon 14\.12\./i.test(lbl) && /week 2/i.test(lbl), 'home: next is Mon 14.12. week 2 (' + lbl + ')');
 // reload app button
 await page.click('.navb >> text=Profile'); await page.click('text=Reload app');
 await page.waitForSelector('text=App reloaded ✓', { timeout: 15000 }).then(() => ok(true, 'toast "App reloaded ✓" after reload'), () => ok(false, 'toast "App reloaded ✓" after reload'));
