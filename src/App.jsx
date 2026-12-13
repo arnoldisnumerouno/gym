@@ -22,13 +22,15 @@ function fixDays(s, P) {
   const start = (s.sched || {})[dayKey(1, 0)];
   return { ...s, offs, ...(start ? { sched: buildSched(P, start) } : {}) };
 }
-// Plans started on a day that is not Monday (Jelena loaded hers on a Sunday): open days move to the Monday grid, done days keep their dates. Runs once.
+// Open days that are off the Mon/Tue/Thu/Sat grid (Jelena's plan started on a Sunday and Day A was moved to Sunday 13.12):
+// open days are planned again from the next Monday (today if Monday), first open week there, the rest a week apart. Done days keep their dates. Runs once.
 function anchorMonday(s, P) {
   if (s.monday) return s;
-  const start = (s.sched || {})[dayKey(1, 0)];
-  if (!start || fromIso(start).getDay() === 1) return { ...s, monday: 1 };
-  const fresh = buildSched(P, start), sched = { ...s.sched };
-  Object.keys(fresh).forEach(k => { if (!s.done?.[k]) sched[k] = fresh[k]; });
+  const sched = { ...(s.sched || {}) }, open = allKeys(P).filter(k => !s.done?.[k] && sched[k]);
+  const want = d => (1 + P.offsets[d]) % 7, parse = k => k.split('_').map(Number);
+  if (!open.some(k => fromIso(sched[k]).getDay() !== want(parse(k)[1]))) return { ...s, monday: 1 };
+  const base = toMonday(iso(new Date())), w0 = Math.min(...open.map(k => parse(k)[0]));
+  open.forEach(k => { const [w, d] = parse(k); sched[k] = addDays(base, (w - w0) * 7 + P.offsets[d]); });
   return { ...s, sched, monday: 1 };
 }
 // Jelena 2026-12-13: week 1 is closed (every day done or skipped), she starts week 2 Day A. Runs once.

@@ -24,7 +24,7 @@ st.sched = {}; for (let w = 1; w <= 6; w++) for (let d = 0; d < 4; d++) st.sched
 st.done = { '1_0': 'skip', '1_1': 1, '1_2': 1, '1_3': 1 }; delete st.monday;
 await page.evaluate(s => localStorage.setItem('gym_jelena_v1', JSON.stringify(s)), st); await page.reload(); await page.waitForTimeout(800);
 st = await page.evaluate(() => JSON.parse(localStorage.getItem('gym_jelena_v1')));
-const mon = add(sun, 8);
+const mon = add(today, (8 - new Date().getDay()) % 7); // next Monday (today if Monday)
 ok(st.sched['2_0'] === mon && dow(st.sched['2_0']) === 1, 'week 2 Day A moved to Monday ' + mon);
 ok(st.sched['2_1'] === add(mon, 1) && st.sched['2_2'] === add(mon, 3) && st.sched['2_3'] === add(mon, 5), 'week 2 Day D Tue, B Thu, C Sat');
 ok(st.sched['1_1'] === add(sun, 1), 'done days keep their dates');
@@ -41,6 +41,19 @@ ok(st.wk.wn === 2 && st.wk.day === 0 && st.wn === 2, 'workout moved to week 2 Da
 await page.click('.navb >> text=Home'); await page.waitForTimeout(300);
 const lbl = await page.locator('.card .lbl').first().innerText();
 ok(/Mon 14\.12\./i.test(lbl) && /week 2/i.test(lbl), 'home: next is Mon 14.12. week 2 (' + lbl + ')');
+// her real phone (photo 13.12): week 1 Day A moved to today (Sunday), B/C/D done, app shows week 1 Day A today
+st = await page.evaluate(() => JSON.parse(localStorage.getItem('gym_jelena_v1')));
+st.sched = {}; for (let w = 1; w <= 6; w++) for (let d = 0; d < 4; d++) st.sched[w + '_' + d] = add(add(today, -((new Date().getDay() + 6) % 7)), (w - 1) * 7 + off[d]);
+st.sched['1_0'] = today; st.done = { '1_1': true, '1_2': true, '1_3': true }; delete st.w1closed; delete st.monday; st.wk.wn = 1; st.wk.day = 0; st.wn = 1; st.day = 0;
+await page.evaluate(s => localStorage.setItem('gym_jelena_v1', JSON.stringify(s)), st); await page.reload(); await page.waitForTimeout(800);
+st = await page.evaluate(() => JSON.parse(localStorage.getItem('gym_jelena_v1')));
+ok(st.done['1_0'] === 'skip' && st.wk.wn === 2 && st.wk.day === 0, 'photo case: week 1 closed, workout is week 2 Day A');
+const nm = add(today, (8 - new Date().getDay()) % 7);
+ok(st.sched['2_0'] === nm && st.sched['2_1'] === add(nm, 1) && st.sched['2_2'] === add(nm, 3) && st.sched['2_3'] === add(nm, 5), 'photo case: week 2 A Mon ' + nm + ', D Tue, B Thu, C Sat');
+ok(st.sched['3_0'] === add(nm, 7), 'photo case: week 3 a week later');
+await page.click('.navb >> text=Home'); await page.waitForTimeout(300);
+const lbl2 = await page.locator('.card .lbl').first().innerText();
+ok(!/today/i.test(lbl2) && /week 2/i.test(lbl2), 'photo case home: ' + lbl2);
 // reload app button
 await page.click('.navb >> text=Profile'); await page.click('text=Reload app');
 await page.waitForSelector('text=App reloaded ✓', { timeout: 15000 }).then(() => ok(true, 'toast "App reloaded ✓" after reload'), () => ok(false, 'toast "App reloaded ✓" after reload'));
