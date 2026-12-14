@@ -47,7 +47,7 @@ export function convertExercise(e, follow = 'Same weight and reps as the right s
 
 // Suggested supersets (2026-12-12): never two leg exercises together; Wall Squat stays alone and first on Day B (warms up the knees).
 export const SS_AARON = {
-  A: [['Leg Press', 'Machine Chest Press'], ['Single-Leg Leg Extension', 'Seated Cable Row'], ['Step-Up / Step-Down', 'Dead Bug'], ['Lying Hamstring Curl', 'Forearm Plank']],
+  A: [['Leg Press', 'Machine Chest Press'], ['Single-Leg Leg Extension', 'Seated Cable Row'], ['Step-Up / Step-Down', 'Back Extension'], ['Lying Hamstring Curl', 'Forearm Plank']],
   B: [['Single-Leg Leg Extension', 'Lat Pulldown'], ['Split Squat', 'Incline Machine Chest Press'], ['Seated Leg Curl', 'Single-Arm Machine Row'], ['Hip Abduction Machine', 'Machine Shoulder Press']],
   C: [['Machine Biceps Curl', 'Cable Triceps Pushdown (rope)'], ['Cable Rope Hammer Curl', 'Overhead Cable Triceps Extension'], ['Cable Wrist Curl', 'Cable Reverse Wrist Curl'], ['EZ Bar Reverse Curl', 'Bird Dog'], ["Farmer's Hold", 'Side Plank (from knees)']],
 };
@@ -60,7 +60,7 @@ export const SS_JELENA = {
 };
 
 // Exercises swapped in a Sheet: saved superset pairs on the phone follow the new name (Jelena 2026-12-13, weeks 2-6).
-export const SS_RENAMED = { jelena: { 'Hip Thrust (machine) light': 'Smith Machine Squat', 'Glute Bridge (pause)': 'Standing Calf Raise' } };
+export const SS_RENAMED = { aaron: { 'Dead Bug': 'Back Extension' }, jelena: { 'Hip Thrust (machine) light': 'Smith Machine Squat', 'Glute Bridge (pause)': 'Standing Calf Raise' } };
 export const renamePairs = (ss, map) => Object.fromEntries(Object.entries(ss || {}).map(([k, list]) => [k, (list || []).map(p => p.map(b => (map || {})[b] || b))]));
 
 export function makeAaron(prog) {

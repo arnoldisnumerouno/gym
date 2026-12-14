@@ -42,7 +42,7 @@ ok(ssGroup(w.ex, [[bs[0], bs[1]]], w.ex.findIndex(q => baseOf(q) === bs[1])) !==
 ok(WEEKS.length === 5, 'Arnold program loaded');
 // default pairs: every name is in that day of the real Sheets (Aaron week 1, read 2026-12-12; Jelena week 2, read 2026-12-13)
 const REAL = {
-  aaron: { A: ['Leg Press', 'Single-Leg Leg Extension', 'Step-Up / Step-Down', 'Glute Bridge (bodyweight)', 'Machine Chest Press', 'Seated Cable Row', 'Lying Hamstring Curl', 'Seated Calf Raise', 'Dead Bug', 'Forearm Plank'],
+  aaron: { A: ['Leg Press', 'Single-Leg Leg Extension', 'Step-Up / Step-Down', 'Glute Bridge (bodyweight)', 'Machine Chest Press', 'Seated Cable Row', 'Lying Hamstring Curl', 'Seated Calf Raise', 'Back Extension', 'Forearm Plank'],
     B: ['Wall Squat', 'Single-Leg Leg Extension', 'Split Squat', 'Hip Abduction Machine', 'Seated Leg Curl', 'Lat Pulldown', 'Incline Machine Chest Press', 'Single-Arm Machine Row', 'Machine Shoulder Press', 'Pallof Press'],
     C: ['Machine Biceps Curl', 'Cable Triceps Pushdown (rope)', 'Cable Rope Hammer Curl', 'Overhead Cable Triceps Extension', 'Cable Wrist Curl', 'Cable Reverse Wrist Curl', 'EZ Bar Reverse Curl', "Farmer's Hold", 'Bird Dog', 'Side Plank (from knees)'] },
   jelena: { A: ['Hip Thrust (machine)', 'Leg Press', 'Lat Pulldown', 'Machine Chest Press', 'Hip Abduction Machine', 'Face Pull', 'Dead Bug', 'Forearm Plank'],
