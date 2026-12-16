@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ARNOLD, PEOPLE, makePerson, KEYS, aaronBody, migrateAaron, SS_RENAMED, renamePairs } from './programs.js';
+import { ARNOLD, PEOPLE, makePerson, KEYS, aaronBody, migrateAaron, SS_RENAMED, renamePairs, wTxt, bandOptions, bandParts } from './programs.js';
+import { range, allKeys, iso, fromIso, addDays, dayDiff, toMonday, buildSched } from './sched.js';
+import { switchPlan, baseTab, undoSkipIn } from './plans.js';
 import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED, warmShown, baseOf, dayTpl, ssGroup, ssAfterTick, ssRest, setPair, listOrder } from './logic.js';
 
 const RES_NEXT = { DA: 'NE', NE: 'POVECAO', POVECAO: 'DA' };
@@ -86,18 +88,7 @@ const fmtRest = sec => (sec < 60 ? sec + ' s' : sec % 60 === 0 ? sec / 60 + ' mi
 const mondayOf = d => { const m = new Date(d); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return m; };
 
 // ---- schedule: every program day has a date; Move changes dates, not the workout ----
-const range = n => Array.from({ length: n }, (_, i) => i);
-const allKeys = P => range(P.nWeeks).flatMap(i => range(P.nDays).map(d => dayKey(i + 1, d)));
-const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-const fromIso = t => { const [y, m, d] = t.split('-').map(Number); return new Date(y, m - 1, d); };
-const addDays = (t, n) => { const d = fromIso(t); d.setDate(d.getDate() + n); return iso(d); };
-const dayDiff = (a, b) => Math.round((fromIso(b) - fromIso(a)) / 86400000);
 const niceDate = t => { const d = fromIso(t); return DOW[d.getDay()].slice(0, 3) + ' ' + d.getDate() + '.' + (d.getMonth() + 1) + '.'; };
-const toMonday = t => addDays(t, (8 - fromIso(t).getDay()) % 7); // same day if Monday, else the next Monday
-function buildSched(P, start) { // P.nDays a week on P.offsets from Monday, next week starts 7 days later
-  start = toMonday(start);
-  const out = {}; allKeys(P).forEach((k, i) => { const wk = Math.floor(i / P.nDays), d = i % P.nDays; out[k] = addDays(start, wk * 7 + P.offsets[d]); }); return out;
-}
 
 async function postToSheet(settings, item) {
   if (!settings.url || !settings.token) throw new Error('Sheet sync is not set up (Settings).');
@@ -113,13 +104,16 @@ const Tick = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" s
 
 // A workout with nothing ticked can be rebuilt from a reloaded program without losing anything.
 const touched = w => !!w?.ex?.some(x => (x.rows || []).some(r => r.done) || x.warm?.done || x.skipped);
-const loadProg = pid => { try { return JSON.parse(localStorage.getItem(KEYS[pid]))?.prog || null; } catch { return null; } };
-async function fetchProgram(settings) {
+const loadSaved = pid => { try { return JSON.parse(localStorage.getItem(KEYS[pid])) || {}; } catch { return {}; } };
+async function fetchProgram(settings, tab) {
   if (!settings.url || !settings.token) throw new Error('Fill in the URL and key first.');
-  const res = await fetch(settings.url + (settings.url.includes('?') ? '&' : '?') + 'action=program&token=' + encodeURIComponent(settings.token));
+  const res = await fetch(settings.url + (settings.url.includes('?') ? '&' : '?') + 'action=program&token=' + encodeURIComponent(settings.token) + (tab ? '&tab=' + encodeURIComponent(tab) : ''));
   const j = await res.json();
   if (!j.ok) throw new Error(j.error || 'Sheet error');
-  return j.program;
+  // The script from before plans ignores "tab" and always sends tab Program: never save that under another plan's name.
+  if (tab && tab !== 'Program' && j.program.tab !== tab) throw new Error('The script in the Sheet is the old one. Update it first.');
+  const { plans, ...prog } = j.program;
+  return { prog, plans: plans || null };
 }
 
 export default function Root() {
@@ -129,8 +123,9 @@ export default function Root() {
 }
 
 function App({ pid, onSwitch }) {
-  const [s, setS] = useState(() => load(makePerson(pid, loadProg(pid))));
-  const P = useMemo(() => makePerson(pid, s.prog), [pid, s.prog]);
+  const [s, setS] = useState(() => { const v = loadSaved(pid); return load(makePerson(pid, v.prog || null, v.planTab)); });
+  const P = useMemo(() => makePerson(pid, s.prog, s.planTab), [pid, s.prog, s.planTab]);
+  const inPlan = h => (h.plan || baseTab(pid)) === P.tab, kgT = (v, bands = P.bands) => wTxt(v, bands);
   const WEEKS = P.weeks, WEEK_NAMES = P.weekNames, SHEET_TAB = P.tab, ALL_KEYS = allKeys(P), DAYS = range(P.nDays), WKS = range(P.nWeeks).map(i => i + 1);
   const keyLabel = k => { const [n, d] = k.split('_').map(Number); return { n, d, name: P.dayName(n, d), week: P.weekName(n) }; };
   const [now, setNow] = useState(Date.now());
@@ -147,7 +142,7 @@ function App({ pid, onSwitch }) {
     const l = keyLabel(k);
     set(p => {
       const done = { ...p.done, [k]: 'skip' }, drafts = { ...p.drafts }; delete drafts[k];
-      const item = { ts: Date.now(), skip: true, key: k, name: P.weekName(l.n) + ' · ' + l.name, date: shortDate(new Date()), reason, synced: true, err: '' };
+      const item = { ts: Date.now(), skip: true, plan: P.tab, key: k, name: P.weekName(l.n) + ' · ' + l.name, date: shortDate(new Date()), reason, synced: true, err: '' };
       let extra = {};
       if (p.wk.wn === l.n && p.wk.day === l.d && !p.wk.startedAt) {
         const nx = nextDay(l.n, l.d, done, P.nWeeks, P.nDays), nk = dayKey(nx.wn, nx.d), wk = drafts[nk] || makeWorkout(nx.wn, nx.d, p.log, WEEKS); delete drafts[nk];
@@ -157,8 +152,8 @@ function App({ pid, onSwitch }) {
     });
     setUi(u => ({ ...u, sheet: null })); say(l.name + ' skipped. Undo it in Profile > History.');
   };
-  const undoSkip = ts => { const h = s.history.find(x => x.ts === ts); set(p => { const done = { ...p.done }; if (h && done[h.key] === 'skip') delete done[h.key]; return { done, history: p.history.filter(x => x.ts !== ts) }; }); say((h ? keyLabel(h.key).name : 'Day') + ' is back in the plan'); };
-  const pastOf = (n, d) => s.history.find(h => !h.skip && (h.key === dayKey(n, d) || (!h.key && h.name === P.weekName(n) + ' · ' + P.dayName(n, d))));
+  const undoSkip = ts => { const h = s.history.find(x => x.ts === ts); set(p => undoSkipIn(p, ts, pid)); say((!h ? 'Day' : inPlan(h) ? keyLabel(h.key).name : h.name) + ' is back in the plan'); };
+  const pastOf = (n, d) => s.history.find(h => !h.skip && inPlan(h) && (h.key === dayKey(n, d) || (!h.key && h.name === P.weekName(n) + ' · ' + P.dayName(n, d))));
   // Reload: save, ask the service worker for a new version and wait until it is active (max 8 s), then reload the page.
   const reloadApp = async () => {
     try { localStorage.setItem(P.key, JSON.stringify(s)); } catch { /* storage full */ }
@@ -204,7 +199,7 @@ function App({ pid, onSwitch }) {
   const setPairs = fn => set(p => ({ ss: { ...(p.ss || {}), [tpl]: fn(((p.ss || {})[tpl]) || []) } }));
   // New PRs follow the ticked sets: untick, skip, remove or reset a PR set and the PR goes away (or drops to the next best done set).
   const fixPr = (wk, i) => {
-    const x = wk.ex[i]; if (!x || x.kind !== 'kg') return wk;
+    const x = wk.ex[i]; if (!x || x.kind !== 'kg' || P.bands) return wk; // bands: no kg records, the pull depends on the stretch
     const sd = splitSide(x.name), b = x.prev?.best, label = en(sd.base) + (sd.side ? ' (' + sd.side[0] + ')' : '');
     const m = Math.max(0, ...x.rows.filter(r => r.done).map(r => num(r.w) || 0));
     x.prBest = b != null && m > b ? m : 0;
@@ -441,6 +436,13 @@ function App({ pid, onSwitch }) {
       if (x.pair >= 0 && ex[x.pair]) { const R = ex[x.pair]; for (let j = k; j < Math.min(x.rows.length, R.rows.length); j++) if (!R.rows[j].done && !R.rows[j].manual) R.rows[j].w = x.rows[j].w; }
       return { wk: { ...p.wk, ex } };
     });
+    // Band picked for a set: following open sets (and the other side) that were not picked by hand get the same band.
+    const pickBand = (k, v) => set(p => {
+      const ex = p.wk.ex.map(y => structuredClone(y)), x = ex[ci]; x.rows[k].w = String(v); x.rows[k].manual = true;
+      x.rows.forEach((q, j) => { if (j > k && !q.done && !q.skipped && !q.manual) q.w = String(v); });
+      if (x.pair >= 0 && ex[x.pair]) ex[x.pair].rows.forEach((q, j) => { if (j >= k && !q.done && !q.manual) q.w = x.rows[Math.min(j, x.rows.length - 1)].w; });
+      return { wk: { ...p.wk, ex } };
+    });
     const toggle = k => {
       const r = e.rows[k];
       if (r.skipped) { say('Set ' + (k + 1) + ' is skipped. Undo it from the ⋯ menu.'); return; }
@@ -465,7 +467,7 @@ function App({ pid, onSwitch }) {
       if (jump) setUi(u => ({ ...u, sheet: null, effOpen: false, noteOpen: false, navN: u.navN + 1 }));
       const jmsg = () => { if (!jump) return null; const nsd = splitSide(w.ex[jump.to].name), nm = en(nsd.base) + (nsd.side ? ' ' + nsd.side : ''); return jump.sec ? 'Round done · rest ' + fmtRest(jump.sec) + ', then ' + nm : 'Superset · now ' + nm; };
       try { will && navigator.vibrate && navigator.vibrate(35); } catch { /* none */ }
-      setTimeout(() => say(pr ? 'New personal best: ' + en(sd.base) + ' ' + pr + ' kg' : jmsg() ? jmsg() : will && isCheck ? 'Done ✓' : will ? 'Set ' + (k + 1) + ' done · ' + (r.reps || 0) + (e.kind === 'sec' ? ' s' : ' reps') + (isKg ? ' × ' + wv + ' kg' : '') : 'Set ' + (k + 1) + ' marked as not done', !!pr), 0);
+      setTimeout(() => say(pr ? 'New personal best: ' + en(sd.base) + ' ' + pr + ' kg' : jmsg() ? jmsg() : will && isCheck ? 'Done ✓' : will ? 'Set ' + (k + 1) + ' done · ' + (r.reps || 0) + (e.kind === 'sec' ? ' s' : ' reps') + (isKg ? ' × ' + kgT(wv) : '') : 'Set ' + (k + 1) + ' marked as not done', !!pr), 0);
     };
     const rs = s.rest, running = rs && rs.endAt > now, over = rs && rs.endAt <= now;
     const restSel = e.restSel || e.rest, presets = [60, 90, 120, 180], isCustom = !!e.restCustom || !presets.includes(restSel);
@@ -510,17 +512,17 @@ function App({ pid, onSwitch }) {
         </div>
         {(e.skipped || e.rows.some(r => r.done || r.skipped) || e.warm?.done || e.warm?.skipped) && <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: 'resetex' }))}>Reset exercise</button>}
         {!isCheck && (() => { const cw = isKg ? (e.rows.find(r => !r.done && !r.skipped) || e.rows.filter(r => r.done).slice(-1)[0] || e.rows[e.rows.length - 1])?.w : null, lf = lastFelt(e.prev, e.kind, cw);
-          return lf ? <div className="card felthint" style={{ padding: '10px 12px', fontSize: 15 }}>Last time{isKg ? ' at ' + cw + ' kg' : ''} it felt <b style={{ color: FELT_COLOR[lf.f] }}>{lf.f}</b> <span className="muted">({lf.date})</span></div> : null; })()}
+          return lf ? <div className="card felthint" style={{ padding: '10px 12px', fontSize: 15 }}>Last time{isKg ? ' at ' + kgT(cw) : ''} it felt <b style={{ color: FELT_COLOR[lf.f] }}>{lf.f}</b> <span className="muted">({lf.date})</span></div> : null; })()}
         {e.variant !== null && <div className="col6"><div className="lbl">Variant</div><div className="row" style={{ gap: 6 }}>{['tuck', 'one leg', 'both'].map(v => <button key={v} className={'chip grow' + (e.variant === v ? ' chip-on' : '')} onClick={() => setEx(ci, x => { x.variant = x.variant === v ? '' : v; return x; })}>{v}</button>)}</div></div>}
         {isKg && <div className="grid2" style={{ gap: 8 }}>
-          <div className="card" style={{ padding: '10px 12px' }}><div className="lbl">Previous</div><div className="num" style={{ fontSize: 30 }}>{e.prev?.w != null ? e.prev.w + ' kg' : 'None'}</div><div className="muted" style={{ fontSize: 14 }}>{e.prev ? 'reps ' + e.prev.reps.join(', ') : 'First time'}</div></div>
+          <div className="card" style={{ padding: '10px 12px' }}><div className="lbl">Previous</div><div className="num" style={{ fontSize: 30 }}>{e.prev?.w != null ? kgT(e.prev.w) : 'None'}</div><div className="muted" style={{ fontSize: 14 }}>{e.prev ? 'reps ' + e.prev.reps.join(', ') : 'First time'}</div></div>
           {e.planW ? <div className="card" style={{ padding: '10px 12px', borderColor: '#FF2B4A' }}><div className="lbl">Program</div><div className="num" style={{ fontSize: 30 }}>{e.planW} kg</div><div style={{ fontSize: 14 }}>{e.base} × {e.rows[0]?.reps ?? ''} · last set yellow</div></div>
-            : <div className="card" style={{ padding: '10px 12px', borderColor: '#FF2B4A' }}><div className="lbl">Program</div><div className="num" style={{ fontSize: 30 }}>{e.base} × {String(e.plan[0]).replace(' reps', '')}</div><div style={{ fontSize: 14 }}>Pick your weight</div></div>}
+            : <div className="card" style={{ padding: '10px 12px', borderColor: '#FF2B4A' }}><div className="lbl">Program</div><div className="num" style={{ fontSize: 30 }}>{e.base} × {String(e.plan[0]).replace(' reps', '')}</div><div style={{ fontSize: 14 }}>{P.bands ? 'Pick your band' : 'Pick your weight'}</div></div>}
         </div>}
 
         <div className="card col6" style={{ padding: 12 }}>
           <div className="row between" style={{ padding: '0 2px 4px' }}><div className="lbl">Sets</div><div className="muted" style={{ fontSize: 14 }}>{live === 0 ? 'All sets skipped' : left === 0 ? 'All sets logged' : left + ' of ' + live + ' sets left'}</div></div>
-          <div className="setgrid sethead"><span>SET</span><span style={repsSpan}>{isCheck ? 'DO' : e.kind === 'sec' ? 'SECONDS' : 'REPS'}</span>{isKg && <span>KG</span>}<span>DONE</span><span /></div>
+          <div className="setgrid sethead"><span>SET</span><span style={repsSpan}>{isCheck ? 'DO' : e.kind === 'sec' ? 'SECONDS' : 'REPS'}</span>{isKg && <span>{P.bands ? 'BAND' : 'KG'}</span>}<span>DONE</span><span /></div>
           {e.warm && (() => { const W = e.warm, ww = warmShown(e);
             return (<div>
               <div className={'setgrid setrow warmrow' + (W.done ? ' rowon' : '')} style={W.skipped ? { opacity: 0.5, background: '#121212' } : { background: W.done ? '#262628' : '#1C1C1E', borderLeft: '3px solid #FFD600' }}>
@@ -534,12 +536,14 @@ function App({ pid, onSwitch }) {
             </div>); })()}
           {e.rows.map((r, k) => {
             const lastSet = isKg && k === lastIdx && k >= 1;
-            const hint = isKg ? (k >= e.base ? 'extra set' : lastSet ? 'last set' : e.prev && k === 0 ? 'last time ' + e.prev.w : e.planW ? 'from program' : 'kg') : e.plan[k] ? 'target ' + e.plan[k] : '';
+            const hint = isKg ? (k >= e.base ? 'extra set' : lastSet ? 'last set' : e.prev && k === 0 ? 'last time' + (P.bands ? '' : ' ' + e.prev.w) : e.planW ? 'from program' : P.bands ? (r.w ? 'tap to change' : 'tap to pick') : 'kg') : e.plan[k] ? 'target ' + e.plan[k] : '';
             return (<div key={k}>
               <div className={'setgrid setrow' + (r.done ? ' rowon' : '')} style={r.skipped ? { opacity: 0.5, background: '#121212' } : { background: r.done ? '#262628' : '#1C1C1E' }}>
                 <div className="num" style={{ fontSize: 22, color: '#A6A6AB', textAlign: 'center' }}>{k + 1}</div>
                 <div style={repsSpan}>{isCheck ? <div style={{ fontSize: 17, fontWeight: 600, padding: '10px 4px' }}>{e.plan[0]}</div> : <><input aria-label={'Set ' + (k + 1) + ' reps'} className="setin" style={r.done ? { borderColor: '#4A4A4E', background: '#262628' } : {}} inputMode="numeric" enterKeyHint="done" onKeyDown={blurOnEnter} value={r.reps} onChange={ev => { const v = ev.target.value.replace(/[^0-9]/g, '').slice(0, 3); setEx(ci, x => { x.rows[k].reps = v; return x; }); }} /><div className="hint">{isKg ? 'target ' + String(e.plan[Math.min(k, e.plan.length - 1)] || '').replace(' reps', '') : hint}</div></>}</div>
-                {isKg && <div><input aria-label={'Set ' + (k + 1) + ' weight'} className="setin" style={r.done ? { borderColor: '#4A4A4E', background: '#262628' } : lastSet ? { borderColor: '#FFD600' } : {}} inputMode="decimal" enterKeyHint="done" onKeyDown={blurOnEnter} value={r.w}
+                {isKg && P.bands && <div><button className="setin bandbtn" aria-label={'Set ' + (k + 1) + ' band: ' + (r.w ? kgT(r.w) : 'not picked')} style={lastSet && !r.done ? { borderColor: '#FFD600' } : {}} onClick={() => setUi(u => ({ ...u, sheet: 'band', setMore: k }))}>{r.w ? <><span className="banddots">{bandParts(r.w, P.bands).map(b => <i key={b.n} style={{ background: b.c }} />)}</span><span>{kgT(r.w)}</span></> : 'Pick'}</button>
+                  <div className="hint" style={lastSet || k >= e.base ? { color: '#FF9F0A', fontWeight: 600 } : {}}>{hint}</div></div>}
+                {isKg && !P.bands && <div><input aria-label={'Set ' + (k + 1) + ' weight'} className="setin" style={r.done ? { borderColor: '#4A4A4E', background: '#262628' } : lastSet ? { borderColor: '#FFD600' } : {}} inputMode="decimal" enterKeyHint="done" onKeyDown={blurOnEnter} value={r.w}
                   onFocus={() => { focusW.current = r.w; }}
                   onChange={ev => { const v = ev.target.value.replace(',', '.').replace(/[^0-9.]/g, '').slice(0, 6); setEx(ci, x => { x.rows[k].w = v; return x; }); }}
                   onBlur={ev => { const v = ev.target.value, from = focusW.current; focusW.current = null; if (from != null && String(from) !== String(v)) commitW(k, v, from); }} />
@@ -552,7 +556,7 @@ function App({ pid, onSwitch }) {
           })}
           {!isCheck && <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <button className="btn btn-g" onClick={() => setEx(ci, x => { const l = x.rows.filter(r => !r.skipped).slice(-1)[0] || x.rows[x.rows.length - 1]; x.rows.push({ w: l.w, reps: l.reps, done: false, manual: false }); return x; })}>+ Add set</button>
-            {isKg && <button className="btn" style={{ borderStyle: 'dashed', borderColor: '#FF9F0A', color: '#FF9F0A' }} onClick={() => { const l = e.rows.filter(r => r.done).slice(-1)[0] || e.rows.filter(r => !r.skipped).slice(-1)[0] || e.rows[e.rows.length - 1], n = (num(l.w) || 0) + 5; setEx(ci, x => { x.rows.push({ w: fmt(n), reps: l.reps, done: false, manual: true }); return x; }); say('Added a set at ' + fmt(n) + ' kg'); }}>Felt easy? +5 kg set</button>}
+            {isKg && !P.bands && <button className="btn" style={{ borderStyle: 'dashed', borderColor: '#FF9F0A', color: '#FF9F0A' }} onClick={() => { const l = e.rows.filter(r => r.done).slice(-1)[0] || e.rows.filter(r => !r.skipped).slice(-1)[0] || e.rows[e.rows.length - 1], n = (num(l.w) || 0) + 5; setEx(ci, x => { x.rows.push({ w: fmt(n), reps: l.reps, done: false, manual: true }); return x; }); say('Added a set at ' + fmt(n) + ' kg'); }}>Felt easy? +5 kg set</button>}
           </div>}
         </div>
         {feltDone && feltCur && (() => { const nm = feltName, cur = feltCur;
@@ -597,7 +601,7 @@ function App({ pid, onSwitch }) {
           : <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setUi(u => ({ ...u, noteOpen: true, noteDraft: '' }))}>+ Add note</button>}
       </div>
       {askNow ? <div className="nextbar askfelt" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
-        <div className="row between baseline"><div style={{ fontWeight: 700, fontSize: 17 }}>How did it feel?</div><div className="muted" style={{ fontSize: 14 }}>{en(baseOf(ax))}{ax.rows.some(r => r.done && num(r.w) != null) ? ' · ' + ax.rows.filter(r => r.done && num(r.w) != null).slice(-1)[0].w + ' kg' : ''}</div></div>
+        <div className="row between baseline"><div style={{ fontWeight: 700, fontSize: 17 }}>How did it feel?</div><div className="muted" style={{ fontSize: 14 }}>{en(baseOf(ax))}{ax.rows.some(r => r.done && num(r.w) != null) ? ' · ' + kgT(ax.rows.filter(r => r.done && num(r.w) != null).slice(-1)[0].w) : ''}</div></div>
         <div className="row" style={{ gap: 6 }}>{['easy', 'ok', 'hard'].map(f => <button key={f} className="chip grow tall" style={{ borderColor: FELT_COLOR[f], color: FELT_COLOR[f], fontWeight: 700 }} onClick={() => setFelt(baseOf(ax), f)}>{f}</button>)}
           <button className="chip grow tall feltskip" onClick={() => setEx(askIdx, x => { x.feltSkip = true; return x; })}>Skip</button></div>
       </div> :
@@ -641,6 +645,12 @@ function App({ pid, onSwitch }) {
           {mine && <button className="btn" style={{ color: '#FF2B4A' }} onClick={() => { setPairs(ps => setPair(ps, me, null)); setUi(u => ({ ...u, sheet: null })); say('Superset removed'); }}>Remove superset</button>}
           <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: null }))}>Cancel</button>
         </div></div>; })()}
+      {ui.sheet === 'band' && <div className="sheetbg" onClick={() => setUi(u => ({ ...u, sheet: null }))}><div className="sheet" onClick={ev => ev.stopPropagation()}>
+        <div style={{ fontSize: 20, fontWeight: 700 }}>Band for set {ui.setMore + 1}</div>
+        <div className="muted" style={{ fontSize: 15 }}>The sets after it get the same band until you change them.</div>
+        <div className="col6" style={{ maxHeight: '50vh', overflowY: 'auto' }}>{bandOptions(P.bands).map(o => <button key={o.w} className="btn bandopt" style={num(e.rows[ui.setMore]?.w) === o.w ? { borderColor: '#FFD600' } : {}} onClick={() => { pickBand(ui.setMore, o.w); setUi(u => ({ ...u, sheet: null })); }}><span className="banddots">{o.parts.map(b => <i key={b.n} style={{ background: b.c }} />)}</span><span className="grow" style={{ textAlign: 'left' }}>{o.label}</span><span className="muted" style={{ fontSize: 14 }}>{fmt(o.w)} kg label</span></button>)}</div>
+        <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: null }))}>Cancel</button>
+      </div></div>}
       {ui.sheet === 'setmore' && <div className="sheetbg" onClick={() => setUi(u => ({ ...u, sheet: null }))}><div className="sheet" onClick={ev => ev.stopPropagation()}>
         <div style={{ fontSize: 20, fontWeight: 700 }}>Set {ui.setMore + 1}</div>
         <button className="btn" onClick={() => { const k = ui.setMore, was = e.rows[k]?.skipped; setEx(ci, x => { x.rows[k].skipped = !x.rows[k].skipped; x.rows[k].done = false; return x; }); setUi(u => ({ ...u, sheet: null })); say(was ? 'Set ' + (k + 1) + ' restored' : 'Set ' + (k + 1) + ' skipped. Saved in history.'); }}>{e.rows[ui.setMore]?.skipped ? 'Undo skip' : 'Skip this set'}</button>
@@ -657,7 +667,7 @@ function App({ pid, onSwitch }) {
     const untouched = w.ex.filter(x => !x.skipped && x.rows.every(r => !r.done && !r.skipped)).length;
     const save = () => {
       const d = new Date(), snap = w.ex.map(x => ({ n: x.name, k: x.kind, s: x.skipped ? 1 : 0, f: (w.felt || {})[x.meta?.base || splitSide(x.name).base] || '', r: x.rows.map(r => [r.w, r.reps, r.done ? 1 : r.skipped ? 2 : 0]) }));
-      const item = { ts: Date.now(), key: dayKey(w.wn, w.day), ex: snap, name: P.weekName(w.wn) + ' · ' + P.dayName(w.wn, w.day), date: shortDate(d), dur: mmss(elapsed), sets: setsDone, xp: xpEarned, note: w.note, synced: false, err: '',
+      const item = { ts: Date.now(), plan: P.tab, ...(P.bands ? { bands: P.bands } : {}), key: dayKey(w.wn, w.day), ex: snap, name: P.weekName(w.wn) + ' · ' + P.dayName(w.wn, w.day), date: shortDate(d), dur: mmss(elapsed), sets: setsDone, xp: xpEarned, note: w.note, synced: false, err: '',
         ...(P.results ? { cell, rows: sheetRows(w) } : { body: aaronBody(w, P, iso(d)) }) };
       set(p => {
         const done = { ...p.done, [dayKey(w.wn, w.day)]: true }, log = updateLog(p.log, w, shortDate(d)), nx = nextDay(w.wn, w.day, done, P.nWeeks, P.nDays);
@@ -712,6 +722,15 @@ function App({ pid, onSwitch }) {
   }
   // ---------------- PLANS ----------------
   else if (view === 'plans') {
+    const paused = s.plans || [], fresh = (s.sheetPlans || []).filter(t => t.tab !== P.tab && !paused.some(q => q.tab === t.tab));
+    const look = () => { setUi(u => ({ ...u, busy: 'plans' })); fetchProgram(s.settings, P.tab).finally(() => setUi(u => ({ ...u, busy: null }))).then(({ plans }) => { if (!plans) { say('The script in the Sheet is the old one. Update it first.'); return; } set({ sheetPlans: plans }); const n = plans.filter(t => t.tab !== P.tab && !paused.some(q => q.tab === t.tab)).length; say(n ? n + (n === 1 ? ' new plan found' : ' new plans found') : 'No new plans in the Sheet'); }, er => say('Not loaded: ' + er.message)); };
+    const change = async t => {
+      const held = paused.some(q => q.tab === t.tab); let prog = null;
+      if (!held) { setUi(u => ({ ...u, busy: 'switch' })); try { prog = (await fetchProgram(s.settings, t.tab)).prog; if (!prog.weeks?.length) throw new Error('No weeks in tab ' + t.tab); } catch (er) { setUi(u => ({ ...u, busy: null })); say('Not started: ' + er.message); return; } }
+      const old = P.subtitle;
+      set(p => switchPlan(p, pid, { tab: t.tab, prog }, iso(new Date()), Date.now()));
+      setUi(u => ({ ...u, busy: null, sheet: null, wkOff: 0 })); say(t.title + (held ? ' is active again. ' : ' started. ') + old + ' is paused.', true);
+    };
     const daysDone = ALL_KEYS.filter(isDone).length, daysSkip = ALL_KEYS.filter(isSkip).length;
     screen = (<>
       <div className="scroll">
@@ -722,6 +741,11 @@ function App({ pid, onSwitch }) {
           <div className="muted" style={{ fontSize: 15 }}>{P.nWeeks} weeks · {P.nDays} days a week · now {P.weekName(w.wn)} · {daysDone} of {ALL_KEYS.length} days done{daysSkip ? ' · ' + daysSkip + ' skipped' : ''}</div>
           <div className="bar"><div style={{ width: Math.round(((daysDone + daysSkip) / ALL_KEYS.length) * 100) + '%' }} /></div>
         </button>
+        {paused.length > 0 && <div className="lbl" style={{ marginTop: 6 }}>Paused</div>}
+        {paused.map(t => <div key={t.tab} className="card row between plancard" style={{ padding: '12px 16px', gap: 10 }}><div style={{ minWidth: 0 }}><div style={{ fontWeight: 600 }}>{t.title}</div><div className="muted" style={{ fontSize: 14 }}>{t.week} · {t.doneN} of {t.total} days done</div></div><button className="btn btn-o" onClick={() => { setToast(null); setUi(u => ({ ...u, sheet: 'plan', planTo: t })); }}>Resume</button></div>)}
+        {fresh.length > 0 && <div className="lbl" style={{ marginTop: 6 }}>New in the Sheet</div>}
+        {fresh.map(t => <div key={t.tab} className="card row between plancard" style={{ padding: '12px 16px', gap: 10 }}><div style={{ minWidth: 0 }}><div style={{ fontWeight: 600 }}>{t.title}</div><div className="muted" style={{ fontSize: 14 }}>Not started</div></div><button className="btn btn-p" onClick={() => { setToast(null); setUi(u => ({ ...u, sheet: 'plan', planTo: t })); }}>Start</button></div>)}
+        {pid !== 'arnold' && s.settings.url && <button className="btn" disabled={ui.busy === 'plans'} onClick={look}>{ui.busy === 'plans' ? 'Looking in the Sheet…' : 'Look for new plans'}</button>}
         <div className="lbl" style={{ marginTop: 6 }}>Weeks</div>
         {WEEK_NAMES.map((nm, i) => { const n = i + 1, dn = DAYS.filter(d => isDone(dayKey(n, d))).length, sk = DAYS.filter(d => isSkip(dayKey(n, d))).length, all = dn + sk === P.nDays; return (
           <button key={n} className="card row between" style={{ padding: '12px 16px', cursor: 'pointer' }} onClick={() => go('preview', { pvWeek: n })}>
@@ -732,6 +756,13 @@ function App({ pid, onSwitch }) {
         <div className="card row between" style={{ padding: '12px 16px' }}><div><div style={{ fontWeight: 600 }}>Tjedan 0 · Testiranje</div><div className="muted" style={{ fontSize: 14 }}>Test week · results in the Sheet</div></div><span className="pill" style={{ background: '#262628', color: '#30D158' }}>Done</span></div></>}
       </div>
       <Nav />
+      {ui.sheet === 'plan' && ui.planTo && (() => { const t = ui.planTo, held = paused.some(q => q.tab === t.tab), busy = ui.busy === 'switch', close = () => !busy && setUi(u => ({ ...u, sheet: null }));
+        return <div className="sheetbg" onClick={close}><div className="sheet" onClick={ev => ev.stopPropagation()}>
+          <div style={{ fontSize: 20, fontWeight: 700 }}>Pause {P.subtitle} and {held ? 'resume' : 'start'} {t.title}?</div>
+          <div className="muted" style={{ fontSize: 15 }}>One plan is active at a time. The paused plan keeps its done days, open workout and weights, and you can resume it here.</div>
+          <button className="btn btn-p" disabled={busy} onClick={() => change(t)}>{busy ? 'Loading from Sheet…' : held ? 'Pause and resume' : 'Pause and start'}</button>
+          <button className="btn btn-g" disabled={busy} onClick={close}>Cancel</button>
+        </div></div>; })()}
     </>);
   }
   // ---------------- PROGRAM PREVIEW ----------------
@@ -747,7 +778,7 @@ function App({ pid, onSwitch }) {
           <div key={d} className="card col" style={{ padding: '12px 16px' }}>
             <div className="row between baseline" style={{ paddingBottom: 6 }}><div style={{ fontWeight: 700, fontSize: 17 }}>{P.dayName(n, d)}{isDone(dayKey(n, d)) ? ' ✓' : isSkip(dayKey(n, d)) ? ' · skipped' : ''}</div><div className="muted" style={{ fontSize: 14 }}>{ex.length} exercises</div></div>
             {ex.map((r, i) => <div key={i} className="row between" style={{ minHeight: 38, borderTop: '1px solid #3A3A3D', gap: 8 }}><span style={{ minWidth: 0 }}>{en(splitSide(r[0]).base)}</span><span className="num" style={{ fontSize: 17, color: '#C7C7CC', flexShrink: 0 }}>{planLbl(r[3].length, typeof r[3][0] === 'object' ? r[3][0].label : r[3][0])}</span></div>)}
-            {(() => { const k = dayKey(n, d), past = isDone(k) && pastOf(n, d), sh = isSkip(k) && s.history.find(h => h.skip && h.key === k), busy = w.startedAt && w.wn === n && w.day === d; return <div className="row" style={{ gap: 10, marginTop: 10 }}>
+            {(() => { const k = dayKey(n, d), past = isDone(k) && pastOf(n, d), sh = isSkip(k) && s.history.find(h => h.skip && inPlan(h) && h.key === k), busy = w.startedAt && w.wn === n && w.day === d; return <div className="row" style={{ gap: 10, marginTop: 10 }}>
               {past ? <button className="btn btn-p grow" onClick={() => go('past', { pastTs: past.ts, pastBack: 'preview' })}>View workout</button>
                 : <button className="btn btn-o grow" onClick={() => { openDay(n, d); go('workout'); }}>Open {P.dayName(n, d)}</button>}
               {sh ? <button className="btn btn-o" onClick={() => undoSkip(sh.ts)}>Undo skip</button>
@@ -790,7 +821,7 @@ function App({ pid, onSwitch }) {
         <div className="card col"><div className="lbl" style={{ marginBottom: 4 }}>Plan in {P.title}</div>
           {l.plan.map((p, i) => <div key={i} className="row between" style={{ minHeight: 34, borderTop: '1px solid #3A3A3D' }}><span>T{p.wk} · {p.d}</span><span className="num" style={{ fontSize: 17, color: '#C7C7CC' }}>{planLbl(p.sets, p.set)}</span></div>)}
         </div>
-        <div className="card"><div className="lbl" style={{ marginBottom: 8 }}>Your history</div><div style={{ fontSize: 17 }}>{lg ? (lg.w != null ? lg.w + ' kg' : lg.reps.join(', ')) + ' on ' + lg.date + (lg.best ? ' · best ' + lg.best + ' kg' : '') + (lgD ? ' · ' + P.follow.toLowerCase() + ' ' + (lgD.w != null ? lgD.w + ' kg' : lgD.reps.join(', ')) : '') : 'Not done yet in this app.'}</div></div>
+        <div className="card"><div className="lbl" style={{ marginBottom: 8 }}>Your history</div><div style={{ fontSize: 17 }}>{lg ? (lg.w != null ? kgT(lg.w) : lg.reps.join(', ')) + ' on ' + lg.date + (lg.best && !P.bands ? ' · best ' + lg.best + ' kg' : '') + (lgD ? ' · ' + P.follow.toLowerCase() + ' ' + (lgD.w != null ? kgT(lgD.w) : lgD.reps.join(', ')) : '') : 'Not done yet in this app.'}</div></div>
       </div>
       <Nav />
     </>);
@@ -820,7 +851,7 @@ function App({ pid, onSwitch }) {
   // ---------------- PAST WORKOUT (read only) ----------------
   else if (view === 'past') {
     const h = s.history.find(x => x.ts === s.pastTs), back = s.pastBack || 'profile';
-    const setTxt = (k, w0, reps) => k === 'kg' ? (reps || '') + ' × ' + (w0 !== '' && w0 != null ? w0 + ' kg' : 'no weight') : k === 'sec' ? (reps || '') + ' s' : k === 'check' ? 'done' : (reps || '') + ' reps';
+    const setTxt = (k, w0, reps) => k === 'kg' ? (reps || '') + ' × ' + (w0 !== '' && w0 != null ? kgT(w0, h?.bands) : h?.bands ? 'no band' : 'no weight') : k === 'sec' ? (reps || '') + ' s' : k === 'check' ? 'done' : (reps || '') + ' reps';
     const items = !h ? [] : h.ex ? h.ex.map(x => { const sd = splitSide(x.n), dn = x.r.filter(r => r[2] === 1);
         return { name: en(sd.base) + (sd.side ? ' · ' + sd.side : ''), felt: x.f, lines: x.s && !dn.length ? ['Skipped'] : x.r.map((r, i) => (r[2] === 1 ? 'Set ' + (i + 1) + ': ' + setTxt(x.k, r[0], r[1]) : r[2] === 2 ? 'Set ' + (i + 1) + ': skipped' : null)).filter(Boolean).concat(dn.length || x.s ? [] : ['Not done']) }; })
       : h.body?.rows ? h.body.rows.map(r => ({ name: en(r.name), felt: r.felt, lines: String(r.detail || '').split(' | ').filter(Boolean) }))
@@ -867,7 +898,7 @@ function App({ pid, onSwitch }) {
           <label className="col6"><span className="muted" style={{ fontSize: 14 }}>Apps Script web app URL</span><input className="in" value={st.url} placeholder="https://script.google.com/macros/s/…/exec" onChange={ev => set({ settings: { ...st, url: ev.target.value.trim() } })} /></label>
           <label className="col6"><span className="muted" style={{ fontSize: 14 }}>Key (token)</span><input className="in" value={st.token} onChange={ev => set({ settings: { ...st, token: ev.target.value.trim() } })} /></label>
           <button className="btn" onClick={() => postToSheet(st, { cell: 'PING', rows: [] }).then(() => say('Connection works ✓', true), er => say('Not working: ' + er.message))}>Test connection</button>
-          {pid !== 'arnold' && <button className="btn btn-p" disabled={ui.busy === 'prog'} style={ui.busy === 'prog' ? { opacity: 0.6 } : {}} onClick={() => { setUi(u => ({ ...u, busy: 'prog' })); fetchProgram(st).finally(() => setUi(u => ({ ...u, busy: null }))).then(prog => { set(p => { const np = makePerson(pid, prog), fresh = !p.wk.ex.length || !p.prog; const m = migrateAaron(p, np, buildSched); const drafts = Object.fromEntries(Object.entries(m.drafts || {}).filter(([, w]) => touched(w))); return { ...m, prog, drafts, view: 'profile', ...(fresh ? { wk: makeWorkout(1, 0, p.log, np.weeks), wn: 1, day: 0, sched: buildSched(np, iso(new Date())) } : !touched(m.wk) ? { wk: makeWorkout(m.wk.wn, m.wk.day, p.log, np.weeks) } : {}) }; }); say('Program loaded: ' + (prog.weeks || []).length + ' weeks ✓', true); }, er => say('Not loaded: ' + er.message)); }}>{ui.busy === 'prog' ? 'Loading from Sheet…' : P.ready ? 'Reload program from Sheet' : 'Load program'}</button>}
+          {pid !== 'arnold' && <button className="btn btn-p" disabled={ui.busy === 'prog'} style={ui.busy === 'prog' ? { opacity: 0.6 } : {}} onClick={() => { setUi(u => ({ ...u, busy: 'prog' })); fetchProgram(st, P.tab).finally(() => setUi(u => ({ ...u, busy: null }))).then(({ prog, plans }) => { set(p => { const np = makePerson(pid, prog, p.planTab), fresh = !p.wk.ex.length || !p.prog; const m = migrateAaron(p, np, buildSched); const drafts = Object.fromEntries(Object.entries(m.drafts || {}).filter(([, w]) => touched(w))); return { ...m, prog, drafts, ...(plans ? { sheetPlans: plans } : {}), view: 'profile', ...(fresh ? { wk: makeWorkout(1, 0, p.log, np.weeks), wn: 1, day: 0, sched: buildSched(np, iso(new Date())) } : !touched(m.wk) ? { wk: makeWorkout(m.wk.wn, m.wk.day, p.log, np.weeks) } : {}) }; }); say('Program loaded: ' + (prog.weeks || []).length + ' weeks ✓', true); }, er => say('Not loaded: ' + er.message)); }}>{ui.busy === 'prog' ? 'Loading from Sheet…' : P.ready ? 'Reload program from Sheet' : 'Load program'}</button>}
           <div className="muted" style={{ fontSize: 14 }}>Saved on this phone only.</div>
         </div>
         <div className="card col">

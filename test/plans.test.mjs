@@ -1,0 +1,45 @@
+// Pause and switch plans: exactly one active, nothing lost, results go to the tab of their own plan.
+import { mockSheet } from './mock-sheet.mjs';
+import { makePerson, aaronBody, bandOptions, wTxt } from '../src/programs.js';
+import { makeWorkout } from '../src/logic.js';
+import { buildSched, fromIso, allKeys } from '../src/sched.js';
+import { switchPlan, undoSkipIn, PLAN_KEYS } from '../src/plans.js';
+let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const J = x => JSON.stringify(x), m = mockSheet(), get = tab => m.get({ action: 'program', token: 't', tab }).program;
+const gym = get('Program'), bands = get('Bands');
+ok(m.get({ token: 't' }).program.tab === 'Program', 'no tab asked = Program (app versions from before plans)');
+ok(J(gym.plans.map(p => p.tab)) === J(['Program', 'Bands']), 'plan list: only tabs with weeks');
+ok(!m.get({ token: 't', tab: 'Nope' }).ok, 'unknown tab is an error');
+ok(bands.bands.length === 4 && J(bands.order) === J(['A', 'B', 'C']), 'bands and days read from the tab');
+const P = makePerson('aaron', gym, 'Program'), B = makePerson('aaron', bands, 'Bands');
+ok(P.nDays === 4 && !P.bands && B.nDays === 3 && J(B.offsets) === J([0, 2, 4]), 'gym plan stays 4 days, bands 3 days Mon Wed Fri');
+const opt = bandOptions(B.bands); ok(opt.length === 10 && new Set(opt.map(o => o.w)).size === 10, '4 bands + 6 pairs, every kg sum different');
+ok(wTxt(9, B.bands) === 'Green' && wTxt('13.5', B.bands) === 'Yellow + Green' && wTxt(9, null) === '9 kg', 'band names, kg elsewhere');
+ok(makeWorkout(1, 0, {}, B.weeks).ex.every(x => !x.warm) && makeWorkout(1, 0, {}, P.weeks).ex.some(x => x.warm), 'no 50% warm-up row on bands');
+const T0 = Date.parse('2026-12-16T12:00:00');
+const wk = makeWorkout(1, 1, {}, P.weeks); wk.startedAt = T0 - 600000; wk.ex[1].rows[0].done = true;
+const s = { v: 1, prog: gym, layout: 4, offs: P.offsets.join(), sched: buildSched(P, '2026-12-07'), wn: 1, day: 1, wk, done: { '1_0': true, '1_2': 'skip' }, drafts: { '1_3': makeWorkout(1, 3, {}, P.weeks) }, log: { x: 1 }, history: [{ ts: 5, skip: true, key: '1_2', name: 'Week 1' }], prs: [1], bw: [2], xp: 70, ss: { A: [['Leg Press', 'x']] }, cur: 1, settings: { url: 'u', token: 't' } };
+const before = J(s), a = { ...s, ...switchPlan(s, 'aaron', { tab: 'Bands', prog: bands }, '2026-12-16', T0) };
+ok(J(s) === before, 'switch does not change the old state object');
+ok(a.planTab === 'Bands' && a.plans.length === 1 && a.plans[0].tab === 'Program' && a.plans[0].doneN === 1 && a.plans[0].total === 32, 'Bands active, Program paused with 1 of 32 done');
+ok(!Object.keys(a.done).length && a.wk.ex[1].name === 'Band Chest Press' && fromIso(a.sched['1_0']).getDay() === 1 && a.sched['1_0'] === '2026-12-21' && a.sched['1_2'] === '2026-12-25', 'Bands starts at week 1 on the next Monday');
+ok(['log', 'history', 'prs', 'bw', 'xp', 'settings'].every(k => J(a[k]) === J(s[k])), 'history, weights, records, body weight and settings shared');
+ok(J(switchPlan(a, 'aaron', { tab: 'Bands', prog: bands }, '2026-12-16', T0)) === '{}', 'switching to the active plan does nothing');
+const T1 = T0 + 9 * 864e5, b = JSON.parse(J({ ...a, ...switchPlan(a, 'aaron', { tab: 'Program' }, '2026-12-25', T1) }));
+ok(b.planTab === 'Program' && b.plans.length === 1 && b.plans[0].tab === 'Bands', 'back: Program active, Bands paused, still one active');
+ok(PLAN_KEYS.filter(k => !['sched', 'wk'].includes(k)).every(k => J(b[k]) === J(JSON.parse(before)[k])), 'resume gives back days, drafts, supersets, program');
+ok(J(b.wk.ex) === J(wk.ex) && T1 - b.wk.startedAt === 600000, 'open workout is back, its clock did not run while paused');
+ok(b.sched['1_0'] === s.sched['1_0'] && b.sched['1_1'] === '2026-12-29' && allKeys(P).filter(k => !s.done[k]).every(k => b.sched[k] >= '2026-12-25'), 'done days keep dates, open ones go on from the next Monday');
+const same = { ...a, ...switchPlan(a, 'aaron', { tab: 'Program' }, '2026-12-08', T0) }; ok(J(same.sched) === J(s.sched), 'dates stay when nothing is late');
+const u = { ...a, ...undoSkipIn(a, 5, 'aaron') }; ok(!u.plans[0].snap.done['1_2'] && !u.history.length && J(u.done) === '{}', 'undo skip reaches the paused plan');
+// results go to their own tab, also when sent after the switch
+const done = (pp, d) => { const w = makeWorkout(1, d, {}, pp.weeks); w.ex.forEach(x => x.rows.forEach(r => { r.done = true; if (x.kind === 'kg') r.w = pp.bands ? '9' : '20'; })); return aaronBody(w, pp, '2026-12-16'); };
+const late = done(P, 0), now = done(B, 0);
+ok(m.post(J({ token: 't', ...now })).ok && m.post(J({ token: 't', ...late })).ok, 'both posts accepted');
+const cell = (t, n) => m.sheets[t].data.find(r => r[0] === n)[7];
+ok(cell('Bands', 'Band Chest Press') === 'Green' && cell('Program', 'Leg Press') === 20, 'Bands gets Green, Program gets 20');
+const L = m.sheets.Log.data; ok(L[0][9] === 'Plan' && L[1][9] === 'Bands' && L[L.length - 1][9] === 'Program' && /Green/.test(L.find(r => r[3] === 'Band Chest Press')[4]), 'Log names the plan and the band');
+const { tab, ...old } = late; ok(tab === 'Program' && m.post(J({ token: 't', ...old })).ok, 'an unsent workout from the old app still goes to Program');
+// Arnold: switching structure works without a Sheet program
+const ar = { v: 1, done: {}, drafts: {}, sched: {}, wk: {}, log: {}, history: [] }; ok(J(switchPlan(ar, 'arnold', { tab: 'Ciklus 1' }, '2026-12-16', T0)) === '{}', 'Arnold: Ciklus 1 is the active plan');
+console.log(fails ? fails + ' FAILED' : 'PLANS TESTS PASS'); process.exit(fails ? 1 : 0);

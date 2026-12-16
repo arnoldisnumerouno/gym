@@ -28,8 +28,19 @@ export function videoFits(url, name) {
   const need = words(String(name).replace(/\([^)]*\)/g, ' ').replace(/\s+light$/i, '')).filter(w => !['light', 'easy'].includes(w));
   return need.length > 0 && need.every(w => have.has(w));
 }
+// Resistance bands: a set stores the kg on the band's label (two bands = the sum), the app and the Sheet show the colour.
+const BAND_COLOR = { yellow: '#FFD600', green: '#30A14E', blue: '#4C7BD9', black: '#6B6B70', red: '#FF2B4A' };
+const r1 = n => Math.round(n * 10) / 10;
+export function bandOptions(bands) {
+  const one = (bands || []).map(b => ({ ...b, c: BAND_COLOR[b.n.toLowerCase()] || '#A6A6AB' })), two = [];
+  one.forEach((a, i) => one.slice(i + 1).forEach(b => two.push([a, b])));
+  return [...one.map(b => [b]), ...two].map(parts => ({ w: r1(parts.reduce((t, b) => t + b.kg, 0)), parts, label: parts.map(b => b.n).join(' + ') })).sort((a, b) => a.w - b.w);
+}
+const bandOf = (w, bands) => bandOptions(bands).find(o => o.w === r1(num(w) ?? -1));
+export const bandParts = (w, bands) => bandOf(w, bands)?.parts || [];
+export const wTxt = (w, bands) => (bands && bandOf(w, bands)?.label) || w + ' kg';
 // One exercise row from the Sheet -> one or two app entries (right side first, it is the weaker side).
-export function convertExercise(e, follow = 'Same weight and reps as the right side.') {
+export function convertExercise(e, follow = 'Same weight and reps as the right side.', bands = null) {
   // Use the Sheet's video link only when it searches for this exercise; a renamed row can keep an old link.
   const video = videoFits(e.video, e.name) ? e.video : '';
   if (e.type === 'WARM') return [[e.name, e.how, '0', [{ kind: 'check', w: '', reps: '', label: e.reps }], null, { base: e.name, type: e.type, video }]];
@@ -39,7 +50,7 @@ export function convertExercise(e, follow = 'Same weight and reps as the right s
   const kg = !time && !BODYWEIGHT.test(e.name) && !BODYWEIGHT.test(e.how);
   const set = { kind: kg ? 'kg' : time ? 'sec' : 'reps', w: '', reps: low, label: kg ? clean + ' reps' : clean };
   const n = parseInt(e.sets, 10) || 1, rest = String((num(String(e.rest).replace(/\s*s$/, '')) || 60) / 60);
-  const meta = { base: e.name, type: e.type, video };
+  const meta = { base: e.name, type: e.type, video, ...(bands ? { noWarm: 1 } : {}) };
   const mk = (k, name, how) => [name, how, rest, Array.from({ length: k }, () => ({ ...set })), null, meta];
   if (!sides) return [mk(n, e.name, e.how)];
   return [mk(n + (extra ? 1 : 0), e.name + ' - RIGHT', e.how), mk(n, e.name + ' - LEFT', follow)];
@@ -63,21 +74,24 @@ export const SS_JELENA = {
 export const SS_RENAMED = { aaron: { 'Dead Bug': 'Back Extension' }, jelena: { 'Hip Thrust (machine) light': 'Smith Machine Squat', 'Glute Bridge (pause)': 'Standing Calf Raise' } };
 export const renamePairs = (ss, map) => Object.fromEntries(Object.entries(ss || {}).map(([k, list]) => [k, (list || []).map(p => p.map(b => (map || {})[b] || b))]));
 
-export function makeAaron(prog) {
-  const c = hasDayC(prog), L4 = n => letters(n, c);
+// A Sheet tab can name its own days per week (row "DAYS: A, B, C"); 3 days = Mon, Wed, Fri.
+const OFFS = { 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 5] };
+export function makeAaron(prog, tab = 'Program') {
+  const own = prog?.order?.length && OFFS[prog.order.length] ? prog.order : null, bands = prog?.bands?.length ? prog.bands : null;
+  const c = hasDayC(prog), L4 = n => own || letters(n, c), nd = own ? own.length : c ? 4 : 3;
   const weeks = (prog?.weeks || []).map(W => L4(W.n).map(L => {
     const rows = [];
     let sec = '';
-    (W.days[L] || []).forEach(e => { if (e.sec !== sec) { sec = e.sec; rows.push(sec); } rows.push(...convertExercise(e)); });
+    (W.days[L] || []).forEach(e => { if (e.sec !== sec) { sec = e.sec; rows.push(sec); } rows.push(...convertExercise(e, bands ? 'Same band and reps as the right side.' : undefined, bands)); });
     return { letter: L, rows };
   }));
   const label = (n, d) => { const L = L4(n), k = L.slice(0, d).filter(x => x === L[d]).length; return 'Day ' + L[d] + (k ? ' · 2nd' : ''); };
   return {
-    id: 'aaron', name: 'Aaron', key: 'gym_aaron_v1', ssDefault: SS_AARON, ready: weeks.length > 0, results: false, tab: 'Program',
-    weeks, weekNames: (prog?.weeks || []).map(W => W.label), nWeeks: weeks.length, nDays: c ? 4 : 3, offsets: c ? [0, 1, 3, 5] : [0, 2, 4], layout: c ? 4 : 3,
-    title: 'Block 1', subtitle: prog?.title || 'Block 1', minutes: c ? '55-75' : '~55',
+    id: 'aaron', name: 'Aaron', key: 'gym_aaron_v1', ssDefault: tab === 'Program' ? SS_AARON : {}, ready: weeks.length > 0, results: false, tab, bands,
+    weeks, weekNames: (prog?.weeks || []).map(W => W.label), nWeeks: weeks.length, nDays: nd, offsets: OFFS[nd], layout: nd,
+    title: tab === 'Program' ? 'Block 1' : tab, subtitle: prog?.title || 'Block 1', minutes: own ? '45-60' : c ? '55-75' : '~55',
     weekName: n => 'Week ' + n, dayName: label, dayTag: (n, d) => 'Day ' + L4(n)[d],
-    dayTags: c ? ['Day A', 'Day B', 'Day C'] : ['Day A', 'Day B'], sides: 'right and left', lead: 'RIGHT', follow: 'LEFT',
+    dayTags: own ? [...new Set(own)].sort().map(x => 'Day ' + x) : c ? ['Day A', 'Day B', 'Day C'] : ['Day A', 'Day B'], sides: 'right and left', lead: 'RIGHT', follow: 'LEFT',
     weekNote: n => prog?.weeks?.[n - 1]?.note || '',
   };
 }
@@ -90,13 +104,13 @@ export function aaronBody(w, P, date) {
   const rows = [...groups].map(([name, xs]) => {
     const done = xs.every(x => !x.skipped && x.rows.filter(r => r.done).length >= x.base);
     let weight = '';
-    xs.forEach(x => { const d = x.rows.filter(r => r.done && num(r.w) != null); if (weight === '' && d.length) weight = num(d[d.length - 1].w); });
+    xs.forEach(x => { const d = x.rows.filter(r => r.done && num(r.w) != null); if (weight === '' && d.length) weight = P.bands ? wTxt(d[d.length - 1].w, P.bands) : num(d[d.length - 1].w); });
     const detail = xs.map(x => { const sd = splitSide(x.name).side, d = x.rows.filter(r => r.done);
       if (x.kind === 'check') return d.length ? 'done' : x.skipped ? 'skipped' : '';
-      return (sd ? sd[0] + ' ' : '') + (d.length ? d.map(r => (r.reps || '') + (x.kind === 'sec' ? ' s' : '') + (x.kind === 'kg' && r.w !== '' ? ' x ' + r.w + ' kg' : '')).join(', ') : x.skipped ? 'skipped' : 'not done'); }).filter(Boolean).join(' | ');
+      return (sd ? sd[0] + ' ' : '') + (d.length ? d.map(r => (r.reps || '') + (x.kind === 'sec' ? ' s' : '') + (x.kind === 'kg' && r.w !== '' ? ' x ' + wTxt(r.w, P.bands) : '')).join(', ') : x.skipped ? 'skipped' : 'not done'); }).filter(Boolean).join(' | ');
     return { name, weight, done, felt: (w.felt || {})[name] || '', detail };
   });
-  return { kind: 'log', week: w.wn, day: P.weeks[w.wn - 1][w.day].letter, date, note: w.note || '', rows };
+  return { kind: 'log', tab: P.tab, week: w.wn, day: P.weeks[w.wn - 1][w.day].letter, date, note: w.note || '', rows };
 }
 
 // Aaron's saved state from the 3-day layout -> 4-day layout. Old day 0, 1, 2 become 0, 2, 3 (letters stay the same),
@@ -112,22 +126,24 @@ export function migrateAaron(s, P, buildSched) {
 }
 
 // Jelena: 6 weeks, 4 days with Arnold and Aaron: Mon A, Tue D (light), Thu B, Sat C. Program and log live in her own Sheet, same Apps Script as Aaron.
-export function makeJelena(prog) {
-  const L3 = ['A', 'D', 'B', 'C'];
+export function makeJelena(prog, tab = 'Program') {
+  const L3 = prog?.order?.length && OFFS[prog.order.length] ? prog.order : ['A', 'D', 'B', 'C'], bands = prog?.bands?.length ? prog.bands : null;
   const weeks = (prog?.weeks || []).map(W => L3.map(L => {
     const rows = [];
     let sec = '';
-    (W.days[L] || []).forEach(e => { if (e.sec !== sec) { sec = e.sec; rows.push(sec); } rows.push(...convertExercise(e, 'Ista kilaža i ponavljanja kao desna.')); });
+    (W.days[L] || []).forEach(e => { if (e.sec !== sec) { sec = e.sec; rows.push(sec); } rows.push(...convertExercise(e, bands ? 'Ista guma i ponavljanja kao desna.' : 'Ista kilaža i ponavljanja kao desna.', bands)); });
     return { letter: L, rows };
   }));
   return {
-    id: 'jelena', name: 'Jelena', key: 'gym_jelena_v1', ssDefault: SS_JELENA, ready: weeks.length > 0, results: false, tab: 'Program',
-    weeks, weekNames: (prog?.weeks || []).map(W => W.label), nWeeks: weeks.length, nDays: 4, offsets: [0, 1, 3, 5],
-    title: 'Ciklus 1', subtitle: prog?.title || 'Ciklus 1', minutes: '60-75',
+    id: 'jelena', name: 'Jelena', key: 'gym_jelena_v1', ssDefault: tab === 'Program' ? SS_JELENA : {}, ready: weeks.length > 0, results: false, tab, bands,
+    weeks, weekNames: (prog?.weeks || []).map(W => W.label), nWeeks: weeks.length, nDays: L3.length, offsets: OFFS[L3.length],
+    title: tab === 'Program' ? 'Ciklus 1' : tab, subtitle: prog?.title || 'Ciklus 1', minutes: '60-75',
     weekName: n => 'Week ' + n, dayName: (n, d) => 'Day ' + L3[d], dayTag: (n, d) => 'Day ' + L3[d],
-    dayTags: ['Day A', 'Day B', 'Day C', 'Day D'], sides: 'right and left', lead: 'RIGHT', follow: 'LEFT',
+    dayTags: [...new Set(L3)].sort().map(x => 'Day ' + x), sides: 'right and left', lead: 'RIGHT', follow: 'LEFT',
     weekNote: n => prog?.weeks?.[n - 1]?.note || '',
   };
 }
-export const makePerson = (pid, prog) => (pid === 'aaron' ? makeAaron(prog) : pid === 'jelena' ? makeJelena(prog) : ARNOLD);
+// Arnold's plans are built into the app; a new cycle is added here under its Sheet tab name.
+export const ARNOLD_PLANS = { [SHEET_TAB]: ARNOLD };
+export const makePerson = (pid, prog, tab) => (pid === 'aaron' ? makeAaron(prog, tab) : pid === 'jelena' ? makeJelena(prog, tab) : ARNOLD_PLANS[tab] || ARNOLD);
 export const KEYS = { arnold: 'gym_v1', aaron: 'gym_aaron_v1', jelena: 'gym_jelena_v1' };

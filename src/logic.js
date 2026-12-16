@@ -77,7 +77,7 @@ export const ytUrl = b => 'https://www.youtube.com/results?search_query=' + enco
 // It never counts: not in DA/NE/POVECAO, not in the Sheet, not a PR.
 export const WARM_PCT = 0.5;
 export const warmW = w => { const n = num(w); if (n == null || n <= 0) return ''; const v = Math.round((n * WARM_PCT) / 2.5) * 2.5; return v > 0 ? fmt(v) : ''; };
-export const needsWarm = (kind, sec, meta) => kind === 'kg' && !/korekcij/i.test(sec || '') && !/^(REHAB|WARM)$/i.test(meta?.type || '');
+export const needsWarm = (kind, sec, meta) => kind === 'kg' && !meta?.noWarm && !/korekcij/i.test(sec || '') && !/^(REHAB|WARM)$/i.test(meta?.type || '');
 export const warmShown = x => (!x.warm ? '' : x.warm.manual || x.warm.fz ? x.warm.w : warmW(x.rows[0]?.w));
 
 export function makeWorkout(wn, d, log = {}, weeks = WEEKS) {

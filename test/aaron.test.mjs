@@ -25,7 +25,7 @@ const sheets = {}, links = {};
 function mkSheet(name, data) {
   const g = (r, c) => ((data[r - 1] || [])[c - 1] ?? '');
   const put = (r, c, v) => { while (data.length < r) data.push([]); const row = data[r - 1]; while (row.length < c) row.push(''); row[c - 1] = v; };
-  return sheets[name] = { data, frozen: 0, getLastRow: () => { let n = data.length; while (n && !data[n - 1].some(x => x !== '' && x != null)) n--; return n; }, setFrozenRows(n) { this.frozen = n; },
+  return sheets[name] = { data, getName: () => name, frozen: 0, getLastRow: () => { let n = data.length; while (n && !data[n - 1].some(x => x !== '' && x != null)) n--; return n; }, setFrozenRows(n) { this.frozen = n; },
     getRange: (r, c, nr = 1, nc = 1) => ({
       getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => g(r + i, c + j))),
       getValue: () => g(r, c), setValue: v => put(r, c, v),
@@ -38,7 +38,7 @@ function mkSheet(name, data) {
 }
 prog.forEach(r => { if (r.length > 1) r[6] = 'Watch'; });
 mkSheet('Program', prog); mkSheet('How to use', how);
-const SpreadsheetApp = { getActive: () => ({ getSheetByName: n => sheets[n] || null, insertSheet: n => mkSheet(n, []) }), CopyPasteType: { PASTE_FORMAT: 1 } };
+const SpreadsheetApp = { getActive: () => ({ getSheetByName: n => sheets[n] || null, getSheets: () => Object.values(sheets), insertSheet: n => mkSheet(n, []) }), CopyPasteType: { PASTE_FORMAT: 1 } };
 const ContentService = { createTextOutput: s => ({ setMimeType: () => JSON.parse(s) }), MimeType: { JSON: 1 } };
 const Logger = { log: () => {} };
 const code = fs.readFileSync('apps-script/Aaron.gs', 'utf8').replace("'PASTE_TOKEN_HERE'", "'t'");

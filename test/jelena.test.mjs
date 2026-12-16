@@ -9,7 +9,7 @@ const links = {}, sheets = {};
 function mkSheet(name, data) {
   const g = (r, c) => ((data[r - 1] || [])[c - 1] ?? '');
   const put = (r, c, v) => { while (data.length < r) data.push([]); const row = data[r - 1]; while (row.length < c) row.push(''); row[c - 1] = v; };
-  return sheets[name] = { data, getLastRow: () => { let n = data.length; while (n && !data[n - 1].some(x => x !== '' && x != null)) n--; return n; },
+  return sheets[name] = { data, getName: () => name, getLastRow: () => { let n = data.length; while (n && !data[n - 1].some(x => x !== '' && x != null)) n--; return n; },
     getRange: (r, c, nr = 1, nc = 1) => ({
       getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => g(r + i, c + j))),
       getValue: () => g(r, c), setValue: v => put(r, c, v),
@@ -20,7 +20,7 @@ function mkSheet(name, data) {
 }
 rows.forEach((r, i) => { if (String(r[6] || '').startsWith('=HYPERLINK')) { links['Program' + (i + 1)] = r[6]; r[6] = 'Watch'; } });
 mkSheet('Program', rows);
-const SpreadsheetApp = { getActive: () => ({ getSheetByName: n => sheets[n] || null, insertSheet: n => mkSheet(n, []) }) };
+const SpreadsheetApp = { getActive: () => ({ getSheetByName: n => sheets[n] || null, getSheets: () => Object.values(sheets), insertSheet: n => mkSheet(n, []) }) };
 const ContentService = { createTextOutput: s => ({ setMimeType: () => JSON.parse(s) }), MimeType: { JSON: 1 } };
 const code = fs.readFileSync('apps-script/Jelena.gs', 'utf8').replace("'PASTE_TOKEN_HERE'", "'t'");
 const GS = new Function('SpreadsheetApp', 'ContentService', 'Logger', code + '; return { doGet, doPost };')(SpreadsheetApp, ContentService, console);
