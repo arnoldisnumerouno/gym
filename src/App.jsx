@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ARNOLD, PEOPLE, makePerson, KEYS, aaronBody, migrateAaron, SS_RENAMED, renamePairs, wTxt, bandOptions, bandParts } from './programs.js';
 import { range, allKeys, iso, fromIso, addDays, dayDiff, toMonday, buildSched } from './sched.js';
 import { switchPlan, baseTab, undoSkipIn } from './plans.js';
-import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED, warmShown, baseOf, dayTpl, ssGroup, ssAfterTick, ssRest, setPair, listOrder } from './logic.js';
+import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED, warmShown, baseOf, dayTpl, ssGroup, ssAfterTick, ssRest, setPair, listOrder, fixDates } from './logic.js';
 
 const RES_NEXT = { DA: 'NE', NE: 'POVECAO', POVECAO: 'DA' };
 const RES_LABEL = { DA: 'DA', NE: 'NE', POVECAO: 'POVEĆAO' };
@@ -78,7 +78,7 @@ function fitProgram(s, P) {
 function load(P) {
   try {
     const s = JSON.parse(localStorage.getItem(P.key));
-    if (s && s.v === 1) { renameOld(s); if (SS_RENAMED[P.id]) s.ss = renamePairs(s.ss, SS_RENAMED[P.id]); const b = blank(P); return fitProgram(jelenaWeek2(anchorMonday(closeWeek1(fixDays(migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout, offs: s.offs }, P, buildSched), P), P), P), P), P); }
+    if (s && s.v === 1) { renameOld(s); s.history = fixDates(s.history, iso, shortDate); if (SS_RENAMED[P.id]) s.ss = renamePairs(s.ss, SS_RENAMED[P.id]); const b = blank(P); return fitProgram(jelenaWeek2(anchorMonday(closeWeek1(fixDays(migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout, offs: s.offs }, P, buildSched), P), P), P), P), P); }
   } catch { /* fresh start */ }
   return blank(P);
 }
@@ -348,6 +348,7 @@ function App({ pid, onSwitch }) {
           {s.prs.length ? s.prs.slice(0, 3).map((r, i) => (<div key={i} className="prrow"><span style={{ fontWeight: 600, minWidth: 0 }}>{r.ex}</span><span style={{ flexShrink: 0 }}><span className="num" style={{ fontSize: 20 }}>{r.val}</span> <span className="muted" style={{ fontSize: 14 }}>{r.when}</span></span></div>))
             : <div className="muted" style={{ fontSize: 15 }}>Lift more than last time and it shows up here.</div>}
         </div>
+        {s.settings.url && real.some(h => !h.synced && h.err) && <button className="card warnbox" onClick={() => go('profile')}>{(n => n + (n === 1 ? ' workout is' : ' workouts are') + ' saved on this phone but not in the Sheet. Tap to see why.')(real.filter(h => !h.synced && h.err).length)}</button>}
         {!s.settings.url && <button className="card warnbox" onClick={() => go('profile')}>Sheet sync is not set up yet. Tap to open Profile.</button>}
       </div>
       <Nav />
@@ -666,8 +667,8 @@ function App({ pid, onSwitch }) {
     const xpEarned = 50 + setsDone * 2 + (w.note ? 5 : 0) + newPrs.length * 10, cell = WEEKS[w.wn - 1][w.day].cell;
     const untouched = w.ex.filter(x => !x.skipped && x.rows.every(r => !r.done && !r.skipped)).length;
     const save = () => {
-      const d = new Date(), snap = w.ex.map(x => ({ n: x.name, k: x.kind, s: x.skipped ? 1 : 0, f: (w.felt || {})[x.meta?.base || splitSide(x.name).base] || '', r: x.rows.map(r => [r.w, r.reps, r.done ? 1 : r.skipped ? 2 : 0]) }));
-      const item = { ts: Date.now(), plan: P.tab, ...(P.bands ? { bands: P.bands } : {}), key: dayKey(w.wn, w.day), ex: snap, name: P.weekName(w.wn) + ' · ' + P.dayName(w.wn, w.day), date: shortDate(d), dur: mmss(elapsed), sets: setsDone, xp: xpEarned, note: w.note, synced: false, err: '',
+      const d = new Date(w.startedAt || Date.now()), snap = w.ex.map(x => ({ n: x.name, k: x.kind, s: x.skipped ? 1 : 0, f: (w.felt || {})[x.meta?.base || splitSide(x.name).base] || '', r: x.rows.map(r => [r.w, r.reps, r.done ? 1 : r.skipped ? 2 : 0]) }));
+      const item = { ts: d.getTime(), dated: 1, plan: P.tab, ...(P.bands ? { bands: P.bands } : {}), key: dayKey(w.wn, w.day), ex: snap, name: P.weekName(w.wn) + ' · ' + P.dayName(w.wn, w.day), date: shortDate(d), dur: mmss(elapsed), sets: setsDone, xp: xpEarned, note: w.note, synced: false, err: '',
         ...(P.results ? { cell, rows: sheetRows(w) } : { body: aaronBody(w, P, iso(d)) }) };
       set(p => {
         const done = { ...p.done, [dayKey(w.wn, w.day)]: true }, log = updateLog(p.log, w, shortDate(d)), nx = nextDay(w.wn, w.day, done, P.nWeeks, P.nDays);

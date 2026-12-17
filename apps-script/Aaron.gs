@@ -73,9 +73,12 @@ function doPost(e) {
     const W = readProgram(sh).weeks.filter(x => x.n === b.week)[0];
     if (!W || !W.rows[b.day]) return json({ ok: false, error: 'Week ' + b.week + ' Day ' + b.day + ' not found in ' + tab });
     const rows = W.rows[b.day];
-    for (let i = 0; i < b.rows.length; i++) if (!rows[b.rows[i].name]) return json({ ok: false, error: '"' + b.rows[i].name + '" is not in Week ' + b.week + ' Day ' + b.day });
+    // An exercise that was renamed or swapped after the workout was opened has no row in the plan any more:
+    // it goes to the Log under the name it was done with, and never blocks the rest of the workout.
+    const onlyLog = b.rows.filter(r => !rows[r.name]).map(r => r.name);
     b.rows.forEach(r => {
       const row = rows[r.name];
+      if (!row) return;
       if (r.weight !== '' && r.weight != null) sh.getRange(row, 8).setValue(r.weight);
       if (r.done) sh.getRange(row, 9).setValue('✓');
       if (r.felt) sh.getRange(row, 10).setValue(r.felt);
@@ -86,7 +89,7 @@ function doPost(e) {
     if (!log.getRange(1, 10).getValue()) log.getRange(1, 10).setValue('Plan');
     const out = b.rows.map((r, i) => [b.date, 'Week ' + b.week, 'Day ' + b.day, r.name, r.detail || '', r.weight === '' ? '' : r.weight, r.done ? '✓' : '', r.felt || '', i === 0 ? (b.note || '') : '', tab]);
     log.getRange(log.getLastRow() + 1, 1, out.length, LOG_HEAD.length).setValues(out);
-    return json({ ok: true, written: b.rows.length });
+    return json({ ok: true, written: b.rows.length, onlyLog });
   } catch (err) { return json({ ok: false, error: String(err) }); }
 }
 

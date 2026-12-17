@@ -54,5 +54,5 @@ ok(res.ok && res.written === body.rows.length, 'sheet accepted ' + res.written +
 const prow = rows.findIndex((x, i) => x[0] === 'Romanian Deadlift (dumbbells)' && i > rows.findIndex(y => y[0] === 'DAY B  noge jednonožno + RDL')) + 1;
 ok(sheets.Program.getRange(prow, 8).getValue() === 10 && sheets.Program.getRange(prow, 9).getValue() === '✓', 'RDL row in Week 1 Day B got weight and tick');
 ok(sheets.Log.getLastRow() === 1 + body.rows.length, 'Log tab got the session');
-ok(!GS.doPost({ postData: { contents: JSON.stringify({ token: 't', ...body, rows: [{ name: 'Squat', weight: 1, done: true }] }) } }).ok, 'unknown exercise refused');
+ok(GS.doPost({ postData: { contents: JSON.stringify({ token: 't', ...body, rows: [{ name: 'Squat', weight: 1, done: true }] }) } }).onlyLog.length === 1, 'unknown exercise goes to the Log only');
 console.log(fails ? fails + ' FAILED' : 'all ok'); process.exit(fails ? 1 : 0);

@@ -69,6 +69,9 @@ export const RENAMED = {
   // Aaron 2026-12-07: dumbbell exercises moved to machines and cables
   'Incline Dumbbell Press': 'Incline Machine Chest Press', 'Single-Arm Dumbbell Row - RIGHT': 'Single-Arm Machine Row - RIGHT', 'Single-Arm Dumbbell Row - LEFT': 'Single-Arm Machine Row - LEFT', 'Seated Dumbbell Shoulder Press': 'Machine Shoulder Press', 'Seated Dumbbell Curl': 'Machine Biceps Curl', 'Hammer Curl': 'Cable Rope Hammer Curl', 'Seated Wrist Curl': 'Cable Wrist Curl', 'Reverse Wrist Curl': 'Cable Reverse Wrist Curl', 
   'Y podizanje potrbuske': 'Y podizanje u pretklonu 90 st (stojeci)', 'Vanjska rotacija bocno lezeci - LIJEVA': 'Vanjska rotacija na kablu - LIJEVA', 'Vanjska rotacija bocno lezeci - DESNA': 'Vanjska rotacija na kablu - DESNA' };
+// A workout belongs to the day it was started, also when Finish is tapped days later. Saved ones open longer than 12 h are moved once.
+export const startOf = h => { const [m, s] = String(h.dur || '').split(':').map(Number); return h.ts - ((m || 0) * 60 + (s || 0)) * 1000; };
+export const fixDates = (history, isoOf, short) => (history || []).map(h => { if (h.skip || h.dated || h.ts - startOf(h) < 12 * 3600e3) return h; const ts = startOf(h), d = new Date(ts); return { ...h, dated: 1, ts, date: short(d), ...(h.body ? { body: { ...h.body, date: isoOf(d) } } : {}) }; });
 export const en = b => EN[b] || b;
 export const ytUrl = b => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(en(b).replace(/\((light|easy)\)|\s+light$/gi, '').replace(/[()]/g, '').replace(/\s+/g, ' ').trim() + ' exercise form');
 

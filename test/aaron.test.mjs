@@ -101,7 +101,7 @@ ok(prog[15][7] === 12 && prog[15][9] === 'hard' && prog[10][8] === '✓', 'leg e
 ok(prog[18][8] === '' || prog[18][8] == null, 'chest press not ticked');
 const wB = 4 + 33; ok(!prog[wB][7], 'Day B leg extension untouched');
 ok(sheets.Log.data.length === 1 + body.rows.length && sheets.Log.data[1][3] === 'Easy walk (treadmill, flat)', 'Log rows appended');
-r = GS.doPost({ postData: { contents: JSON.stringify({ token: 't', ...body, rows: [{ name: 'Squat', weight: 1, done: true }] }) } }); ok(!r.ok && /not in Week 1/.test(r.error), 'unknown exercise refused: ' + r.error);
+r = GS.doPost({ postData: { contents: JSON.stringify({ token: 't', ...body, rows: [{ name: 'Squat', weight: 1, done: true }] }) } }); ok(r.ok && r.onlyLog.length === 1, 'unknown exercise goes to the Log only');
 r = GS.doPost({ postData: { contents: JSON.stringify({ token: 'bad', ...body }) } }); ok(!r.ok, 'wrong key refused');
 r = GS.doPost({ postData: { contents: JSON.stringify({ token: 't', cell: 'PING' }) } }); ok(r.ok, 'ping');
 const b2 = aaronBody(makeWorkout(2, 0, {}, P.weeks), P, 'x'); ok(b2.day === 'B', 'week 2 session 1 is Day B');
