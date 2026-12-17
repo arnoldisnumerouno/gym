@@ -23,9 +23,16 @@ await session(async () => {
   await page.locator('.setrow:not(.warmrow) .tick').nth(1).click(); ok(await page.locator('.askfelt').count() === 1, 'asked after the last set');
   ok(await page.locator('.nextbar.askfelt').count() === 1 && await page.locator('.nextbtn').count() === 0, 'asked in the bottom bar, in place of Next');
   await page.waitForTimeout(700); await page.screenshot({ path: 'test/felt-ask.png' });
-  await page.click('.askfelt .chip >> text=easy'); ok(await page.locator('.askfelt').count() === 0 && await page.locator('.feltsaved .chip-on >> text=easy').count() === 1, 'easy picked: bar back to Next, answer shown on screen');
+  await page.click('.askfelt .chip >> text=easy'); ok(await page.locator('.askfelt').count() === 0 && await page.locator('.feltsaved .feltlocked >> text=easy').count() === 1 && await page.locator('.feltsaved .chip').count() === 0, 'easy picked: bar back to Next, answer marked and not tappable');
+  await page.waitForTimeout(700); await page.locator('.feltsaved').screenshot({ path: 'test/felt-locked.png' });
+  await page.click('.feltsaved >> text=Change'); ok(await page.locator('.feltsaved .chip[aria-pressed=true]').innerText() === '✓ easy', 'Change opens the choices, easy marked');
+  await page.click('.feltsaved .chip >> text=hard'); ok(await page.locator('.feltlocked >> text=hard').count() === 1, 'changed to hard and locked again');
+  await page.click('.feltsaved >> text=Change'); await page.click('.feltsaved .chip >> text=easy');
+  await page.click('.feltsaved >> text=Change'); await page.click('.feltsaved .chip >> text=easy'); ok(await page.locator('.feltlocked >> text=easy').count() === 1, 'tapping the same answer keeps it');
+  await page.click('text=Effort (RPE / RIR)'); const r8 = page.locator('.grid5 .chip', { hasText: '8' }); await r8.click(); await r8.click();
+  ok(await r8.getAttribute('aria-pressed') === 'true', 'RPE 8 marked, second tap does not clear it'); await page.waitForTimeout(300); await page.locator('.card', { hasText: 'Effort on your hardest set' }).last().screenshot({ path: 'test/felt-rpe.png' });
 });
-ok(await page.locator('.chip-on >> text=easy').count() === 1, 'summary shows easy already picked');
+ok(await page.locator('.feltlocked >> text=easy').count() === 1, 'summary shows easy already picked');
 await page.screenshot({ path: 'test/felt-summary.png', fullPage: true });
 await page.click('text=Save and close'); await page.waitForTimeout(500);
 const log = await page.evaluate(() => JSON.parse(localStorage.getItem('gym_aaron_v1')).log['Leg Press']);

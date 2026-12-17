@@ -60,6 +60,7 @@ for (let k = 0; k < 4; k++) { await tickFirstOpen(); await page.waitForTimeout(2
 ok(await page.locator('.askfelt').count() === 1, 'pair done: asked how it felt');
 const a1 = await page.locator('.askfelt').innerText(); await page.click('.askfelt .chip >> text=ok');
 const a2 = await page.locator('.askfelt').innerText().catch(() => '');
+ok(await page.locator('.askfelt .feltprev').innerText().catch(() => '').then(x => /^✓ .+: ok$/.test(x)), 'second question shows the first answer as recorded'); await page.waitForTimeout(300); await page.locator('.askfelt').screenshot({ path: 'test/felt-pair.png' });
 ok(/Machine Chest Press|Leg Press/.test(a1) && /Machine Chest Press|Leg Press/.test(a2) && a1.split('\n')[1] !== a2.split('\n')[1], 'asked for both: ' + a1.split('\n')[1] + ' / ' + a2.split('\n')[1]);
 await page.click('.askfelt .chip >> text=easy');
 ok(await page.locator('.askfelt').count() === 0, 'no more questions');

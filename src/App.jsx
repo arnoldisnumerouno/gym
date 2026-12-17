@@ -223,7 +223,12 @@ function App({ pid, onSwitch }) {
     return ['Not started', { background: '#262628', color: '#A6A6AB' }];
   };
   const askEach = s.settings.askEach ?? !P.results;
-  const setFelt = (nm, f) => set(p => ({ wk: { ...p.wk, felt: { ...(p.wk.felt || {}), [nm]: (p.wk.felt || {})[nm] === f ? '' : f } } }));
+  const setFelt = (nm, f) => set(p => ({ wk: { ...p.wk, felt: { ...(p.wk.felt || {}), [nm]: f } } }));
+  const pickFelt = (nm, f) => { setFelt(nm, f); setUi(u => ({ ...u, feltEdit: null })); };
+  // Answered = locked and marked; only Change opens the choices again.
+  const feltBox = (nm, cur) => cur && ui.feltEdit !== nm
+    ? <div className="row between feltlocked" style={{ minHeight: 44 }}><span style={{ fontWeight: 700, fontSize: 17, color: FELT_COLOR[cur] }}>✓ {cur}</span><button className="btn btn-g" aria-label={'Change how ' + en(nm) + ' felt'} onClick={() => setUi(u => ({ ...u, feltEdit: nm }))}>Change</button></div>
+    : <div className="row" style={{ gap: 6 }}>{['easy', 'ok', 'hard'].map(f => <button key={f} className="chip grow" aria-pressed={cur === f} style={cur === f ? { borderColor: FELT_COLOR[f], background: FELT_COLOR[f], color: '#121212', fontWeight: 700 } : {}} onClick={() => pickFelt(nm, f)}>{cur === f ? '✓ ' : ''}{f}</button>)}</div>;
   const finishedEx = x => x.skipped || x.rows.every(r => r.done || r.skipped);
   const elapsed = w.startedAt ? (w.finishedAt || now) - w.startedAt : 0;
   const doneEx = w.ex.filter(x => finishedEx(x)).length;
@@ -560,9 +565,7 @@ function App({ pid, onSwitch }) {
             {isKg && !P.bands && <button className="btn" style={{ borderStyle: 'dashed', borderColor: '#FF9F0A', color: '#FF9F0A' }} onClick={() => { const l = e.rows.filter(r => r.done).slice(-1)[0] || e.rows.filter(r => !r.skipped).slice(-1)[0] || e.rows[e.rows.length - 1], n = (num(l.w) || 0) + 5; setEx(ci, x => { x.rows.push({ w: fmt(n), reps: l.reps, done: false, manual: true }); return x; }); say('Added a set at ' + fmt(n) + ' kg'); }}>Felt easy? +5 kg set</button>}
           </div>}
         </div>
-        {feltDone && feltCur && (() => { const nm = feltName, cur = feltCur;
-          return <div className="card col6 feltsaved" style={{ borderColor: cur ? '#3A3A3D' : '#FFD600' }}><div className="row between baseline"><div className="lbl">How did it feel?</div><div className="muted" style={{ fontSize: 14 }}>{cur ? 'Saved' : 'Tap to pick'}</div></div>
-            <div className="row" style={{ gap: 6 }}>{['easy', 'ok', 'hard'].map(f => <button key={f} className={'chip grow' + (cur === f ? ' chip-on' : '')} style={cur === f ? { borderColor: FELT_COLOR[f], color: FELT_COLOR[f], background: '#262628', fontWeight: 700 } : {}} onClick={() => setFelt(nm, f)}>{f}</button>)}</div></div>; })()}
+        {feltDone && feltCur && <div className="card col6 feltsaved"><div className="lbl">How did it feel?</div>{feltBox(feltName, feltCur)}</div>}
 
         {!isCheck && <div className={'card col10' + (over ? ' restover' : '')} style={over ? { background: '#262628', borderColor: '#FFD600' } : running ? { borderColor: '#FF2B4A' } : {}}>
           <div className="row between baseline"><div className="lbl" style={over ? { color: '#FF9F0A' } : {}}>Rest between sets</div><div className="muted" style={{ fontSize: 14 }}>Program: {fmtRest(e.rest)}</div></div>
@@ -590,7 +593,7 @@ function App({ pid, onSwitch }) {
           : <div className="card col10">
             <div className="row between"><div className="lbl">Effort on your hardest set</div><button className="btn btn-g" onClick={() => setUi(u => ({ ...u, effOpen: false }))}>Done</button></div>
             <div className="row" style={{ gap: 6 }}>{['RPE', 'RIR'].map(m => <button key={m} className={'chip' + (ui.effMode === m ? ' chip-on' : '')} onClick={() => setUi(u => ({ ...u, effMode: m }))}>{m}</button>)}</div>
-            <div className="grid5">{[6, 7, 8, 9, 10].map(v => <button key={v} className={'chip' + (e.effort === v ? ' chip-on' : '')} style={{ padding: 0, fontSize: 17 }} onClick={() => setEx(ci, x => { x.effort = x.effort === v ? null : v; return x; })}>{ui.effMode === 'RPE' ? v : v === 6 ? '4+' : 10 - v}</button>)}</div>
+            <div className="grid5">{[6, 7, 8, 9, 10].map(v => <button key={v} className={'chip' + (e.effort === v ? ' chip-on' : '')} aria-pressed={e.effort === v} style={{ padding: 0, fontSize: 17, ...(e.effort === v ? { borderColor: '#FFD600', background: '#FFD600', color: '#121212', fontWeight: 700 } : {}) }} onClick={() => setEx(ci, x => { x.effort = v; return x; })}>{e.effort === v ? '✓ ' : ''}{ui.effMode === 'RPE' ? v : v === 6 ? '4+' : 10 - v}</button>)}</div>
             <div className="muted" style={{ fontSize: 14 }}>{e.effort ? (ui.effMode === 'RPE' ? 'RPE ' + e.effort : 'RIR ' + (10 - e.effort)) + ': ' + RPE_TEXT[e.effort] : ui.effMode === 'RPE' ? 'RPE: how hard your hardest set felt, from 6 (easy) to 10 (max).' : 'RIR: reps in reserve, how many more reps you could have done.'}</div>
           </div>}
 
@@ -602,8 +605,9 @@ function App({ pid, onSwitch }) {
           : <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setUi(u => ({ ...u, noteOpen: true, noteDraft: '' }))}>+ Add note</button>}
       </div>
       {askNow ? <div className="nextbar askfelt" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
-        <div className="row between baseline"><div style={{ fontWeight: 700, fontSize: 17 }}>How did it feel?</div><div className="muted" style={{ fontSize: 14 }}>{en(baseOf(ax))}{ax.rows.some(r => r.done && num(r.w) != null) ? ' · ' + kgT(ax.rows.filter(r => r.done && num(r.w) != null).slice(-1)[0].w) : ''}</div></div>
-        <div className="row" style={{ gap: 6 }}>{['easy', 'ok', 'hard'].map(f => <button key={f} className="chip grow tall" style={{ borderColor: FELT_COLOR[f], color: FELT_COLOR[f], fontWeight: 700 }} onClick={() => setFelt(baseOf(ax), f)}>{f}</button>)}
+        {(g || []).filter(i => i !== askIdx && (w.felt || {})[baseOf(w.ex[i])]).map(i => { const b = baseOf(w.ex[i]), f = w.felt[b]; return <div key={i} className="feltprev" style={{ fontSize: 15, fontWeight: 600, color: FELT_COLOR[f] }}>✓ {en(b)}: {f}</div>; })}
+        <div className="row between baseline"><div style={{ fontWeight: 700, fontSize: 17 }}>How did it feel?</div><div style={{ fontSize: 15, fontWeight: 600, textAlign: 'right' }}>{en(baseOf(ax))}{ax.rows.some(r => r.done && num(r.w) != null) ? ' · ' + kgT(ax.rows.filter(r => r.done && num(r.w) != null).slice(-1)[0].w) : ''}</div></div>
+        <div className="row" style={{ gap: 6 }}>{['easy', 'ok', 'hard'].map(f => <button key={f} className="chip grow tall" style={{ borderColor: FELT_COLOR[f], color: FELT_COLOR[f], fontWeight: 700 }} onClick={() => pickFelt(baseOf(ax), f)}>{f}</button>)}
           <button className="chip grow tall feltskip" onClick={() => setEx(askIdx, x => { x.feltSkip = true; return x; })}>Skip</button></div>
       </div> :
       <div className="nextbar">
@@ -698,7 +702,7 @@ function App({ pid, onSwitch }) {
           return <div className="card rise3 col6">
             <div className="row between baseline"><div className="lbl">How did it feel?</div><div className="muted" style={{ fontSize: 14 }}>Tap to pick</div></div>
             {names.map(nm => <div key={nm} className="col" style={{ gap: 6, paddingTop: 6, borderTop: '1px solid #3A3A3D' }}><span style={{ fontWeight: 600 }}>{nm}</span>
-              <div className="row" style={{ gap: 6 }}>{['easy', 'ok', 'hard'].map(f => <button key={f} className={'chip grow' + (felt[nm] === f ? ' chip-on' : '')} style={felt[nm] === f ? { borderColor: FELT_COLOR[f], color: FELT_COLOR[f], background: '#262628', fontWeight: 700 } : {}} onClick={() => setFelt(nm, f)}>{f}</button>)}</div></div>)}
+              {feltBox(nm, felt[nm])}</div>)}
           </div>; })()}
         {P.results && <div className="card rise3 col6">
           <div className="row between baseline"><div className="lbl">Napravio?</div><div className="muted" style={{ fontSize: 14 }}>Tap a result to change it</div></div>
