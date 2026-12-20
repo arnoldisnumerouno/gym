@@ -1,5 +1,6 @@
 // One app, more people. Each person has a program (P) with its own data, labels and Sheet sync.
 import { WEEKS, WEEK_NAMES, SHEET_TAB, splitSide, num } from './logic.js';
+import PROGRAM2 from './program2.json' with { type: 'json' };
 
 export const PEOPLE = [['arnold', 'Arnold'], ['aaron', 'Aaron'], ['jelena', 'Jelena']];
 
@@ -143,7 +144,13 @@ export function makeJelena(prog, tab = 'Program') {
     weekNote: n => prog?.weeks?.[n - 1]?.note || '',
   };
 }
+// Ciklus 2: a friend's one-week program (4 days). Rounds and circuits are supersets by default (tri-sets for the 20 min circuit and the EMOM).
+export const SS_C2 = {"d0": [["Upright row (sipka)", "Cekic pregib (2 bucice)"], ["Kosa klupa biceps pregib (2 bucice)", "Kosa klupa biceps pregib (1 bucica, max)"]], "d1": [["Obrnuto povlacenje", "Veslo (cal)", "Trbusnjak"]], "d2": [["Lateral raise (2 bucice)", "Triceps dips", "Reverse fly (2 bucice)"]], "d3": [["Bench s 2 bucice", "Straznji iskorak (2 bucice)"]]};
+export const ARNOLD_C2 = {
+  ...ARNOLD, tab: 'Ciklus 2', weeks: PROGRAM2, weekNames: ['Prijateljev program'], nWeeks: 1, ssDefault: SS_C2,
+  title: 'Ciklus 2', subtitle: 'Ciklus 2 · Prijateljev program', minutes: '~60',
+};
 // Arnold's plans are built into the app; a new cycle is added here under its Sheet tab name.
-export const ARNOLD_PLANS = { [SHEET_TAB]: ARNOLD };
+export const ARNOLD_PLANS = { [SHEET_TAB]: ARNOLD, 'Ciklus 2': ARNOLD_C2 };
 export const makePerson = (pid, prog, tab) => (pid === 'aaron' ? makeAaron(prog, tab) : pid === 'jelena' ? makeJelena(prog, tab) : ARNOLD_PLANS[tab] || ARNOLD);
 export const KEYS = { arnold: 'gym_v1', aaron: 'gym_aaron_v1', jelena: 'gym_jelena_v1' };

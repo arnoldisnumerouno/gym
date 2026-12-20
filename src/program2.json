@@ -1,0 +1,459 @@
+[
+[
+{
+"cell": "G7",
+"rows": [
+"A - bench",
+[
+"Bench press 5RM",
+"Najteža kilaža za 5 ponavljanja (5RM). Zagrij se postupno, pa upiši kilažu.",
+"3",
+[
+{
+"kind": "kg",
+"w": "",
+"reps": "5",
+"label": "5RM"
+}
+]
+],
+[
+"Bench press -30%",
+"Skini 30 % s današnjeg 5RM. 4 serije po 8-10.",
+"2",
+[
+{
+"kind": "kg",
+"w": "",
+"reps": "10",
+"label": "8-10 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "10",
+"label": "8-10 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "10",
+"label": "8-10 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "10",
+"label": "8-10 reps"
+}
+],
+null,
+{
+"noWarm": true
+}
+],
+"B - 3 runde",
+[
+"Upright row (sipka)",
+"Šipka uz tijelo do donjeg dijela prsa, laktovi vode. Kilaža izazovna, ali 20 u komadu.",
+"2-3",
+[
+{
+"kind": "kg",
+"w": "",
+"reps": "20",
+"label": "20 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "20",
+"label": "20 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "20",
+"label": "20 reps"
+}
+],
+null,
+{
+"noWarm": true
+}
+],
+[
+"Cekic pregib (2 bucice)",
+"Hammer curl s dvije bučice. Kilaža izazovna, ali 20 u komadu.",
+"2-3",
+[
+{
+"kind": "kg",
+"w": "",
+"reps": "20",
+"label": "20 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "20",
+"label": "20 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "20",
+"label": "20 reps"
+}
+],
+null,
+{
+"noWarm": true
+}
+],
+"C - 3 runde",
+[
+"Kosa klupa biceps pregib (2 bucice)",
+"Ležiš na trbuhu na kosoj klupi. 10-15 ponavljanja, pa odmah nastavi s jednom bučicom.",
+"2",
+[
+{
+"kind": "kg",
+"w": "",
+"reps": "15",
+"label": "10-15 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "15",
+"label": "10-15 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "15",
+"label": "10-15 reps"
+}
+],
+null,
+{
+"noWarm": true
+}
+],
+[
+"Kosa klupa biceps pregib (1 bucica, max)",
+"Odmah nakon dvije bučice: jedna bučica, max ponavljanja.",
+"2",
+[
+{
+"kind": "kg",
+"w": "",
+"reps": "",
+"label": "max reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "",
+"label": "max reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "",
+"label": "max reps"
+}
+],
+null,
+{
+"noWarm": true
+}
+]
+]
+},
+{
+"cell": "G19",
+"rows": [
+"A - cucanj",
+[
+"Straznji cucanj 20RM",
+"Najteža kilaža za 20 ponavljanja u jednoj seriji. Poslije 5 min odmora.",
+"5",
+[
+{
+"kind": "kg",
+"w": "",
+"reps": "20",
+"label": "20RM"
+}
+]
+],
+[
+"Straznji cucanj 3x10",
+"Ista kilaža kao 20RM.",
+"3",
+[
+{
+"kind": "kg",
+"w": "",
+"reps": "10",
+"label": "10 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "10",
+"label": "10 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "10",
+"label": "10 reps"
+}
+],
+null,
+{
+"noWarm": true
+}
+],
+"B - 20 min, lagan tempo",
+[
+"Obrnuto povlacenje",
+"Krug: 12 obrnuto povlačenje, 12 cal veslo, 24 trbušnjak, bez odmora. Što više rundi u 20 min, lagan tempo. Stigneš li više od 6 rundi, dodaj seriju.",
+"0.1",
+[
+"12",
+"12",
+"12",
+"12",
+"12",
+"12"
+]
+],
+[
+"Veslo (cal)",
+"Ergometar za veslanje, 12 kalorija.",
+"0.1",
+[
+"12 cal",
+"12 cal",
+"12 cal",
+"12 cal",
+"12 cal",
+"12 cal"
+]
+],
+[
+"Trbusnjak",
+"24 ponavljanja.",
+"0.1",
+[
+"24",
+"24",
+"24",
+"24",
+"24",
+"24"
+]
+]
+]
+},
+{
+"cell": "G29",
+"rows": [
+"A - 20 min",
+[
+"Zgibovi s gumom",
+"Max zgibova po seriji, odmor oko 3 min, ukupno 20 minuta (oko 5 serija). Cilj 10+, uzmi jaču gumu ako treba.",
+"3",
+[
+"max",
+"max",
+"max",
+"max",
+"max"
+]
+],
+"B - emom 24 min",
+[
+"Lateral raise (2 bucice)",
+"EMOM: svaka stanica 50 s rada, 10 s prijelaz. Redom lateral raise, dips, reverse fly, pa minuta odmora. 6 rundi. Male kilaže, cilj je raditi cijelih 50 s.",
+"1",
+[
+"50 sek",
+"50 sek",
+"50 sek",
+"50 sek",
+"50 sek",
+"50 sek"
+]
+],
+[
+"Triceps dips",
+"50 s rada.",
+"1",
+[
+"50 sek",
+"50 sek",
+"50 sek",
+"50 sek",
+"50 sek",
+"50 sek"
+]
+],
+[
+"Reverse fly (2 bucice)",
+"50 s rada.",
+"1",
+[
+"50 sek",
+"50 sek",
+"50 sek",
+"50 sek",
+"50 sek",
+"50 sek"
+]
+]
+]
+},
+{
+"cell": "G38",
+"rows": [
+"A - mrtvo dizanje",
+[
+"Mrtvo dizanje 5RM",
+"Najteža kilaža za 5 ponavljanja (5RM). Zagrij se postupno, pa upiši kilažu.",
+"3",
+[
+{
+"kind": "kg",
+"w": "",
+"reps": "5",
+"label": "5RM"
+}
+]
+],
+[
+"Mrtvo dizanje -30%",
+"Skini 30 % s današnjeg 5RM. 4 serije po 8-10.",
+"3",
+[
+{
+"kind": "kg",
+"w": "",
+"reps": "10",
+"label": "8-10 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "10",
+"label": "8-10 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "10",
+"label": "8-10 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "10",
+"label": "8-10 reps"
+}
+],
+null,
+{
+"noWarm": true
+}
+],
+"B - 5 rundi",
+[
+"Bench s 2 bucice",
+"20 ponavljanja.",
+"3-4",
+[
+{
+"kind": "kg",
+"w": "",
+"reps": "20",
+"label": "20 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "20",
+"label": "20 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "20",
+"label": "20 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "20",
+"label": "20 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "20",
+"label": "20 reps"
+}
+],
+null,
+{
+"noWarm": true
+}
+],
+[
+"Straznji iskorak (2 bucice)",
+"20 ponavljanja (u programu nije pisalo jesu li ukupno ili po nozi).",
+"3-4",
+[
+{
+"kind": "kg",
+"w": "",
+"reps": "20",
+"label": "20 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "20",
+"label": "20 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "20",
+"label": "20 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "20",
+"label": "20 reps"
+},
+{
+"kind": "kg",
+"w": "",
+"reps": "20",
+"label": "20 reps"
+}
+],
+null,
+{
+"noWarm": true
+}
+]
+]
+}
+]
+]

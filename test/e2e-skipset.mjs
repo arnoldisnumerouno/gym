@@ -33,11 +33,11 @@ ok(await rows.nth(n - 1).locator('text=skipped').count() + await page.locator('t
 ok(await page.locator('text=Set 3 skipped').count() === 0, 'undo exercise skip restores set 3');
 // skip every set by hand: shows Skipped and counts as finished
 await page.click('text=Reset exercise'); await page.click('.sheet button >> text=Reset exercise');
-const prog0 = await page.locator('.topbar').innerText();
+const prog0 = await page.locator('.nextbar .lbl').innerText();
 for (let k = 1; k <= n; k++) { await page.click('[aria-label="More actions for set ' + k + '"]'); await page.click('.sheet button >> text=Skip this set'); }
 ok(await page.locator('text=All sets skipped').count() === 1, 'header: All sets skipped');
 ok(await page.locator('.nextbar >> text=Skipped').count() === 1, 'bottom bar: Skipped');
-const prog1 = await page.locator('.topbar').innerText(); const d = s => +s.match(/(\d+) of \d+ exercises/)[1];
+const prog1 = await page.locator('.nextbar .lbl').innerText(); const d = s => +s.match(/(\d+) done/i)[1];
 ok(d(prog1) === d(prog0) + 1, 'all sets skipped counts as finished (' + d(prog0) + ' -> ' + d(prog1) + ')');
 await page.click('text=Exercises');
 ok(await page.locator('.exrow', { hasText: 'Barbell back squat' }).locator('text=Skipped').count() === 1, 'list badge Skipped, not 0/0');

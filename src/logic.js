@@ -29,6 +29,25 @@ export function splitSide(name) {
 
 // English display names. The Croatian name stays the key for logs and the Sheet (Apps Script checks column A).
 export const EN = { 'Sklekovi': 'Push-up',
+  "Bench press 5RM": "Barbell bench press 5RM",
+  "Bench press -30%": "Barbell bench press -30%",
+  "Upright row (sipka)": "Barbell upright row",
+  "Cekic pregib (2 bucice)": "Dumbbell hammer curl",
+  "Kosa klupa biceps pregib (2 bucice)": "Prone incline dumbbell curl",
+  "Kosa klupa biceps pregib (1 bucica, max)": "Prone incline single dumbbell curl (max)",
+  "Straznji cucanj 20RM": "Barbell back squat 20RM",
+  "Straznji cucanj 3x10": "Barbell back squat 3x10",
+  "Obrnuto povlacenje": "Inverted row",
+  "Veslo (cal)": "Rowing machine (calories)",
+  "Trbusnjak": "Crunch",
+  "Zgibovi s gumom": "Band assisted pull-up",
+  "Lateral raise (2 bucice)": "Dumbbell lateral raise",
+  "Triceps dips": "Triceps dips",
+  "Reverse fly (2 bucice)": "Dumbbell reverse fly",
+  "Mrtvo dizanje 5RM": "Conventional deadlift 5RM",
+  "Mrtvo dizanje -30%": "Conventional deadlift -30%",
+  "Bench s 2 bucice": "Dumbbell bench press",
+  "Straznji iskorak (2 bucice)": "Dumbbell reverse lunge",
   "Clamshell s gumom": "Banded clamshell",
   "Copenhagen plank": "Copenhagen plank",
   "Cucanj sa sipkom": "Barbell back squat",
@@ -122,8 +141,8 @@ export function autoResult(x) {
 export const result = x => x.res || autoResult(x);
 
 // Rows for the Sheet, starting at the day's KOREKCIJSKE row: 5 set columns + Napravio?, and the exercise name for a safety check.
-export function sheetRows(w) {
-  const D = WEEKS[w.wn - 1][w.day];
+export function sheetRows(w, weeks = WEEKS) {
+  const D = weeks[w.wn - 1][w.day];
   let i = 0;
   return D.rows.map(r => {
     if (typeof r === 'string') return { name: null, values: ['', '', '', '', '', ''] };
@@ -134,7 +153,7 @@ export function sheetRows(w) {
     return { name: x.name, values: [...v, result(x)] };
   });
 }
-export const sheetText = w => sheetRows(w).map(r => r.values.join('\t')).join('\n');
+export const sheetText = (w, weeks = WEEKS) => sheetRows(w, weeks).map(r => r.values.join('\t')).join('\n');
 
 export function nextDay(wn, d, done, nWeeks = 5, nDays = 4) {
   for (let k = 1; k <= nDays; k++) { const dd = (d + k) % nDays; if (!done[dayKey(wn, dd)]) return { wn, d: dd }; }
@@ -197,6 +216,18 @@ export const ssRest = (ex, g) => Math.max(...g.map(i => ex[i].restSel || ex[i].r
 export function setPair(pairs, b, partner) {
   const out = (pairs || []).filter(p => !p.includes(b) && (partner == null || !p.includes(partner)));
   return partner == null ? out : out.concat([[b, partner]]);
+}
+// Supersets of more than two (tri-set, giant set): add partner to b's group (partner leaves any other group first),
+// or start a new group [b, partner]. toggleInGroup removes partner when it is already in b's group.
+export function addToGroup(pairs, b, partner) {
+  const clean = (pairs || []).map(p => p.filter(x => x !== partner)).filter(p => p.length > 1);
+  const mine = clean.find(p => p.includes(b));
+  return mine ? clean.map(p => (p === mine ? p.concat(partner) : p)) : clean.concat([[b, partner]]);
+}
+export function leaveGroup(pairs, b) { return (pairs || []).map(p => p.filter(x => x !== b)).filter(p => p.length > 1); }
+export function toggleInGroup(pairs, b, partner) {
+  const mine = (pairs || []).find(p => p.includes(b));
+  return mine && mine.includes(partner) ? leaveGroup(pairs, partner) : addToGroup(pairs, b, partner);
 }
 // Display order for the exercise list: a pair is shown together where its first exercise is.
 export function listOrder(ex, pairs) {

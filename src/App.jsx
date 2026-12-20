@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ARNOLD, PEOPLE, makePerson, KEYS, aaronBody, migrateAaron, SS_RENAMED, renamePairs, wTxt, bandOptions, bandParts } from './programs.js';
+import { ARNOLD, ARNOLD_PLANS, PEOPLE, makePerson, KEYS, aaronBody, migrateAaron, SS_RENAMED, renamePairs, wTxt, bandOptions, bandParts } from './programs.js';
 import { range, allKeys, iso, fromIso, addDays, dayDiff, toMonday, buildSched } from './sched.js';
 import { switchPlan, baseTab, undoSkipIn } from './plans.js';
-import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED, warmShown, baseOf, dayTpl, ssGroup, ssAfterTick, ssRest, setPair, listOrder, fixDates } from './logic.js';
+import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED, warmShown, baseOf, dayTpl, ssGroup, ssAfterTick, ssRest, setPair, toggleInGroup, leaveGroup, listOrder, fixDates } from './logic.js';
 
 const RES_NEXT = { DA: 'NE', NE: 'POVECAO', POVECAO: 'DA' };
 const RES_LABEL = { DA: 'DA', NE: 'NE', POVECAO: 'POVEĆAO' };
@@ -92,7 +92,7 @@ const niceDate = t => { const d = fromIso(t); return DOW[d.getDay()].slice(0, 3)
 
 async function postToSheet(settings, item) {
   if (!settings.url || !settings.token) throw new Error('Sheet sync is not set up (Settings).');
-  const body = item.body || { tab: ARNOLD.tab, cell: item.cell, rows: item.rows };
+  const body = item.body || { tab: item.plan || ARNOLD.tab, cell: item.cell, rows: item.rows };
   const res = await fetch(settings.url, { method: 'POST', body: JSON.stringify({ token: settings.token, ...body }) });
   const j = await res.json();
   if (!j.ok) throw new Error(j.error || 'Sheet error');
@@ -478,7 +478,7 @@ function App({ pid, onSwitch }) {
     const rs = s.rest, running = rs && rs.endAt > now, over = rs && rs.endAt <= now;
     const restSel = e.restSel || e.rest, presets = [60, 90, 120, 180], isCustom = !!e.restCustom || !presets.includes(restSel);
     const ringOff = rs ? (364.4 * (1 - Math.max(0, Math.min(1, (rs.endAt - now) / (rs.dur || 1))))).toFixed(1) : 0;
-    const queue = w.ex.map((x, i) => i).slice(ci + 1).concat(w.ex.map((x, i) => i).slice(0, ci)).filter(i => !finishedEx(w.ex[i]));
+    const ord = listOrder(w.ex, pairs), opos = ord.indexOf(ci), queue = ord.slice(opos + 1).concat(ord.slice(0, opos)).filter(i => !finishedEx(w.ex[i]));
     const g = ssGroup(w.ex, pairs, ci), gNext = g ? (() => { const pos = g.indexOf(ci); for (let k = 1; k < g.length; k++) { const j = g[(pos + k) % g.length]; if (!finishedEx(w.ex[j])) return j; } return null; })() : null;
     const nIdx = gNext != null ? gNext : queue.length ? queue[0] : null, openHere = finishedEx(e) ? 0 : left;
     // "How did it feel?" is asked in the bottom bar when the exercise is finished, in place of Next, and can be skipped.
@@ -492,7 +492,7 @@ function App({ pid, onSwitch }) {
     const isCheck = e.kind === 'check';
     const repsSpan = !isKg ? { gridColumn: 'span 2' } : {};
     screen = (<>
-      <TopBar left={<BackBtn label="Exercises" onClick={() => go('workout')} />} center={<><div style={{ fontSize: 17, fontWeight: 700 }}>{P.dayName(w.wn, w.day)}</div><div className="muted" style={{ fontSize: 14, whiteSpace: 'nowrap' }}>{progress}</div></>}
+      <TopBar left={<BackBtn label="Exercises" onClick={() => go('workout')} />} center={<div style={{ fontSize: 17, fontWeight: 700 }}>{P.dayName(w.wn, w.day)}</div>}
         right={<div className="clockpill"><span className="dot8" style={{ background: w.startedAt ? '#30D158' : '#4A4A4E' }} /><span className="num" style={{ fontSize: 20, lineHeight: 1 }}>{mmss(elapsed)}</span></div>} />
       <div className={'scroll ' + (ui.navN % 2 ? 'scrA' : 'scrB')} style={{ gap: 12 }} key={'ex' + ci}>
         <a className="media" href={vid} target="_blank" rel="noreferrer">
@@ -509,7 +509,7 @@ function App({ pid, onSwitch }) {
         {!isCheck && (g ? <div className="card col6 sscard" style={{ borderColor: '#FFD600', padding: '10px 12px' }}>
           <div className="row between baseline"><div className="lbl" style={{ color: '#FFD600' }}>Superset</div><button className="btn btn-g" style={{ minHeight: 36, padding: '0 10px' }} onClick={() => setUi(u => ({ ...u, sheet: 'ssPick' }))}>Change</button></div>
           {g.map((j, n) => { const x = w.ex[j], xs = splitSide(x.name), dn = x.rows.filter(r => r.done).length, lv = x.rows.filter(r => !r.skipped).length;
-            return <button key={j} className={'ssrow' + (j === ci ? ' sson' : '')} onClick={() => j !== ci && go('exercise', { cur: j })}><span className="num" style={{ color: '#FFD600', width: 26 }}>{pairs.findIndex(p => p.includes(baseOf(x))) >= 0 ? (pairs.find(p => p.includes(baseOf(x))).indexOf(baseOf(x)) ? '2' : '1') : n + 1}</span><span className="ellip" style={{ flex: 1, textAlign: 'left' }}>{en(xs.base)}{xs.side ? ' · ' + xs.side : ''}</span><span className="muted" style={{ fontSize: 14 }}>{dn}/{lv}</span></button>; })}
+            return <button key={j} className={'ssrow' + (j === ci ? ' sson' : '')} onClick={() => j !== ci && go('exercise', { cur: j })}><span className="num" style={{ color: '#FFD600', width: 26 }}>{pairs.find(p => p.includes(baseOf(x)))?.indexOf(baseOf(x)) + 1 || n + 1}</span><span className="ellip" style={{ flex: 1, textAlign: 'left' }}>{en(xs.base)}{xs.side ? ' · ' + xs.side : ''}</span><span className="muted" style={{ fontSize: 14 }}>{dn}/{lv}</span></button>; })}
           <div className="muted" style={{ fontSize: 14 }}>No rest between them. Rest {fmtRest(ssRest(w.ex, g))} after each round.</div>
         </div> : <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: 'ssPick' }))}>+ Superset with…</button>)}
         <div className="row" style={{ gap: 8 }}>
@@ -612,11 +612,11 @@ function App({ pid, onSwitch }) {
       </div> :
       <div className="nextbar">
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="lbl">Exercise {ci + 1} of {w.ex.length}</div>
+          <div className="lbl">Exercise {opos + 1} of {w.ex.length} · {doneEx} done</div>
           <div className="ellip" style={{ fontWeight: 700, fontSize: 17 }}>{en(sd.base)}{sd.side ? ' · ' + sd.side : ''}</div>
           <div style={{ fontSize: 14, ...(openHere === 0 ? { color: '#30D158', fontWeight: 600 } : { color: '#A6A6AB' }) }}>{e.skipped || live === 0 ? 'Skipped' : e.rows.filter(r => r.done).length + ' of ' + live + ' sets done'}</div>
         </div>
-        {nIdx != null ? <button className="btn btn-p nextbtn" onClick={() => go('exercise', { cur: nIdx })}><span className="col" style={{ minWidth: 0 }}><span style={{ fontSize: 14, fontWeight: 500, color: '#121212' }}>{nIdx < ci ? 'Next unfinished' : 'Next'}</span><span className="ellip" style={{ fontSize: 17 }}>{en(splitSide(w.ex[nIdx].name).base)}</span></span><Chev dir="r" size={18} /></button>
+        {nIdx != null ? <button className="btn btn-p nextbtn" onClick={() => go('exercise', { cur: nIdx })}><span className="col" style={{ minWidth: 0 }}><span style={{ fontSize: 14, fontWeight: 500, color: '#121212' }}>{gNext == null && ord.indexOf(nIdx) < opos ? 'Next unfinished' : 'Next'}</span><span className="ellip" style={{ fontSize: 17 }}>{en(splitSide(w.ex[nIdx].name).base)}</span></span><Chev dir="r" size={18} /></button>
           : <button className="btn btn-w" style={{ flexShrink: 0, minHeight: 56 }} onClick={() => go('summary', { rest: null, wk: { ...w, finishedAt: Date.now() } })}>Finish workout</button>}
       </div>}
       {ui.sheet === 'resetex' && <div className="sheetbg" onClick={() => setUi(u => ({ ...u, sheet: null }))}><div className="sheet" onClick={ev => ev.stopPropagation()}>
@@ -643,12 +643,12 @@ function App({ pid, onSwitch }) {
         const opts = [...new Set(w.ex.filter(x => x.kind !== 'check' && baseOf(x) !== me).map(baseOf))];
         return <div className="sheetbg" onClick={() => setUi(u => ({ ...u, sheet: null }))}><div className="sheet" onClick={ev => ev.stopPropagation()}>
           <div style={{ fontSize: 20, fontWeight: 700 }}>Superset {en(sd.base)} with</div>
-          <div className="muted" style={{ fontSize: 15 }}>Pick an exercise for another muscle group. Saved for {P.dayTag(w.wn, w.day)} in every week.</div>
+          <div className="muted" style={{ fontSize: 15 }}>Tap one or more exercises (tap again to take one out). Saved for {P.dayTag(w.wn, w.day)} in every week.</div>
           <div className="col6" style={{ maxHeight: '45vh', overflowY: 'auto' }}>{opts.map(b => { const other = pairs.find(p => p.includes(b)), on = mine && mine.includes(b);
-            return <button key={b} className={'btn' + (on ? ' chip-on' : '')} style={{ textAlign: 'left', ...(on ? { borderColor: '#FFD600', color: '#FFD600' } : {}) }} onClick={() => { setPairs(ps => setPair(ps, me, b)); setUi(u => ({ ...u, sheet: null })); say('Superset: ' + en(me) + ' + ' + en(b)); }}>
-              <div>{en(b)}{on ? ' ✓' : ''}</div>{other && !on && <div className="muted" style={{ fontSize: 13 }}>now with {en(other.find(o => o !== b))}</div>}</button>; })}</div>
-          {mine && <button className="btn" style={{ color: '#FF2B4A' }} onClick={() => { setPairs(ps => setPair(ps, me, null)); setUi(u => ({ ...u, sheet: null })); say('Superset removed'); }}>Remove superset</button>}
-          <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: null }))}>Cancel</button>
+            return <button key={b} className={'btn' + (on ? ' chip-on' : '')} style={{ textAlign: 'left', ...(on ? { borderColor: '#FFD600', color: '#FFD600' } : {}) }} onClick={() => { setPairs(ps => toggleInGroup(ps, me, b)); say(on ? en(b) + ' removed from the superset' : 'Superset: ' + [...(mine || [me]).filter(x => x !== b), b].map(en).join(' + ')); }}>
+              <div>{en(b)}{on ? ' ✓' : ''}</div>{other && !on && <div className="muted" style={{ fontSize: 13 }}>now with {other.filter(o => o !== b).map(en).join(' + ')}</div>}</button>; })}</div>
+          {mine && <button className="btn" style={{ color: '#FF2B4A' }} onClick={() => { setPairs(ps => leaveGroup(ps, me)); setUi(u => ({ ...u, sheet: null })); say(en(me) + ' left the superset'); }}>Take {en(sd.base)} out of the superset</button>}
+          <button className="btn btn-p" onClick={() => setUi(u => ({ ...u, sheet: null }))}>Done</button>
         </div></div>; })()}
       {ui.sheet === 'band' && <div className="sheetbg" onClick={() => setUi(u => ({ ...u, sheet: null }))}><div className="sheet" onClick={ev => ev.stopPropagation()}>
         <div style={{ fontSize: 20, fontWeight: 700 }}>Band for set {ui.setMore + 1}</div>
@@ -673,7 +673,7 @@ function App({ pid, onSwitch }) {
     const save = () => {
       const d = new Date(w.startedAt || Date.now()), snap = w.ex.map(x => ({ n: x.name, k: x.kind, s: x.skipped ? 1 : 0, f: (w.felt || {})[x.meta?.base || splitSide(x.name).base] || '', r: x.rows.map(r => [r.w, r.reps, r.done ? 1 : r.skipped ? 2 : 0]) }));
       const item = { ts: d.getTime(), dated: 1, plan: P.tab, ...(P.bands ? { bands: P.bands } : {}), key: dayKey(w.wn, w.day), ex: snap, name: P.weekName(w.wn) + ' · ' + P.dayName(w.wn, w.day), date: shortDate(d), dur: mmss(elapsed), sets: setsDone, xp: xpEarned, note: w.note, synced: false, err: '',
-        ...(P.results ? { cell, rows: sheetRows(w) } : { body: aaronBody(w, P, iso(d)) }) };
+        ...(P.results ? { cell, rows: sheetRows(w, WEEKS) } : { body: aaronBody(w, P, iso(d)) }) };
       set(p => {
         const done = { ...p.done, [dayKey(w.wn, w.day)]: true }, log = updateLog(p.log, w, shortDate(d)), nx = nextDay(w.wn, w.day, done, P.nWeeks, P.nDays);
         const drafts = { ...p.drafts }; delete drafts[dayKey(w.wn, w.day)];
@@ -713,7 +713,7 @@ function App({ pid, onSwitch }) {
           <div className="lbl">Google Sheet</div>
           {!P.results ? <div style={{ fontSize: 15, color: '#C7C7CC' }}>{s.settings.url ? <>Save writes this session to tabs <b>Program</b> and <b>Log</b>. Every row is checked by exercise name first.</> : <>Sheet sync is not set up (Profile).</>}</div> : <>
           <div style={{ fontSize: 15, color: '#C7C7CC' }}>{s.settings.url ? <>Save writes this day to tab <b>{SHEET_TAB}</b> from cell <b>{cell}</b>. Every row is checked by exercise name first.</> : <>Sheet sync is not set up. Copy and paste into tab <b>{SHEET_TAB}</b>, cell <b>{cell}</b>.</>}</div>
-          <button className="btn" onClick={() => { const t = sheetText(w); navigator.clipboard?.writeText(t).then(() => say('Copied. Paste it in ' + SHEET_TAB + ', cell ' + cell), () => setUi(u => ({ ...u, copied: t }))); }}>Copy results</button>
+          <button className="btn" onClick={() => { const t = sheetText(w, WEEKS); navigator.clipboard?.writeText(t).then(() => say('Copied. Paste it in ' + SHEET_TAB + ', cell ' + cell), () => setUi(u => ({ ...u, copied: t }))); }}>Copy results</button>
           {ui.copied && <><label className="lbl" htmlFor="exptxt">Copy didn't work here. Select this text and copy it</label><textarea id="exptxt" className="in" rows="4" readOnly value={ui.copied} style={{ fontSize: 14 }} /></>}
           </>}
         </div>
@@ -727,11 +727,11 @@ function App({ pid, onSwitch }) {
   }
   // ---------------- PLANS ----------------
   else if (view === 'plans') {
-    const paused = s.plans || [], fresh = (s.sheetPlans || []).filter(t => t.tab !== P.tab && !paused.some(q => q.tab === t.tab));
+    const paused = s.plans || [], fresh = (pid === 'arnold' ? Object.values(ARNOLD_PLANS).map(x => ({ tab: x.tab, title: x.subtitle })) : s.sheetPlans || []).filter(t => t.tab !== P.tab && !paused.some(q => q.tab === t.tab));
     const look = () => { setUi(u => ({ ...u, busy: 'plans' })); fetchProgram(s.settings, P.tab).finally(() => setUi(u => ({ ...u, busy: null }))).then(({ plans }) => { if (!plans) { say('The script in the Sheet is the old one. Update it first.'); return; } set({ sheetPlans: plans }); const n = plans.filter(t => t.tab !== P.tab && !paused.some(q => q.tab === t.tab)).length; say(n ? n + (n === 1 ? ' new plan found' : ' new plans found') : 'No new plans in the Sheet'); }, er => say('Not loaded: ' + er.message)); };
     const change = async t => {
       const held = paused.some(q => q.tab === t.tab); let prog = null;
-      if (!held) { setUi(u => ({ ...u, busy: 'switch' })); try { prog = (await fetchProgram(s.settings, t.tab)).prog; if (!prog.weeks?.length) throw new Error('No weeks in tab ' + t.tab); } catch (er) { setUi(u => ({ ...u, busy: null })); say('Not started: ' + er.message); return; } }
+      if (!held && pid !== 'arnold') { setUi(u => ({ ...u, busy: 'switch' })); try { prog = (await fetchProgram(s.settings, t.tab)).prog; if (!prog.weeks?.length) throw new Error('No weeks in tab ' + t.tab); } catch (er) { setUi(u => ({ ...u, busy: null })); say('Not started: ' + er.message); return; } }
       const old = P.subtitle;
       set(p => switchPlan(p, pid, { tab: t.tab, prog }, iso(new Date()), Date.now()));
       setUi(u => ({ ...u, busy: null, sheet: null, wkOff: 0 })); say(t.title + (held ? ' is active again. ' : ' started. ') + old + ' is paused.', true);

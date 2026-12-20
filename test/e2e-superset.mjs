@@ -12,7 +12,7 @@ await page.goto(URL); await page.waitForSelector('text=Open workout');
 await page.click('text=Open workout'); await page.click('text=Start workout');
 await page.click('.exrow >> text=Barbell back squat');
 await page.click('text=+ Superset with…');
-await page.click('.sheet button >> text=Hollow body hold');
+await page.click('.sheet button >> text=Hollow body hold'); await page.click('.sheet >> text=Done');
 ok(await page.locator('.sscard').count() === 1, 'superset card shows on squat');
 ok(await page.locator('.sscard .ssrow').count() === 2, 'card lists squat and hollow body');
 const title = () => page.locator('.disp').first().innerText();
@@ -40,7 +40,7 @@ await page.reload(); await page.waitForSelector('text=Superset · no rest betwee
 // remove
 await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_v1')); s.view = 'exercise'; s.cur = s.wk.ex.findIndex(x => x.name === 'Cucanj sa sipkom'); localStorage.setItem('gym_v1', JSON.stringify(s)); });
 await page.reload(); await page.waitForSelector('.sscard');
-await page.click('.sscard >> text=Change'); await page.click('.sheet button >> text=Remove superset');
+await page.click('.sscard >> text=Change'); await page.click('.sheet button >> text=out of the superset');
 ok(await page.locator('.sscard').count() === 0, 'superset removed');
 ok(await page.locator('text=+ Superset with…').count() === 1, 'add button back');
 
