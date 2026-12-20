@@ -148,7 +148,7 @@ export function makeJelena(prog, tab = 'Program') {
 export const SS_C2 = {"d0": [["Upright row (sipka)", "Cekic pregib (2 bucice)"], ["Kosa klupa biceps pregib (2 bucice)", "Kosa klupa biceps pregib (1 bucica, max)"]], "d1": [["Obrnuto povlacenje", "Veslo (cal)", "Trbusnjak"]], "d2": [["Lateral raise (2 bucice)", "Triceps dips", "Reverse fly (2 bucice)"]], "d3": [["Bench s 2 bucice", "Straznji iskorak (2 bucice)"]]};
 export const ARNOLD_C2 = {
   ...ARNOLD, tab: 'Ciklus 2', weeks: PROGRAM2, weekNames: ['Kružni trening'], nWeeks: 1, ssDefault: SS_C2,
-  title: 'Kružni trening', subtitle: 'Plan 2 · Kružni trening', focus: '5RM bench i deadlift · krugovi · EMOM', minutes: '~60',
+  title: 'Kružni trening', subtitle: 'Plan 2 · Kružni trening', focus: '5RM bench i deadlift · krugovi · gluteus · front lever', minutes: '~75',
 };
 // Arnold's plans are built into the app; a new cycle is added here under its Sheet tab name.
 export const ARNOLD_PLANS = { [SHEET_TAB]: ARNOLD, 'Ciklus 2': ARNOLD_C2 };
