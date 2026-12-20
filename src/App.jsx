@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ARNOLD, ARNOLD_PLANS, PEOPLE, makePerson, KEYS, aaronBody, migrateAaron, SS_RENAMED, renamePairs, wTxt, bandOptions, bandParts } from './programs.js';
 import { range, allKeys, iso, fromIso, addDays, dayDiff, toMonday, buildSched } from './sched.js';
 import { switchPlan, baseTab, undoSkipIn } from './plans.js';
-import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED, warmShown, baseOf, dayTpl, ssGroup, ssAfterTick, ssRest, setPair, toggleInGroup, leaveGroup, listOrder, fixDates } from './logic.js';
+import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED, warmShown, baseOf, dayTpl, ssGroup, ssAfterTick, ssRest, toggleInGroup, leaveGroup, listOrder, fixDates } from './logic.js';
 
 const RES_NEXT = { DA: 'NE', NE: 'POVECAO', POVECAO: 'DA' };
 const RES_LABEL = { DA: 'DA', NE: 'NE', POVECAO: 'POVEĆAO' };
@@ -259,7 +259,7 @@ function App({ pid, onSwitch }) {
   const Nav = () => (
     <div className="navbar">
       {TABS.map(([v, label, icon]) => (
-        <button key={v} className="navb" style={{ color: (TAB_OF[s.view] || s.view) === v ? '#FF2B4A' : '#A6A6AB' }} onClick={() => go(v)}>
+        <button key={v} className="navb" style={{ color: (TAB_OF[s.view] || s.view) === v ? '#FF2B4A' : '#A6A6AB' }} onClick={() => { if (v === 'plans') setUi(u => ({ ...u, planOpen: null })); go(v); }}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">{icon}</svg>{label}
         </button>
       ))}
@@ -727,7 +727,7 @@ function App({ pid, onSwitch }) {
   }
   // ---------------- PLANS ----------------
   else if (view === 'plans') {
-    const paused = s.plans || [], fresh = (pid === 'arnold' ? Object.values(ARNOLD_PLANS).map(x => ({ tab: x.tab, title: x.subtitle })) : s.sheetPlans || []).filter(t => t.tab !== P.tab && !paused.some(q => q.tab === t.tab));
+    const nameOf = t => (pid === 'arnold' && ARNOLD_PLANS[t.tab] ? ARNOLD_PLANS[t.tab].subtitle : t.title), paused = (s.plans || []).map(t => ({ ...t, title: nameOf(t) })), fresh = (pid === 'arnold' ? Object.values(ARNOLD_PLANS).map(x => ({ tab: x.tab, title: x.subtitle })) : s.sheetPlans || []).filter(t => t.tab !== P.tab && !paused.some(q => q.tab === t.tab));
     const look = () => { setUi(u => ({ ...u, busy: 'plans' })); fetchProgram(s.settings, P.tab).finally(() => setUi(u => ({ ...u, busy: null }))).then(({ plans }) => { if (!plans) { say('The script in the Sheet is the old one. Update it first.'); return; } set({ sheetPlans: plans }); const n = plans.filter(t => t.tab !== P.tab && !paused.some(q => q.tab === t.tab)).length; say(n ? n + (n === 1 ? ' new plan found' : ' new plans found') : 'No new plans in the Sheet'); }, er => say('Not loaded: ' + er.message)); };
     const change = async t => {
       const held = paused.some(q => q.tab === t.tab); let prog = null;
@@ -737,38 +737,86 @@ function App({ pid, onSwitch }) {
       setUi(u => ({ ...u, busy: null, sheet: null, wkOff: 0 })); say(t.title + (held ? ' is active again. ' : ' started. ') + old + ' is paused.', true);
     };
     const daysDone = ALL_KEYS.filter(isDone).length, daysSkip = ALL_KEYS.filter(isSkip).length;
+    const planSheet = (<>
+        {ui.sheet === 'plan' && ui.planTo && (() => { const t = ui.planTo, held = paused.some(q => q.tab === t.tab), busy = ui.busy === 'switch', close = () => !busy && setUi(u => ({ ...u, sheet: null }));
+          return <div className="sheetbg" onClick={close}><div className="sheet" onClick={ev => ev.stopPropagation()}>
+            <div style={{ fontSize: 20, fontWeight: 700 }}>Pause {P.subtitle} and {held ? 'resume' : 'start'} {t.title}?</div>
+            <div className="muted" style={{ fontSize: 15 }}>One plan is active at a time. The paused plan keeps its done days, open workout and weights, and you can resume it here.</div>
+            <button className="btn btn-p" disabled={busy} onClick={() => change(t)}>{busy ? 'Loading from Sheet…' : held ? 'Pause and resume' : 'Pause and start'}</button>
+            <button className="btn btn-g" disabled={busy} onClick={close}>Cancel</button>
+          </div></div>; })()}
+    </>);
+    // Gallery of plans (like a plan store): one card per plan with its name and the useful facts; tap opens the plan.
+    const order = pid === 'arnold' ? Object.keys(ARNOLD_PLANS) : null;
+    const infoOf = t => { const Q = t.tab === P.tab ? P : t.snap ? makePerson(pid, t.snap.prog, t.tab) : pid === 'arnold' ? ARNOLD_PLANS[t.tab] : null;
+      const total = Q ? allKeys(Q).length : 0, done = t.tab === P.tab ? daysDone : t.doneN || 0;
+      return { Q, total, done, state: t.tab === P.tab ? 'active' : t.snap ? 'paused' : 'new' }; };
+    const all = [{ tab: P.tab, title: nameOf({ tab: P.tab, title: P.subtitle }) }, ...paused, ...fresh]
+      .map((t, i) => ({ ...t, n: order ? order.indexOf(t.tab) + 1 : i + 1 })).sort((a, b) => a.n - b.n);
+    const TILE = ['linear-gradient(150deg,#FF2B4A 0%,#5A0E1A 100%)', 'linear-gradient(150deg,#FFD600 0%,#5A4B00 100%)', 'linear-gradient(150deg,#30D158 0%,#0E4A1F 100%)', 'linear-gradient(150deg,#4C7BD9 0%,#14274F 100%)'];
+    const short = t => String(t.title).replace(/^Plan \d+ · /, '');
+    const facts = (t, f) => { const q = f.Q; return q ? q.nWeeks + (q.nWeeks === 1 ? ' week' : ' weeks') + ' · ' + q.nDays + ' days/week · ' + q.minutes + ' min' : 'From the Sheet'; };
+    const status = (t, f) => f.state === 'active' ? 'Active · ' + P.weekName(w.wn) : f.state === 'paused' ? 'Paused · ' + (t.week || '') : 'Not started';
+    const stColor = f => (f.state === 'active' ? '#30D158' : f.state === 'paused' ? '#FF9F0A' : '#A6A6AB');
+    const Tile = ({ t, big }) => <div className="plantile" style={{ background: TILE[(t.n - 1) % TILE.length], height: big ? 150 : 104 }}><div className="lbl" style={{ color: '#F2F2F2', opacity: 0.85 }}>Plan {t.n}</div><div className="disp" style={{ fontSize: big ? 40 : 28, color: '#F2F2F2' }}>{short(t)}</div></div>;
+    const openT = all.find(t => t.tab === ui.planOpen);
+    if (!openT) {
+      screen = (<>
+        <div className="scroll">
+          <div className="disp" style={{ fontSize: 34, paddingTop: 4 }}>Plans</div>
+          <div className="plangrid">{all.map(t => { const f = infoOf(t); return (
+            <button key={t.tab} className={'plangal' + (f.state === 'active' ? ' planon' : '')} onClick={() => setUi(u => ({ ...u, planOpen: t.tab }))}>
+              <Tile t={t} />
+              <div style={{ fontWeight: 700, fontSize: 16 }}>{short(t)}</div>
+              <div className="muted" style={{ fontSize: 13 }}>{facts(t, f)}</div>
+              {f.Q?.focus && <div className="muted" style={{ fontSize: 13 }}>{f.Q.focus}</div>}
+              <div style={{ fontSize: 13, fontWeight: 600, color: stColor(f) }}>{status(t, f)}</div>
+              {f.total > 0 && <><div className="bar" style={{ height: 6 }}><div style={{ height: 6, width: Math.round((f.done / f.total) * 100) + '%', background: stColor(f) }} /></div><div className="muted" style={{ fontSize: 13 }}>{f.done} of {f.total} days done</div></>}
+            </button>); })}</div>
+          {pid !== 'arnold' && s.settings.url && <button className="btn" disabled={ui.busy === 'plans'} onClick={look}>{ui.busy === 'plans' ? 'Looking in the Sheet…' : 'Look for new plans'}</button>}
+        </div>
+        <Nav />
+      </>);
+    } else if (openT.tab !== P.tab) {
+      const f = infoOf(openT), q = f.Q, held = f.state === 'paused';
+      screen = (<>
+        <TopBar left={<BackBtn label="Plans" onClick={() => setUi(u => ({ ...u, planOpen: null }))} />} center={<div style={{ fontSize: 17, fontWeight: 700 }}>Plan {openT.n}</div>} right={<span />} />
+        <div className="scroll">
+          <Tile t={openT} big />
+          <div className="muted" style={{ fontSize: 15 }}>{facts(openT, f)}{q?.focus ? ' · ' + q.focus : ''}</div>
+          <div style={{ fontSize: 15, fontWeight: 600, color: stColor(f) }}>{status(openT, f)}{f.total ? ' · ' + f.done + ' of ' + f.total + ' days done' : ''}</div>
+          <button className="btn btn-p" onClick={() => { setToast(null); setUi(u => ({ ...u, sheet: 'plan', planTo: openT })); }}>{held ? 'Resume this plan' : 'Start this plan'}</button>
+          {q?.weeks?.[0] && <><div className="lbl" style={{ marginTop: 6 }}>{q.weekName(1)}</div>
+          {q.weeks[0].map((D, d) => { const ex = D.rows.filter(r => typeof r !== 'string' && !isFollower(splitSide(r[0]).side)); return (
+            <div key={d} className="card col6" style={{ padding: '12px 16px' }}><div className="row between"><div style={{ fontWeight: 600 }}>{q.dayName(1, d)}</div><div className="muted" style={{ fontSize: 14 }}>{ex.length} exercises</div></div>
+              <div className="muted" style={{ fontSize: 14 }}>{ex.map(r => en(splitSide(r[0]).base)).join(' · ')}</div></div>); })}</>}
+        </div>
+        <Nav />
+        {planSheet}
+      </>);
+    } else {
     screen = (<>
+      <TopBar left={<BackBtn label="Plans" onClick={() => setUi(u => ({ ...u, planOpen: null }))} />} center={<div style={{ fontSize: 17, fontWeight: 700 }}>Plan {openT.n}</div>} right={<span />} />
       <div className="scroll">
-        <div className="disp" style={{ fontSize: 34, paddingTop: 4 }}>Plans</div>
         <button className="card col6" style={{ borderColor: '#FF2B4A', cursor: 'pointer' }} onClick={() => go('preview', { pvWeek: w.wn })}>
           <div className="lbl" style={{ color: '#30D158' }}>Active program</div>
           <div style={{ fontSize: 20, fontWeight: 700 }}>{P.subtitle}</div>
-          <div className="muted" style={{ fontSize: 15 }}>{P.nWeeks} weeks · {P.nDays} days a week · now {P.weekName(w.wn)} · {daysDone} of {ALL_KEYS.length} days done{daysSkip ? ' · ' + daysSkip + ' skipped' : ''}</div>
+          <div className="muted" style={{ fontSize: 15 }}>{P.nWeeks} {P.nWeeks === 1 ? 'week' : 'weeks'} · {P.nDays} days a week · now {P.weekName(w.wn)} · {daysDone} of {ALL_KEYS.length} days done{daysSkip ? ' · ' + daysSkip + ' skipped' : ''}</div>
           <div className="bar"><div style={{ width: Math.round(((daysDone + daysSkip) / ALL_KEYS.length) * 100) + '%' }} /></div>
         </button>
-        {paused.length > 0 && <div className="lbl" style={{ marginTop: 6 }}>Paused</div>}
-        {paused.map(t => <div key={t.tab} className="card row between plancard" style={{ padding: '12px 16px', gap: 10 }}><div style={{ minWidth: 0 }}><div style={{ fontWeight: 600 }}>{t.title}</div><div className="muted" style={{ fontSize: 14 }}>{t.week} · {t.doneN} of {t.total} days done</div></div><button className="btn btn-o" onClick={() => { setToast(null); setUi(u => ({ ...u, sheet: 'plan', planTo: t })); }}>Resume</button></div>)}
-        {fresh.length > 0 && <div className="lbl" style={{ marginTop: 6 }}>New in the Sheet</div>}
-        {fresh.map(t => <div key={t.tab} className="card row between plancard" style={{ padding: '12px 16px', gap: 10 }}><div style={{ minWidth: 0 }}><div style={{ fontWeight: 600 }}>{t.title}</div><div className="muted" style={{ fontSize: 14 }}>Not started</div></div><button className="btn btn-p" onClick={() => { setToast(null); setUi(u => ({ ...u, sheet: 'plan', planTo: t })); }}>Start</button></div>)}
-        {pid !== 'arnold' && s.settings.url && <button className="btn" disabled={ui.busy === 'plans'} onClick={look}>{ui.busy === 'plans' ? 'Looking in the Sheet…' : 'Look for new plans'}</button>}
         <div className="lbl" style={{ marginTop: 6 }}>Weeks</div>
         {WEEK_NAMES.map((nm, i) => { const n = i + 1, dn = DAYS.filter(d => isDone(dayKey(n, d))).length, sk = DAYS.filter(d => isSkip(dayKey(n, d))).length, all = dn + sk === P.nDays; return (
           <button key={n} className="card row between" style={{ padding: '12px 16px', cursor: 'pointer' }} onClick={() => go('preview', { pvWeek: n })}>
             <div><div style={{ fontWeight: 600 }}>{P.weekName(n)} · {nm}</div><div className="muted" style={{ fontSize: 14 }}>{dn} of {P.nDays} days done{sk ? ' · ' + sk + ' skipped' : ''}</div></div>
             <span className="pill" style={all ? { background: '#262628', color: '#30D158' } : n === w.wn ? { background: '#262628', color: '#FF9F0A' } : { background: '#262628', color: '#A6A6AB' }}>{all ? 'Done' : n === w.wn ? 'Current' : 'Planned'}</span>
           </button>); })}
-        {P.id === 'arnold' && <><div className="lbl" style={{ marginTop: 6 }}>Finished</div>
+        {P.id === 'arnold' && P.tab === 'Ciklus 1' && <><div className="lbl" style={{ marginTop: 6 }}>Finished</div>
         <div className="card row between" style={{ padding: '12px 16px' }}><div><div style={{ fontWeight: 600 }}>Tjedan 0 · Testiranje</div><div className="muted" style={{ fontSize: 14 }}>Test week · results in the Sheet</div></div><span className="pill" style={{ background: '#262628', color: '#30D158' }}>Done</span></div></>}
       </div>
       <Nav />
-      {ui.sheet === 'plan' && ui.planTo && (() => { const t = ui.planTo, held = paused.some(q => q.tab === t.tab), busy = ui.busy === 'switch', close = () => !busy && setUi(u => ({ ...u, sheet: null }));
-        return <div className="sheetbg" onClick={close}><div className="sheet" onClick={ev => ev.stopPropagation()}>
-          <div style={{ fontSize: 20, fontWeight: 700 }}>Pause {P.subtitle} and {held ? 'resume' : 'start'} {t.title}?</div>
-          <div className="muted" style={{ fontSize: 15 }}>One plan is active at a time. The paused plan keeps its done days, open workout and weights, and you can resume it here.</div>
-          <button className="btn btn-p" disabled={busy} onClick={() => change(t)}>{busy ? 'Loading from Sheet…' : held ? 'Pause and resume' : 'Pause and start'}</button>
-          <button className="btn btn-g" disabled={busy} onClick={close}>Cancel</button>
-        </div></div>; })()}
+      {planSheet}
     </>);
+    }
   }
   // ---------------- PROGRAM PREVIEW ----------------
   else if (view === 'preview') {

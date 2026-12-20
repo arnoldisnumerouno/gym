@@ -18,7 +18,7 @@ await page.fill('input >> nth=0', 'https://script.google.com/macros/s/JELENA/exe
 await page.click('button.btn-p >> text=Load program'); await page.waitForSelector('text=Reload program from Sheet');
 const head = async () => (await page.locator('.card .disp').first().innerText()).toUpperCase();
 // do Day D: 2 sets of the first exercise
-await page.click('.navb >> text=Plans'); await page.click('text=Active program'); await page.click('text=Open Day D >> nth=0');
+await page.click('.navb >> text=Plans'); await page.click('.planon'); await page.click('text=Active program'); await page.click('text=Open Day D >> nth=0');
 await page.waitForTimeout(300); if (await page.locator('text=Start workout').count()) await page.click('text=Start workout');
 await page.click('.exrow >> text=Glute Bridge');
 for (let k = 0; k < 2; k++) await page.locator('.setrow:not(.warmrow) .tick').nth(k).click();
@@ -37,7 +37,7 @@ ok(st.done['1_0'] === 'skip', 'Day A stored as skip');
 ok(posts.length === 1, 'skip sends nothing to the Sheet');
 ok(st.history[0].skip && st.history[0].reason === "Couldn't get to the gym", 'skip in history with reason');
 // plans shows skipped
-await page.click('.navb >> text=Plans'); ok(await page.locator('text=1 skipped').count() >= 1, 'plans shows 1 skipped');
+await page.click('.navb >> text=Plans'); await page.click('.planon'); ok(await page.locator('text=1 skipped').count() >= 1, 'plans shows 1 skipped');
 // profile: history has skipped row and clickable Day D
 await page.click('.navb >> text=Profile');
 ok(await page.locator('.histrow >> text=Skipped').count() === 1, 'history shows skipped row');
@@ -53,7 +53,7 @@ st = await page.evaluate(() => JSON.parse(localStorage.getItem('gym_jelena_v1'))
 ok(!st.done['1_0'] && !st.history.some(h => h.skip), 'undo removes the skip');
 await page.click('.navb >> text=Home'); ok(/DAY A/.test(await head()), 'home: Day A back after undo');
 // view from Plans
-await page.click('.navb >> text=Plans'); await page.click('text=Active program'); await page.click('text=View workout >> nth=0');
+await page.click('.navb >> text=Plans'); await page.click('.planon'); await page.click('text=Active program'); await page.click('text=View workout >> nth=0');
 ok(await page.locator('.pastex').count() > 0, 'View workout from Plans opens the past view');
 // reload button
 await page.click('.navb >> text=Profile'); await page.click('text=Reload app'); await page.waitForTimeout(2500);

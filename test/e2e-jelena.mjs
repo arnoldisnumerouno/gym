@@ -24,7 +24,7 @@ await page.click('.navb >> text=Home'); await page.waitForSelector('text=Hi, Jel
 ok(/DAY A/i.test(await page.locator('.card .disp').first().innerText()), 'home: next is Day A');
 await page.screenshot({ path: 'test/jelena-home.png' });
 // go to Day B through Plans
-await page.click('.navb >> text=Plans'); await page.click('text=Active program'); await page.click('text=Open Day B >> nth=0');
+await page.click('.navb >> text=Plans'); await page.click('.planon'); await page.click('text=Active program'); await page.click('text=Open Day B >> nth=0');
 await page.waitForTimeout(300); if (await page.locator('text=Start workout').count()) await page.click('text=Start workout');
 await page.screenshot({ path: 'test/jelena-dayb.png', fullPage: true });
 ok(await page.locator('.exrow >> text=Romanian Deadlift').count() === 1, 'Day B has RDL');

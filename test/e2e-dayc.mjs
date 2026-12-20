@@ -17,7 +17,7 @@ await page.click('.navb >> text=Profile'); await page.click('.chip >> text=Aaron
 await page.waitForSelector('text=Program not loaded yet');
 await page.fill('input >> nth=0', 'https://script.google.com/macros/s/AARON/exec'); await page.fill('input >> nth=1', 'aaronkey');
 await page.click('button.btn-p >> text=Load program'); await page.waitForSelector('text=Reload program from Sheet');
-await page.click('.navb >> text=Plans'); await page.click('text=Active program'); await page.waitForTimeout(300);
+await page.click('.navb >> text=Plans'); await page.click('.planon'); await page.click('text=Active program'); await page.waitForTimeout(300);
 const body = await page.locator('body').innerText();
 ok(/4\s*days \/ week/.test(body), 'Plans: 4 days a week');
 ok(['Open Day A', 'Open Day C', 'Open Day B', 'Open Day A · 2nd'].every(t => body.includes(t)), 'week 1: A, C, B, A 2nd');

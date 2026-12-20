@@ -16,7 +16,7 @@ ok(await page.locator('text=/in progress|not done/').count() === 0, 'no day stat
 ok(/Snaga/.test(await page.locator('.wkhead').innerText()), 'header shows week name');
 await page.screenshot({ path: 'test/nochips-workout.png' });
 await page.click('text=Home');
-await page.click('.navb >> text=Plans'); await page.locator('.card', { hasText: 'Snaga' }).first().click();
+await page.click('.navb >> text=Plans'); await page.click('.planon'); await page.locator('.card', { hasText: 'Snaga' }).first().click();
 await page.locator('button', { hasText: /^Open Dan 2$/ }).click();
 ok(/DAN 2/i.test(await page.locator('.wkhead .disp').innerText()), 'Plans > Open Dan 2 opens Dan 2');
 ok(errs.length === 0, 'no page errors ' + errs.join(' | '));

@@ -7,7 +7,7 @@ export const PEOPLE = [['arnold', 'Arnold'], ['aaron', 'Aaron'], ['jelena', 'Jel
 export const ARNOLD = {
   id: 'arnold', name: 'Arnold', key: 'gym_v1', ready: true, results: true, tab: SHEET_TAB,
   weeks: WEEKS, weekNames: WEEK_NAMES, nWeeks: 5, nDays: 4, offsets: [0, 1, 3, 5], // Mon, Tue, Thu, Sat (together with Aaron)
-  title: 'Ciklus 1', subtitle: 'Ciklus 1 · Snaga, deadlift i front lever', minutes: '~75',
+  title: 'Back to gym', subtitle: 'Plan 1 · Back to gym', focus: 'Snaga · deadlift · front lever', minutes: '~75',
   weekName: n => 'Tjedan ' + n, dayName: (n, d) => 'Dan ' + (d + 1), dayTag: (n, d) => 'Dan ' + (d + 1),
   dayTags: ['Dan 1', 'Dan 2', 'Dan 3', 'Dan 4'], sides: 'lijeva i desna', lead: 'LIJEVA', follow: 'DESNA', weekNote: () => '',
 };
@@ -147,8 +147,8 @@ export function makeJelena(prog, tab = 'Program') {
 // Ciklus 2: a friend's one-week program (4 days). Rounds and circuits are supersets by default (tri-sets for the 20 min circuit and the EMOM).
 export const SS_C2 = {"d0": [["Upright row (sipka)", "Cekic pregib (2 bucice)"], ["Kosa klupa biceps pregib (2 bucice)", "Kosa klupa biceps pregib (1 bucica, max)"]], "d1": [["Obrnuto povlacenje", "Veslo (cal)", "Trbusnjak"]], "d2": [["Lateral raise (2 bucice)", "Triceps dips", "Reverse fly (2 bucice)"]], "d3": [["Bench s 2 bucice", "Straznji iskorak (2 bucice)"]]};
 export const ARNOLD_C2 = {
-  ...ARNOLD, tab: 'Ciklus 2', weeks: PROGRAM2, weekNames: ['Prijateljev program'], nWeeks: 1, ssDefault: SS_C2,
-  title: 'Ciklus 2', subtitle: 'Ciklus 2 · Prijateljev program', minutes: '~60',
+  ...ARNOLD, tab: 'Ciklus 2', weeks: PROGRAM2, weekNames: ['Kružni trening'], nWeeks: 1, ssDefault: SS_C2,
+  title: 'Kružni trening', subtitle: 'Plan 2 · Kružni trening', focus: '5RM bench i deadlift · krugovi · EMOM', minutes: '~60',
 };
 // Arnold's plans are built into the app; a new cycle is added here under its Sheet tab name.
 export const ARNOLD_PLANS = { [SHEET_TAB]: ARNOLD, 'Ciklus 2': ARNOLD_C2 };

@@ -55,7 +55,7 @@ await page.click('.navb >> text=Profile'); await page.waitForTimeout(300);
 ok(await page.locator('text=in Sheet ✓').count() === 1, 'Aaron history synced');
 await page.click('.navb >> text=Home'); ok(/DAY B/i.test(await page.locator('.card .disp').first().innerText()), 'next session is Day B');
 for (const t of ['Plans', 'Exercises']) { await page.click('.navb >> text=' + t); await page.waitForTimeout(300); await page.screenshot({ path: 'test/aaron-' + t.toLowerCase() + '.png' }); }
-await page.click('.navb >> text=Plans'); await page.click('text=Active program'); ok(await page.locator('text=Open Day A').count() >= 1, 'preview opens');
+await page.click('.navb >> text=Plans'); await page.click('.planon'); await page.click('text=Active program'); ok(await page.locator('text=Open Day A').count() >= 1, 'preview opens');
 await page.screenshot({ path: 'test/aaron-preview.png' });
 // back to Arnold: his data unchanged
 await page.click('.navb >> text=Profile'); await page.click('.chip >> text=Arnold'); await page.waitForTimeout(300);

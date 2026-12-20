@@ -14,7 +14,7 @@ await ctx.route('https://script.google.com/**', async r => {
 const st = () => page.evaluate(() => JSON.parse(localStorage.getItem('gym_aaron_v1')));
 const tab = t => page.click('.navb >> text=' + t);
 await page.goto(URL); await page.waitForSelector('text=Open workout');
-await tab('Plans'); ok(await page.locator('text=Paused').count() === 0 && await page.locator('text=Look for new plans').count() === 0, 'Arnold: Plans looks as before');
+await tab('Plans'); ok(await page.locator('.plangal').count() === 2 && await page.locator('text=Look for new plans').count() === 0, 'Arnold: Plans shows his 2 plans as cards');
 await tab('Profile'); await page.click('.chip >> text=Aaron');
 await page.fill('input >> nth=0', 'https://script.google.com/macros/s/A/exec'); await page.fill('input >> nth=1', 't');
 await page.click('button.btn-p >> text=Load program'); await page.waitForSelector('text=Reload program from Sheet'); ok(true, 'program still loads with the old script');
@@ -24,12 +24,12 @@ await tab('Home'); await page.click('text=Open workout'); await page.click('text
 await page.locator('.setrow:not(.warmrow) input').nth(1).fill('40'); await page.locator('.setrow:not(.warmrow) input').nth(1).blur(); await page.locator('.setrow:not(.warmrow) .tick').nth(0).click(); await page.waitForTimeout(300);
 const exBefore = JSON.stringify((await st()).wk.ex);
 await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_aaron_v1')); s.view = 'plans'; localStorage.setItem('gym_aaron_v1', JSON.stringify(s)); }); await page.reload();
-await page.click('text=Look for new plans'); await page.waitForSelector('text=New in the Sheet'); await page.waitForTimeout(400); await page.screenshot({ path: OUT + '/plans-new.png' });
-await page.click('.plancard button:has-text("Start")'); await page.waitForSelector('text=One plan is active at a time'); await page.waitForTimeout(400); await page.screenshot({ path: OUT + '/plans-confirm.png' });
-await page.click('text=Pause and start'); await page.waitForSelector('.plancard >> text=Resume'); await page.waitForTimeout(3200); await page.screenshot({ path: OUT + '/plans-paused.png' });
+await page.click('text=Look for new plans'); await page.waitForSelector('.plangal >> text=Bands'); await page.waitForTimeout(400); await page.screenshot({ path: OUT + '/plans-new.png' });
+await page.click('.plangal >> text=Bands'); await page.click('text=Start this plan'); await page.waitForSelector('text=One plan is active at a time'); await page.waitForTimeout(400); await page.screenshot({ path: OUT + '/plans-confirm.png' });
+await page.click('text=Pause and start'); await page.waitForSelector('text=Active program'); await page.waitForTimeout(3200); await page.screenshot({ path: OUT + '/plans-paused.png' });
 let s = await st(); ok(s.planTab === 'Bands' && s.plans.length === 1 && s.plans[0].tab === 'Program', 'Bands active, Block 1 paused');
 ok(await page.locator('text=Active program').count() === 1 && /BANDS 1/.test(await page.locator('.card').first().innerText()), 'one active card, Bands');
-await page.reload(); await page.waitForSelector('text=Active program'); s = await st(); ok(s.planTab === 'Bands' && s.wk.ex[1].name === 'Band Chest Press', 'same after reopening the app');
+await page.reload(); await page.waitForSelector('.plangal'); s = await st(); ok(s.planTab === 'Bands' && s.wk.ex[1].name === 'Band Chest Press', 'same after reopening the app');
 await tab('Home'); await page.waitForTimeout(300); await page.click('text=Open workout'); await page.click('text=Start workout'); await page.click('.exrow >> text=Band Chest Press');
 await page.locator('.bandbtn').first().click(); await page.waitForSelector('text=Band for set 1'); await page.waitForTimeout(400); await page.screenshot({ path: OUT + '/band-pick.png' });
 await page.click('.bandopt >> text=/^Green$/'); await page.waitForTimeout(300);
@@ -40,7 +40,7 @@ const box = await page.locator('.bandbtn').first().boundingBox(); ok(box.height 
 await page.click('text=Exercises >> nth=0'); await page.click('text=Finish workout'); await page.click('text=Save and close'); await page.waitForTimeout(800);
 ok(m.posts[0]?.tab === 'Bands' && m.sheets.Bands.data.find(r => r[0] === 'Band Chest Press')[7] === 'Green', 'workout written to tab Bands as Green');
 ok(m.sheets.Program.data.every(r => r[0] === 'Exercise' || !r[7]), 'tab Program untouched');
-await tab('Plans'); await page.click('.plancard >> text=Resume'); await page.click('text=Pause and resume'); await page.waitForTimeout(400);
+await tab('Plans'); await page.click('.plangal >> text=Block 1'); await page.click('text=Resume this plan'); await page.click('text=Pause and resume'); await page.waitForTimeout(400);
 s = await st(); ok(s.planTab === 'Program' && s.plans.length === 1 && s.plans[0].tab === 'Bands' && s.plans[0].doneN === 1, 'Block 1 active again, Bands paused with 1 day done');
 ok(JSON.stringify(s.wk.ex) === exBefore && s.wk.startedAt, 'the workout open before the pause is back with its sets');
 ok(!s.done['1_0'] && s.history.length === 1, 'the Bands day does not count in Block 1, history is shared');

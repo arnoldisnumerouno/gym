@@ -16,7 +16,7 @@ await page.click('button.btn-p >> text=Load program'); await page.waitForSelecto
 const st = () => page.evaluate(() => JSON.parse(localStorage.getItem('gym_jelena_v1')));
 const reps = (w, n) => w.ex.find(x => x.name === n).rows[0].reps;
 // open Day B (Day A becomes a draft), nothing ticked
-await page.click('.navb >> text=Plans'); await page.click('text=Active program'); await page.click('text=Open Day B >> nth=0'); await page.waitForTimeout(300);
+await page.click('.navb >> text=Plans'); await page.click('.planon'); await page.click('text=Active program'); await page.click('text=Open Day B >> nth=0'); await page.waitForTimeout(300);
 let s = await st(); ok(reps(s.wk, 'Seated Cable Row') === '' && !!s.drafts['1_0'], 'bad data in open Day B and draft Day A');
 prog = GOOD;
 await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_jelena_v1')); s.view = 'profile'; localStorage.setItem('gym_jelena_v1', JSON.stringify(s)); }); await page.reload(); await page.click('text=Reload program from Sheet'); await page.waitForTimeout(500);

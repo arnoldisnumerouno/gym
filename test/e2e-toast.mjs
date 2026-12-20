@@ -14,5 +14,5 @@ ok(b.y > 915 / 2, 'toast in bottom half (y=' + Math.round(b.y) + ')');
 ok(b.y + b.height <= nav.y, 'toast above nav bar');
 ok(await t.evaluate(e => getComputedStyle(e).pointerEvents) === 'none', 'taps go through toast');
 await page.screenshot({ path: 'test/toast-bottom.png' });
-await page.click('.navb >> text=Plans', { timeout: 2000 }); ok(await page.locator('text=Active program').count() === 1, 'nav works while toast shows');
+await page.click('.navb >> text=Plans', { timeout: 2000 }); ok(await page.locator('.plangal').count() >= 1, 'nav works while toast shows');
 await browser.close(); console.log(fails ? fails + ' FAILED' : 'ALL OK'); process.exit(fails ? 1 : 0);
