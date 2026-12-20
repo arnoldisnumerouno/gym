@@ -122,7 +122,6 @@ textarea.in{min-height:96px;resize:vertical}
 .banddots i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #F2F2F2; }
 .bandopt { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .plancard .btn { flex-shrink: 0; }
-.plangrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.plangal{display:flex;flex-direction:column;gap:5px;background:none;border:none;padding:0;color:#F2F2F2;text-align:left;font-family:inherit;cursor:pointer;min-width:0}
-.plantile{border-radius:14px;padding:12px;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;border:2px solid transparent;overflow:hidden}
-.planon .plantile{border-color:#F2F2F2}
+.plangal{display:flex;flex-direction:column;gap:6px;cursor:pointer;min-width:0}
+.planon{border-color:#FF2B4A}
+.planpill{display:inline-flex;align-items:center;gap:6px;background:#262628;font-size:13px;font-weight:600}

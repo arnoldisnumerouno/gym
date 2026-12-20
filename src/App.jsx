@@ -255,7 +255,7 @@ function App({ pid, onSwitch }) {
     ['market', 'Market', <path key="p" d="M4 9l1.5-5h13L20 9M4 9h16v11H4zM4 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3" />],
     ['profile', 'Profile', <g key="p"><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></g>],
   ];
-  const TAB_OF = { preview: 'plans', exDetail: 'library', past: 'profile' };
+  const TAB_OF = { preview: 'plans', planday: 'plans', exDetail: 'library', past: 'profile' };
   const Nav = () => (
     <div className="navbar">
       {TABS.map(([v, label, icon]) => (
@@ -753,25 +753,22 @@ function App({ pid, onSwitch }) {
       return { Q, total, done, state: t.tab === P.tab ? 'active' : t.snap ? 'paused' : 'new' }; };
     const all = [{ tab: P.tab, title: nameOf({ tab: P.tab, title: P.subtitle }) }, ...paused, ...fresh]
       .map((t, i) => ({ ...t, n: order ? order.indexOf(t.tab) + 1 : i + 1 })).sort((a, b) => a.n - b.n);
-    const TILE = ['linear-gradient(150deg,#FF2B4A 0%,#5A0E1A 100%)', 'linear-gradient(150deg,#FFD600 0%,#5A4B00 100%)', 'linear-gradient(150deg,#30D158 0%,#0E4A1F 100%)', 'linear-gradient(150deg,#4C7BD9 0%,#14274F 100%)'];
     const short = t => String(t.title).replace(/^Plan \d+ · /, '');
     const facts = (t, f) => { const q = f.Q; return q ? q.nWeeks + (q.nWeeks === 1 ? ' week' : ' weeks') + ' · ' + q.nDays + ' days/week · ' + q.minutes + ' min' : 'From the Sheet'; };
-    const status = (t, f) => f.state === 'active' ? 'Active · ' + P.weekName(w.wn) : f.state === 'paused' ? 'Paused · ' + (t.week || '') : 'Not started';
     const stColor = f => (f.state === 'active' ? '#30D158' : f.state === 'paused' ? '#FF9F0A' : '#A6A6AB');
-    const Tile = ({ t, big }) => <div className="plantile" style={{ background: TILE[(t.n - 1) % TILE.length], height: big ? 150 : 104 }}><div className="lbl" style={{ color: '#F2F2F2', opacity: 0.85 }}>Plan {t.n}</div><div className="disp" style={{ fontSize: big ? 40 : 28, color: '#F2F2F2' }}>{short(t)}</div></div>;
+    const Pill = ({ f }) => <span className="pill planpill" style={{ color: stColor(f) }}>{f.state === 'active' ? 'Active' : f.state === 'paused' ? 'Paused' : 'Not started'}</span>;
+    const Head = ({ t, f, big }) => <div className="col" style={{ gap: 4 }}><div className="row between"><div className="lbl">Plan {t.n}</div><Pill f={f} /></div><div className="disp" style={{ fontSize: big ? 44 : 32 }}>{short(t)}</div></div>;
     const openT = all.find(t => t.tab === ui.planOpen);
     if (!openT) {
       screen = (<>
         <div className="scroll">
           <div className="disp" style={{ fontSize: 34, paddingTop: 4 }}>Plans</div>
-          <div className="plangrid">{all.map(t => { const f = infoOf(t); return (
-            <button key={t.tab} className={'plangal' + (f.state === 'active' ? ' planon' : '')} onClick={() => setUi(u => ({ ...u, planOpen: t.tab }))}>
-              <Tile t={t} />
-              <div style={{ fontWeight: 700, fontSize: 16 }}>{short(t)}</div>
-              <div className="muted" style={{ fontSize: 13 }}>{facts(t, f)}</div>
-              {f.Q?.focus && <div className="muted" style={{ fontSize: 13 }}>{f.Q.focus}</div>}
-              <div style={{ fontSize: 13, fontWeight: 600, color: stColor(f) }}>{status(t, f)}</div>
-              {f.total > 0 && <><div className="bar" style={{ height: 6 }}><div style={{ height: 6, width: Math.round((f.done / f.total) * 100) + '%', background: stColor(f) }} /></div><div className="muted" style={{ fontSize: 13 }}>{f.done} of {f.total} days done</div></>}
+          <div className="col" style={{ gap: 12 }}>{all.map(t => { const f = infoOf(t); return (
+            <button key={t.tab} className={'card plangal' + (f.state === 'active' ? ' planon' : '')} onClick={() => setUi(u => ({ ...u, planOpen: t.tab }))}>
+              <Head t={t} f={f} />
+              <div className="muted" style={{ fontSize: 15 }}>{facts(t, f)}</div>
+              {f.Q?.focus && <div style={{ fontSize: 15, color: '#C7C7CC' }}>{f.Q.focus}</div>}
+              {f.total > 0 && <div className="row" style={{ gap: 10, alignItems: 'center', marginTop: 4 }}><div className="bar grow" style={{ height: 6 }}><div style={{ height: 6, width: Math.round((f.done / f.total) * 100) + '%' }} /></div><div className="muted num" style={{ fontSize: 14, whiteSpace: 'nowrap' }}>{f.done}/{f.total} days</div></div>}
             </button>); })}</div>
           {pid !== 'arnold' && s.settings.url && <button className="btn" disabled={ui.busy === 'plans'} onClick={look}>{ui.busy === 'plans' ? 'Looking in the Sheet…' : 'Look for new plans'}</button>}
         </div>
@@ -782,14 +779,12 @@ function App({ pid, onSwitch }) {
       screen = (<>
         <TopBar left={<BackBtn label="Plans" onClick={() => setUi(u => ({ ...u, planOpen: null }))} />} center={<div style={{ fontSize: 17, fontWeight: 700 }}>Plan {openT.n}</div>} right={<span />} />
         <div className="scroll">
-          <Tile t={openT} big />
-          <div className="muted" style={{ fontSize: 15 }}>{facts(openT, f)}{q?.focus ? ' · ' + q.focus : ''}</div>
-          <div style={{ fontSize: 15, fontWeight: 600, color: stColor(f) }}>{status(openT, f)}{f.total ? ' · ' + f.done + ' of ' + f.total + ' days done' : ''}</div>
+          <div className="card col6"><Head t={openT} f={f} big /><div className="muted" style={{ fontSize: 15 }}>{facts(openT, f)}</div>{q?.focus && <div style={{ fontSize: 15, color: '#C7C7CC' }}>{q.focus}</div>}{f.total > 0 && <div className="muted" style={{ fontSize: 14 }}>{f.done} of {f.total} days done</div>}</div>
           <button className="btn btn-p" onClick={() => { setToast(null); setUi(u => ({ ...u, sheet: 'plan', planTo: openT })); }}>{held ? 'Resume this plan' : 'Start this plan'}</button>
           {q?.weeks?.[0] && <><div className="lbl" style={{ marginTop: 6 }}>{q.weekName(1)}</div>
           {q.weeks[0].map((D, d) => { const ex = D.rows.filter(r => typeof r !== 'string' && !isFollower(splitSide(r[0]).side)); return (
-            <div key={d} className="card col6" style={{ padding: '12px 16px' }}><div className="row between"><div style={{ fontWeight: 600 }}>{q.dayName(1, d)}</div><div className="muted" style={{ fontSize: 14 }}>{ex.length} exercises</div></div>
-              <div className="muted" style={{ fontSize: 14 }}>{ex.map(r => en(splitSide(r[0]).base)).join(' · ')}</div></div>); })}</>}
+            <button key={d} className="card col6" style={{ padding: '12px 16px', cursor: 'pointer' }} onClick={() => go('planday', { pd: { tab: openT.tab, n: 1, d, back: 'plans' } })}><div className="row between"><div style={{ fontWeight: 600 }}>{q.dayName(1, d)}</div><div className="muted row" style={{ fontSize: 14, gap: 4 }}>{ex.length} exercises<Chev dir="r" size={16} /></div></div>
+              <div className="muted" style={{ fontSize: 14 }}>{ex.map(r => en(splitSide(r[0]).base)).join(' · ')}</div></button>); })}</>}
         </div>
         <Nav />
         {planSheet}
@@ -804,6 +799,11 @@ function App({ pid, onSwitch }) {
           <div className="muted" style={{ fontSize: 15 }}>{P.nWeeks} {P.nWeeks === 1 ? 'week' : 'weeks'} · {P.nDays} days a week · now {P.weekName(w.wn)} · {daysDone} of {ALL_KEYS.length} days done{daysSkip ? ' · ' + daysSkip + ' skipped' : ''}</div>
           <div className="bar"><div style={{ width: Math.round(((daysDone + daysSkip) / ALL_KEYS.length) * 100) + '%' }} /></div>
         </button>
+        <div className="lbl" style={{ marginTop: 6 }}>{P.weekName(w.wn)} · days</div>
+        {WEEKS[w.wn - 1].map((D, d) => { const ex = D.rows.filter(r => typeof r !== 'string' && !isFollower(splitSide(r[0]).side)), k = dayKey(w.wn, d); return (
+          <button key={d} className="card row between" style={{ padding: '12px 16px', cursor: 'pointer', gap: 8 }} onClick={() => go('planday', { pd: { tab: P.tab, n: w.wn, d, back: 'plans' } })}>
+            <div style={{ minWidth: 0 }}><div style={{ fontWeight: 600 }}>{P.dayName(w.wn, d)}{isDone(k) ? ' ✓' : isSkip(k) ? ' · skipped' : ''}</div><div className="muted ellip" style={{ fontSize: 14 }}>{ex.map(r => en(splitSide(r[0]).base)).join(' · ')}</div></div>
+            <span style={{ flexShrink: 0, display: 'flex', color: '#A6A6AB' }}><Chev dir="r" size={20} /></span></button>); })}
         <div className="lbl" style={{ marginTop: 6 }}>Weeks</div>
         {WEEK_NAMES.map((nm, i) => { const n = i + 1, dn = DAYS.filter(d => isDone(dayKey(n, d))).length, sk = DAYS.filter(d => isSkip(dayKey(n, d))).length, all = dn + sk === P.nDays; return (
           <button key={n} className="card row between" style={{ padding: '12px 16px', cursor: 'pointer' }} onClick={() => go('preview', { pvWeek: n })}>
@@ -818,6 +818,30 @@ function App({ pid, onSwitch }) {
     </>);
     }
   }
+  // ---------------- ONE DAY OF A PLAN (any plan, read only; the active plan can open it) ----------------
+  else if (view === 'planday' && s.pd) {
+    const { tab, n, d, back } = s.pd, held = (s.plans || []).find(t => t.tab === tab);
+    const Q = tab === P.tab ? P : held ? makePerson(pid, held.snap.prog, tab) : pid === 'arnold' ? ARNOLD_PLANS[tab] : null;
+    const D = Q?.weeks?.[n - 1]?.[d], active = tab === P.tab, k = dayKey(n, d), past = active && isDone(k) && pastOf(n, d);
+    screen = (<>
+      <TopBar left={<BackBtn label={back === 'preview' ? 'Weeks' : 'Plan'} onClick={() => go(back === 'preview' ? 'preview' : 'plans', back === 'preview' ? { pvWeek: n } : {})} />} center={<div style={{ fontSize: 17, fontWeight: 700 }}>{Q ? Q.dayName(n, d) : ''}</div>} right={<span />} />
+      <div className="scroll">
+        <div><div className="lbl">{Q?.subtitle} · {Q?.weekName(n)}</div><div className="disp" style={{ fontSize: 40 }}>{Q?.dayName(n, d)}</div></div>
+        {D ? D.rows.map((r, i) => { if (typeof r === 'string') { return <div key={i} className="lbl" style={{ marginTop: 6 }}>{r}</div>; }
+          const sd = splitSide(r[0]); if (isFollower(sd.side)) return null;
+          const sets = r[3], first = typeof sets[0] === 'object' ? sets[0].label : sets[0], rest = Math.round((parseFloat(r[2]) || 1) * 60);
+          return <div key={i} className="card col6" style={{ padding: '12px 16px' }}>
+            <div className="row between" style={{ gap: 8 }}><div style={{ fontWeight: 700, fontSize: 17, minWidth: 0 }}>{en(sd.base)}{sd.side ? ' · ' + Q.sides : ''}</div><a className="btn btn-g" style={{ minHeight: 36, padding: '0 8px', flexShrink: 0 }} href={r[5]?.video || ytUrl(sd.base)} target="_blank" rel="noreferrer">Watch</a></div>
+            <div className="num" style={{ fontSize: 17, color: '#C7C7CC' }}>{planLbl(sets.length, first)} · rest {fmtRest(rest)}</div>
+            {r[1] && <div className="muted" style={{ fontSize: 15 }}>{r[1]}</div>}
+          </div>; }) : <div className="muted">This day is not loaded yet.</div>}
+        {active && D && (past ? <button className="btn btn-p" onClick={() => go('past', { pastTs: past.ts, pastBack: 'preview' })}>View workout</button>
+          : <button className="btn btn-p" onClick={() => { openDay(n, d); go('workout'); }}>Open {P.dayName(n, d)}</button>)}
+        {!active && <div className="muted" style={{ fontSize: 14 }}>Start this plan to train this day.</div>}
+      </div>
+      <Nav />
+    </>);
+  }
   // ---------------- PROGRAM PREVIEW ----------------
   else if (view === 'preview') {
     const n = s.pvWeek || w.wn;
@@ -829,7 +853,7 @@ function App({ pid, onSwitch }) {
         <div className="grid3">{[[String(P.nDays), 'days / week'], [String(P.nWeeks), 'weeks'], [P.minutes, 'min / workout']].map(([v, l]) => <div key={l} className="card" style={{ textAlign: 'center', padding: 10 }}><div className="num" style={{ fontSize: 24 }}>{v}</div><div className="muted" style={{ fontSize: 14 }}>{l}</div></div>)}</div>
         {WEEKS[n - 1].map((D, d) => { const ex = D.rows.filter(r => typeof r !== 'string' && !isFollower(splitSide(r[0]).side)); return (
           <div key={d} className="card col" style={{ padding: '12px 16px' }}>
-            <div className="row between baseline" style={{ paddingBottom: 6 }}><div style={{ fontWeight: 700, fontSize: 17 }}>{P.dayName(n, d)}{isDone(dayKey(n, d)) ? ' ✓' : isSkip(dayKey(n, d)) ? ' · skipped' : ''}</div><div className="muted" style={{ fontSize: 14 }}>{ex.length} exercises</div></div>
+            <div className="row between baseline" style={{ paddingBottom: 6, cursor: 'pointer' }} onClick={() => go('planday', { pd: { tab: P.tab, n, d, back: 'preview' } })}><div style={{ fontWeight: 700, fontSize: 17 }}>{P.dayName(n, d)}{isDone(dayKey(n, d)) ? ' ✓' : isSkip(dayKey(n, d)) ? ' · skipped' : ''}</div><div className="muted row" style={{ fontSize: 14, gap: 4 }}>{ex.length} exercises<Chev dir="r" size={16} /></div></div>
             {ex.map((r, i) => <div key={i} className="row between" style={{ minHeight: 38, borderTop: '1px solid #3A3A3D', gap: 8 }}><span style={{ minWidth: 0 }}>{en(splitSide(r[0]).base)}</span><span className="num" style={{ fontSize: 17, color: '#C7C7CC', flexShrink: 0 }}>{planLbl(r[3].length, typeof r[3][0] === 'object' ? r[3][0].label : r[3][0])}</span></div>)}
             {(() => { const k = dayKey(n, d), past = isDone(k) && pastOf(n, d), sh = isSkip(k) && s.history.find(h => h.skip && inPlan(h) && h.key === k), busy = w.startedAt && w.wn === n && w.day === d; return <div className="row" style={{ gap: 10, marginTop: 10 }}>
               {past ? <button className="btn btn-p grow" onClick={() => go('past', { pastTs: past.ts, pastBack: 'preview' })}>View workout</button>
