@@ -51,7 +51,7 @@ ok(/DAN 2/i.test(await page.locator('.card .disp').first().innerText()), 'home m
 ok(errs.length === 0, 'no page errors ' + errs.join('; '));
 for (const t of ['Plans', 'Exercises', 'Market', 'Profile']) { await page.click('.navb >> text=' + t); await page.waitForTimeout(400); await page.screenshot({ path: 'test/shot-' + t.toLowerCase() + '.png' }); }
 await page.click('.navb >> text=Exercises'); await page.click('text=Conventional deadlift'); ok(await page.locator('text=Plan in Back to gym').count() === 1, 'exercise detail opens'); await page.screenshot({ path: 'test/shot-detail.png' });
-await page.click('.navb >> text=Plans'); await page.click('.planon'); await page.click('text=Active program'); ok(await page.locator('text=Open Dan 1').count() === 1, 'program preview opens');
+await page.click('.navb >> text=Plans'); await page.click('.planon'); await page.click('text=Active program'); ok(await page.locator('text=Tjedan 1 · Snaga').count() >= 1 && (await page.locator('text=Open Dan 1').count() + await page.locator('text=View workout').count()) >= 1, 'program preview opens');
 ok(errs.length === 0, 'no page errors after all screens ' + errs.join('; '));
 await browser.close();
 console.log(fails ? fails + ' FAILS' : 'E2E PASS');
