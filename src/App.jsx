@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ARNOLD, ARNOLD_PLANS, PEOPLE, makePerson, KEYS, aaronBody, migrateAaron, SS_RENAMED, renamePairs, wTxt, bandOptions, bandParts } from './programs.js';
 import { range, allKeys, iso, fromIso, addDays, dayDiff, toMonday, buildSched } from './sched.js';
 import { switchPlan, baseTab, undoSkipIn } from './plans.js';
-import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED, warmShown, baseOf, dayTpl, ssGroup, ssAfterTick, ssRest, toggleInGroup, leaveGroup, listOrder, fixDates } from './logic.js';
+import { isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, fixLastSet, prevText, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED, warmShown, baseOf, dayTpl, ssGroup, ssAfterTick, ssRest, toggleInGroup, leaveGroup, listOrder, fixDates } from './logic.js';
 
 const RES_NEXT = { DA: 'NE', NE: 'POVECAO', POVECAO: 'DA' };
 const RES_LABEL = { DA: 'DA', NE: 'NE', POVECAO: 'POVEĆAO' };
@@ -78,7 +78,7 @@ function fitProgram(s, P) {
 function load(P) {
   try {
     const s = JSON.parse(localStorage.getItem(P.key));
-    if (s && s.v === 1) { renameOld(s); s.history = fixDates(s.history, iso, shortDate); if (SS_RENAMED[P.id]) s.ss = renamePairs(s.ss, SS_RENAMED[P.id]); const b = blank(P); return fitProgram(jelenaWeek2(anchorMonday(closeWeek1(fixDays(migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout, offs: s.offs }, P, buildSched), P), P), P), P), P); }
+    if (s && s.v === 1) { renameOld(s); s.history = fixDates(s.history, iso, shortDate); if (SS_RENAMED[P.id]) s.ss = renamePairs(s.ss, SS_RENAMED[P.id]); const b = blank(P); return fixLastSet(fitProgram(jelenaWeek2(anchorMonday(closeWeek1(fixDays(migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout, offs: s.offs }, P, buildSched), P), P), P), P), P)); }
   } catch { /* fresh start */ }
   return blank(P);
 }
@@ -521,7 +521,7 @@ function App({ pid, onSwitch }) {
           return lf ? <div className="card felthint" style={{ padding: '10px 12px', fontSize: 15 }}>Last time{isKg ? ' at ' + kgT(cw) : ''} it felt <b style={{ color: FELT_COLOR[lf.f] }}>{lf.f}</b> <span className="muted">({lf.date})</span></div> : null; })()}
         {e.variant !== null && <div className="col6"><div className="lbl">Variant</div><div className="row" style={{ gap: 6 }}>{['tuck', 'one leg', 'both'].map(v => <button key={v} className={'chip grow' + (e.variant === v ? ' chip-on' : '')} onClick={() => setEx(ci, x => { x.variant = x.variant === v ? '' : v; return x; })}>{v}</button>)}</div></div>}
         {isKg && <div className="grid2" style={{ gap: 8 }}>
-          <div className="card" style={{ padding: '10px 12px' }}><div className="lbl">Previous</div><div className="num" style={{ fontSize: 30 }}>{e.prev?.w != null ? kgT(e.prev.w) : 'None'}</div><div className="muted" style={{ fontSize: 14 }}>{e.prev ? 'reps ' + e.prev.reps.join(', ') : 'First time'}</div></div>
+          <div className="card" style={{ padding: '10px 12px' }}><div className="lbl">Previous</div><div className="num" style={{ fontSize: 30 }}>{e.prev?.w != null ? kgT(e.prev.w) : 'None'}</div><div className="muted" style={{ fontSize: 14 }}>{prevText(e.prev, P.bands ? kgT : undefined)}</div></div>
           {e.planW ? <div className="card" style={{ padding: '10px 12px', borderColor: '#FF2B4A' }}><div className="lbl">Program</div><div className="num" style={{ fontSize: 30 }}>{e.planW} kg</div><div style={{ fontSize: 14 }}>{e.base} × {e.rows[0]?.reps ?? ''} · last set yellow</div></div>
             : <div className="card" style={{ padding: '10px 12px', borderColor: '#FF2B4A' }}><div className="lbl">Program</div><div className="num" style={{ fontSize: 30 }}>{e.base} × {String(e.plan[0]).replace(' reps', '')}</div><div style={{ fontSize: 14 }}>{P.bands ? 'Pick your band' : 'Pick your weight'}</div></div>}
         </div>}

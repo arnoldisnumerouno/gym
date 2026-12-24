@@ -163,15 +163,43 @@ export function nextDay(wn, d, done, nWeeks = 5, nDays = 4) {
 // How it felt, remembered per weight: { '25': { f: 'easy', date } }; exercises without kg use '-'.
 export const feltKey = (kind, w) => (kind === 'kg' && w != null ? String(w) : '-');
 export function lastFelt(prev, kind, w) { return prev?.felt?.[feltKey(kind, num(w))] || null; }
+// Main weight of an exercise: the one used for most sets (a tie goes to the heavier), so one light or heavy last set does not count as "last time".
+export function mainW(ws) {
+  const n = new Map(); ws.filter(w => w != null).forEach(w => n.set(w, (n.get(w) || 0) + 1));
+  return [...n].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? null;
+}
+// Entries saved before 2026-12-24 kept the last set's weight. Rebuild them from the finished workout they came from (same reps, same last weight),
+// move the "how it felt" answer to the main weight, and refresh open workouts where that exercise is not started yet.
+export function fixLastSet(s) {
+  const log = { ...(s.log || {}) }, moved = {};
+  Object.entries(log).forEach(([name, o]) => {
+    if (o?.w == null || o.ws) return;
+    const x = (s.history || []).flatMap(h => h.ex || []).find(y => (RENAMED[y.n] || y.n) === name && y.k === 'kg' && y.r.some(r => r[2] === 1));
+    const dn = x ? x.r.filter(r => r[2] === 1) : [], ws = dn.map(r => num(r[0]));
+    if (!dn.length || ws[ws.length - 1] !== o.w || dn.map(r => r[1]).join() !== (o.reps || []).join()) return;
+    const w = mainW(ws), felt = o.felt ? { ...o.felt } : null, a = String(o.w);
+    if (felt && w !== o.w && felt[a]?.date === o.date) { felt[String(w)] = felt[a]; delete felt[a]; }
+    log[name] = { ...o, w, ws, ...(felt ? { felt } : {}) }; moved[name] = o.w;
+  });
+  if (!Object.keys(moved).length) return s;
+  const fit = wk => (!wk?.ex ? wk : { ...wk, ex: wk.ex.map(x => {
+    if (!(x.name in moved) || !x.prev) return x;
+    const from = moved[x.name], to = log[x.name], fresh = x.planW == null && !x.rows.some(r => r.done || r.manual);
+    return { ...x, prev: to, rows: fresh ? x.rows.map(r => (num(r.w) === from ? { ...r, w: String(to.w) } : r)) : x.rows };
+  }) });
+  return { ...s, log, wk: fit(s.wk), drafts: Object.fromEntries(Object.entries(s.drafts || {}).map(([k, w]) => [k, fit(w)])) };
+}
+// Text under "Previous": every set with its own weight when they differ.
+export const prevText = (p, kg = w => String(w)) => (!p ? 'First time' : p.ws && p.ws.every(w => w != null) && new Set(p.ws).size > 1 ? p.reps.map((r, i) => r + ' × ' + kg(p.ws[i])).join(', ') : 'reps ' + p.reps.join(', '));
 export function updateLog(log, w, date) {
   const out = { ...log };
   w.ex.forEach(x => {
     const dn = x.rows.filter(r => r.done); if (!dn.length) return;
     const ws = dn.map(r => num(r.w)).filter(n => n != null), old = out[x.name] || {};
     const top = ws.length ? Math.max(...ws) : null;
-    const lastW = x.kind === 'kg' ? num(dn[dn.length - 1].w) : null, f = (w.felt || {})[x.meta?.base || splitSide(x.name).base];
-    const felt = f ? { ...(old.felt || {}), [feltKey(x.kind, lastW)]: { f, date } } : old.felt;
-    out[x.name] = { w: lastW, reps: dn.map(r => r.reps), best: top != null ? Math.max(top, old.best || 0) : old.best ?? null, date, ...(felt ? { felt } : {}) };
+    const all = x.kind === 'kg' ? dn.map(r => num(r.w)) : null, w0 = all ? mainW(all) : null, f = (w.felt || {})[x.meta?.base || splitSide(x.name).base];
+    const felt = f ? { ...(old.felt || {}), [feltKey(x.kind, w0)]: { f, date } } : old.felt;
+    out[x.name] = { w: w0, ...(all ? { ws: all } : {}), reps: dn.map(r => r.reps), best: top != null ? Math.max(top, old.best || 0) : old.best ?? null, date, ...(felt ? { felt } : {}) };
   });
   return out;
 }
