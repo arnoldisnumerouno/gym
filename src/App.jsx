@@ -139,6 +139,7 @@ function App({ pid, onSwitch }) {
   const isDone = k => s.done[k] === true, isSkip = k => s.done[k] === 'skip';
   const real = s.history.filter(h => !h.skip);
   const skipDay = (k, reason) => {
+    if (isDone(k)) { setUi(u => ({ ...u, sheet: null })); return; } // a done workout never turns into a skipped one
     const l = keyLabel(k);
     set(p => {
       const done = { ...p.done, [k]: 'skip' }, drafts = { ...p.drafts }; delete drafts[k];
@@ -281,6 +282,7 @@ function App({ pid, onSwitch }) {
     const open = ALL_KEYS.filter(k => !s.done[k]).sort((a, b) => (s.sched[a] < s.sched[b] ? -1 : s.sched[a] > s.sched[b] ? 1 : ALL_KEYS.indexOf(a) - ALL_KEYS.indexOf(b)));
     const curKey = dayKey(w.wn, w.day), nextKey = w.startedAt ? curKey : open[0] || curKey, nk = keyLabel(nextKey), nDate = s.sched[nextKey];
     const isToday = nDate === todayIso, late = nDate < todayIso;
+    const planOver = !open.length && !w.startedAt, nDone = ALL_KEYS.filter(isDone).length, nSkip = ALL_KEYS.length - nDone; // no open day left: there is no next workout to show
     // calendar card: browse weeks with arrows, expand to see which workout falls on which day
     const off = ui.wkOff || 0, calMon = new Date(monday); calMon.setDate(monday.getDate() + off * 7);
     const allDates = Object.values(s.sched).concat(s.history.map(h => iso(new Date(h.ts)))).sort();
@@ -298,12 +300,17 @@ function App({ pid, onSwitch }) {
           <div><div className="lbl">{DOW[d0.getDay()] + ' ' + d0.getDate() + ' ' + MON[d0.getMonth()]}</div><div className="disp" style={{ fontSize: 34 }}>Hi, {P.name}</div></div>
           <div className="streakpill"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFD600" strokeWidth="2" aria-hidden="true"><path d="M12 22c4 0 7-3 7-7 0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-5 5-5 8 0 4 3 7 7 7z" /></svg><span>{streak} wk</span></div>
         </div>
-        <div className="card col12">
+        {planOver ? <div className="card col12 planover">
+          <div className="lbl" style={{ color: '#30D158' }}>Plan finished ✓</div>
+          <div className="disp" style={{ fontSize: 34 }}>{P.title}</div>
+          <div className="muted" style={{ fontSize: 17 }}>{nDone} of {ALL_KEYS.length} days done{nSkip ? ' · ' + nSkip + ' skipped' : ''}</div>
+          <button className="btn btn-p" onClick={() => { setUi(u => ({ ...u, planOpen: null })); go('plans'); }}>Choose next plan</button>
+        </div> : <div className="card col12">
           <div className="lbl" style={late ? { color: '#FF9F0A' } : {}}>{w.startedAt ? 'In progress' : isToday ? 'Today' : late ? 'Missed · ' + niceDate(nDate) : 'Next · ' + niceDate(nDate)} · {nk.week} · {WEEK_NAMES[nk.n - 1]}</div>
           <div className="disp" style={{ fontSize: 34 }}>{nk.name}</div>
           <div className="muted" style={{ fontSize: 17 }}>{WEEKS[nk.n - 1][nk.d].rows.filter(r => typeof r !== 'string').length} exercises · rest from the program</div>
           <div className="row" style={{ gap: 10 }}><button className="btn btn-p grow" onClick={() => openKey(nextKey)}>{w.startedAt ? 'Resume workout' : 'Open workout'}</button>{!w.startedAt && <button className="btn btn-o" onClick={() => setUi(u => ({ ...u, sheet: 'move', mvKey: nextKey, mvTo: null }))}>Move</button>}{!w.startedAt && <button className="btn btn-o" onClick={() => setUi(u => ({ ...u, sheet: 'skipday', skKey: nextKey }))}>Skip</button>}</div>
-        </div>
+        </div>}
         <div className="card col12 calcard">
           <div className="row between" style={{ gap: 4 }}>
             <button className="calarrow" aria-label="Previous week" disabled={off <= minOff} onClick={() => setUi(u => ({ ...u, wkOff: off - 1 }))}><Chev size={20} /></button>
