@@ -12,7 +12,7 @@ await page.goto(URL); await page.waitForSelector('text=Open workout');
 await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_v1')); s.settings = { ...(s.settings || {}), url: 'https://script.google.com/macros/s/X/exec', token: 't' }; localStorage.setItem('gym_v1', JSON.stringify(s)); });
 await page.reload(); await page.click('.navb >> text=Plans');
 ok(await page.locator('.plangal').count() === 2 && /Back to gym/i.test(await page.locator('.plangal').nth(0).innerText()) && /Kružni trening/i.test(await page.locator('.plangal').nth(1).innerText()), 'Plans shows cards Back to gym and Kružni trening');
-ok(/1 week · 4 days\/week · ~75 min/.test(await page.locator('.plangal').nth(1).innerText()), 'card shows weeks and days');
+ok(/2 weeks · 4 days\/week · ~75 min/.test(await page.locator('.plangal').nth(1).innerText()), 'card shows weeks and days');
 await page.click('.plangal >> text=Kružni trening'); await page.click('text=Start this plan'); await page.click('text=Pause and start'); await page.waitForTimeout(400);
 ok(await page.locator('text=Active program').locator('..').innerText().then(t => /Plan 2 · Kružni trening/.test(t)), 'Plan 2 is the active plan');
 await page.click('.navb >> text=Plans'); ok(/Paused/.test(await page.locator('.plangal').nth(0).innerText()), 'Back to gym card says Paused'); await page.click('.plangal >> text=Kružni trening');

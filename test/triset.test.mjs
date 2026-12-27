@@ -10,10 +10,10 @@ ok(JSON.stringify(addToGroup([['A', 'B'], ['C', 'D']], 'A', 'C')) === '[["A","B"
 ok(JSON.stringify(toggleInGroup([['A', 'B', 'C']], 'A', 'C')) === '[["A","B"]]', 'tap again takes one out');
 ok(JSON.stringify(leaveGroup([['A', 'B']], 'A')) === '[]', 'leaving a pair ends it');
 // Ciklus 2 data
-ok(makePerson('arnold', undefined, 'Ciklus 2') === ARNOLD_C2 && ARNOLD_C2.nWeeks === 1 && ARNOLD_C2.weeks[0].length === 4, 'Ciklus 2: 1 week, 4 days');
-const names = ARNOLD_C2.weeks[0].flatMap(D => D.rows.filter(r => typeof r !== 'string').map(r => r[0]));
+ok(makePerson('arnold', undefined, 'Ciklus 2') === ARNOLD_C2 && ARNOLD_C2.nWeeks === 2 && ARNOLD_C2.weeks[0].length === 4, 'Ciklus 2: 2 weeks, 4 days');
+const names = ARNOLD_C2.weeks.flat().flatMap(D => D.rows.filter(r => typeof r !== 'string').map(r => r[0]));
 ok(names.every(n => EN[splitSide(n).base]), 'every Ciklus 2 exercise has an English name ' + names.filter(n => !EN[splitSide(n).base]));
-Object.entries(SS_C2).forEach(([k, gs]) => gs.forEach(g => ok(g.every(n => ARNOLD_C2.weeks[0][+k.slice(1)].rows.some(r => r[0] === n)), k + ' default group exists in the day: ' + g.join(' + '))));
+Object.entries(SS_C2).forEach(([k, gs]) => gs.forEach(g => ok(g.every(n => (k.startsWith('w2') ? ARNOLD_C2.weeks[1][+k.slice(3)] : ARNOLD_C2.weeks[0][+k.slice(1)]).rows.some(r => r[0] === n)), k + ' default group exists in the day: ' + g.join(' + '))));
 // EMOM tri-set flow on Dan 3: lateral -> dips -> fly -> rest (60 s) -> lateral
 const w = makeWorkout(1, 2, {}, ARNOLD_C2.weeks), ex = w.ex, g = ssGroup(ex, SS_C2.d2, ex.findIndex(x => x.name === 'Lateral raise (2 bucice)'));
 ok(g && g.length === 3, 'EMOM is one group of 3');

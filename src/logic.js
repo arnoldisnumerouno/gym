@@ -31,6 +31,14 @@ export function splitSide(name) {
 export const EN = { 'Sklekovi': 'Push-up',
   "Bench press 5RM": "Barbell bench press 5RM",
   "Bench press -30%": "Barbell bench press -30%",
+  "Bench press 80%": "Barbell bench press 80%",
+  "Mrtvo dizanje 80%": "Conventional deadlift 80%",
+  "Sklek na koljenima (deficit)": "Knee push-up (deficit)",
+  "Biceps pregib girjom": "Kettlebell biceps curl",
+  "Nabacaj (2 girje)": "Double kettlebell clean",
+  "Veslanje u pretklonu (2 bucice)": "Bent over dumbbell row",
+  "Triceps ekstenzija (kabel)": "Cable triceps extension",
+  "Lateral raise (2 bucice, max u minuti)": "Dumbbell lateral raise (max in a minute)",
   "Upright row (sipka)": "Barbell upright row",
   "Cekic pregib (2 bucice)": "Dumbbell hammer curl",
   "Kosa klupa biceps pregib (2 bucice)": "Prone incline dumbbell curl",
@@ -136,7 +144,7 @@ export function autoResult(x) {
     if (last != null && plan != null && last > plan) return 'POVECAO';
     if (last != null && plan != null && last < plan) return 'NE';
   }
-  return done.length >= x.base ? 'DA' : 'NE';
+  return done.length >= (x.meta?.minSets ?? x.base) ? 'DA' : 'NE'; // minSets: "4-5 sets", the last one is optional
 }
 export const result = x => x.res || autoResult(x);
 
@@ -240,7 +248,7 @@ export function bwBars(list, n = 7) {
 // Pairs are saved per person per day template (Arnold: 'd0'..'d3', Sheet people: the day letter), as [baseA, baseB].
 // An exercise done on both sides (R/L rows) counts as one station per side; a round is A1 (all sides), then A2, then rest.
 export const baseOf = x => x.meta?.base || splitSide(x.name).base;
-export const dayTpl = (weeks, wn, d) => { const D = weeks?.[wn - 1]?.[d]; return D?.letter || 'd' + d; };
+export const dayTpl = (weeks, wn, d) => { const D = weeks?.[wn - 1]?.[d]; return D?.letter || D?.tpl || 'd' + d; }; // tpl: a week with its own exercises has its own supersets
 export const pairOf = (pairs, b) => (pairs || []).find(p => p.includes(b)) || null;
 export function ssGroup(ex, pairs, ci) {
   const p = pairOf(pairs, baseOf(ex[ci])); if (!p) return null;
@@ -258,6 +266,8 @@ export function ssAfterTick(ex, pairs, ci) {
   }
   return { next: null, endRound: true, group: g };
 }
+// Rest after a ticked set in a superset. meta.restEach (EMOM with rest minutes between the stations): every station has its own rest.
+export const ssTickRest = (ex, ss, ci) => (ex[ci].meta?.restEach ? ex[ci].restSel || ex[ci].rest || 0 : ss.endRound ? ssRest(ex, ss.group) : 0);
 export const ssRest = (ex, g) => Math.max(...g.map(i => ex[i].restSel || ex[i].rest || 0));
 // Set a pair (removes any pair either exercise was in) or remove the pair of b (partner null).
 export function setPair(pairs, b, partner) {

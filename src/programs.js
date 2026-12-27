@@ -144,10 +144,12 @@ export function makeJelena(prog, tab = 'Program') {
     weekNote: n => prog?.weeks?.[n - 1]?.note || '',
   };
 }
-// Ciklus 2: a friend's one-week program (4 days). Rounds and circuits are supersets by default (tri-sets for the 20 min circuit and the EMOM).
-export const SS_C2 = {"d0": [["Upright row (sipka)", "Cekic pregib (2 bucice)"], ["Kosa klupa biceps pregib (2 bucice)", "Kosa klupa biceps pregib (1 bucica, max)"]], "d1": [["Obrnuto povlacenje", "Veslo (cal)", "Trbusnjak"]], "d2": [["Lateral raise (2 bucice)", "Triceps dips", "Reverse fly (2 bucice)"]], "d3": [["Bench s 2 bucice", "Straznji iskorak (2 bucice)"]]};
+// Ciklus 2: a friend's program (4 days a week, he sends it week by week). Rounds and circuits are supersets by default (tri-sets for the 20 min circuit and the EMOM).
+export const SS_C2 = {"d0": [["Upright row (sipka)", "Cekic pregib (2 bucice)"], ["Kosa klupa biceps pregib (2 bucice)", "Kosa klupa biceps pregib (1 bucica, max)"]], "d1": [["Obrnuto povlacenje", "Veslo (cal)", "Trbusnjak"]], "d2": [["Lateral raise (2 bucice)", "Triceps dips", "Reverse fly (2 bucice)"]], "d3": [["Bench s 2 bucice", "Straznji iskorak (2 bucice)"]],
+  // week 2 (his friend sent it on 2026-12-27) has other exercises, so it has its own groups
+  "w2d0": [["Sklek na koljenima (deficit)", "Upright row (sipka)", "Biceps pregib girjom"]], "w2d1": [["Nabacaj (2 girje)", "Obrnuto povlacenje", "Veslo (cal)"]], "w2d2": [["Zgibovi s gumom", "Veslanje u pretklonu (2 bucice)"], ["Triceps ekstenzija (kabel)", "Lateral raise (2 bucice, max u minuti)"]], "w2d3": [["Bench s 2 bucice", "Straznji iskorak (2 bucice)", "Trbusnjak"]]};
 export const ARNOLD_C2 = {
-  ...ARNOLD, tab: 'Ciklus 2', weeks: PROGRAM2, weekNames: ['Kružni trening'], nWeeks: 1, ssDefault: SS_C2,
+  ...ARNOLD, tab: 'Ciklus 2', weeks: PROGRAM2, weekNames: ['5RM', '80%'], nWeeks: PROGRAM2.length, ssDefault: SS_C2,
   title: 'Kružni trening', subtitle: 'Plan 2 · Kružni trening', focus: '5RM bench i deadlift · krugovi · gluteus · front lever', minutes: '~75',
 };
 // Arnold's plans are built into the app; a new cycle is added here under its Sheet tab name.

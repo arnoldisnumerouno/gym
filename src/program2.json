@@ -700,5 +700,831 @@ null,
 ]
 ]
 }
+],
+[
+{
+"cell": "G80",
+"tpl": "w2d0",
+"rows": [
+"Korekcijske",
+[
+"Scapular pull-up",
+"Visi ravnih ruku, spusti ramena od usiju i lagano se podigni, bez savijanja lakta. 2 sek gore.",
+"1",
+[
+"8",
+"8"
+]
+],
+[
+"Serratus punch jednom rukom (kabel) - LIJEVA",
+"Ravna ruka naprijed, gurni rame prema naprijed pa vrati. Lakat ostaje ravan. Lijeva prva, lijeva 1 serija vise. Kreni lagano (5 kg).",
+"1",
+[
+"4.5 kg x 12",
+"4.5 kg x 12",
+"4.5 kg x 12"
+]
+],
+[
+"Serratus punch jednom rukom (kabel) - DESNA",
+"Ista kilaza i reps kao lijeva.",
+"1",
+[
+"4.5 kg x 12",
+"4.5 kg x 12"
+]
+],
+[
+"FlexBar Tyler Twist",
+"Zeleni. Bol max 3/10. Za podlakticu od rada za kompom.",
+"1",
+[
+"15",
+"15",
+"15"
+]
+],
+"A - bench 4-5 serija",
+[
+"Bench press 80%",
+"80 % od 5RM iz tjedna 1 (80 kg) = 65 kg. 4-5 serija po 10. Peta serija samo ako su sve četiri imale 10, inače je preskoči.",
+"3",
+[
+{
+"kind": "kg",
+"w": "65",
+"reps": "10",
+"label": "10 reps"
+},
+{
+"kind": "kg",
+"w": "65",
+"reps": "10",
+"label": "10 reps"
+},
+{
+"kind": "kg",
+"w": "65",
+"reps": "10",
+"label": "10 reps"
+},
+{
+"kind": "kg",
+"w": "65",
+"reps": "10",
+"label": "10 reps"
+},
+{
+"kind": "kg",
+"w": "65",
+"reps": "10",
+"label": "10 reps"
+}
+],
+null,
+{
+"minSets": 4
+}
+],
+"B - emom 30 min",
+[
+"Sklek na koljenima (deficit)",
+"EMOM 30 min, 5 rundi: minuta skleka, minuta odmora, minuta upright rowa, minuta odmora, minuta bicepsa, minuta odmora. Cilj je što više ponavljanja u cijeloj minuti, NE u komadu. Dlanovi na povišenju (dva utega ili stepa), prsa idu ispod razine dlanova.",
+"1",
+[
+"max",
+"max",
+"max",
+"max",
+"max"
+],
+null,
+{
+"noWarm": true,
+"restEach": true
+}
+],
+[
+"Upright row (sipka)",
+"Samo šipka (20 kg). Što više ponavljanja u cijeloj minuti, smiješ stati i nastaviti. Laktovi vode, šipka do donjeg dijela prsa.",
+"1",
+[
+{
+"kind": "kg",
+"w": "20",
+"reps": "",
+"label": "max u minuti"
+},
+{
+"kind": "kg",
+"w": "20",
+"reps": "",
+"label": "max u minuti"
+},
+{
+"kind": "kg",
+"w": "20",
+"reps": "",
+"label": "max u minuti"
+},
+{
+"kind": "kg",
+"w": "20",
+"reps": "",
+"label": "max u minuti"
+},
+{
+"kind": "kg",
+"w": "20",
+"reps": "",
+"label": "max u minuti"
+}
+],
+null,
+{
+"noWarm": true,
+"restEach": true
+}
+],
+[
+"Biceps pregib girjom",
+"Kreni s laganom girjom i povećavaj ako treba. 12 kg je moja procjena. Što više ponavljanja u cijeloj minuti.",
+"1",
+[
+{
+"kind": "kg",
+"w": "12",
+"reps": "",
+"label": "max u minuti"
+},
+{
+"kind": "kg",
+"w": "12",
+"reps": "",
+"label": "max u minuti"
+},
+{
+"kind": "kg",
+"w": "12",
+"reps": "",
+"label": "max u minuti"
+},
+{
+"kind": "kg",
+"w": "12",
+"reps": "",
+"label": "max u minuti"
+},
+{
+"kind": "kg",
+"w": "12",
+"reps": "",
+"label": "max u minuti"
+}
+],
+null,
+{
+"noWarm": true,
+"restEach": true
+}
+],
+"C - front lever i core",
+[
+"Tuck front lever hold",
+"Ravne ruke, gurni sipku prema kukovima, koljena na prsa, ledja paralelno s podom. Ako ne mozes 8 sek, i snaga ide s gumom.",
+"2-3",
+[
+"5 sek",
+"5 sek",
+"5 sek",
+"5 sek"
+]
+],
+[
+"Hollow body hold",
+"Krizni dio zalijepljen za pod, rebra dolje. Baza za front lever.",
+"1-2",
+[
+"25 sek",
+"25 sek",
+"25 sek"
+]
+]
+]
+},
+{
+"cell": "G97",
+"tpl": "w2d1",
+"rows": [
+"Korekcijske",
+[
+"Clamshell s gumom - LIJEVA",
+"Bocno lezeci, guma iznad koljena. Lijeva prva, lijeva 1 serija vise. Desna radi koliko je lijeva napravila.",
+"1",
+[
+"15",
+"15",
+"15"
+]
+],
+[
+"Clamshell s gumom - DESNA",
+"Ista kilaza i reps kao lijeva.",
+"1",
+[
+"15",
+"15"
+]
+],
+[
+"Copenhagen plank - LIJEVA",
+"Lijeva prva, 1 serija vise.",
+"1",
+[
+"30 sek",
+"30 sek",
+"30 sek",
+"30 sek"
+]
+],
+[
+"Copenhagen plank - DESNA",
+"Ista kilaza i reps kao lijeva.",
+"1",
+[
+"30 sek",
+"30 sek",
+"30 sek"
+]
+],
+"A - cucanj",
+[
+"Straznji cucanj 20RM",
+"Kao prošli tjedan, samo 2,5 do 5 kg više (60 kg -> 62,5 do 65 kg). 20 ponavljanja u jednoj seriji. Poslije 5 min odmora.",
+"5",
+[
+{
+"kind": "kg",
+"w": "62.5",
+"reps": "20",
+"label": "20 reps"
+}
+]
+],
+[
+"Straznji cucanj 3x10",
+"Ista kilaža kao serija od 20.",
+"3",
+[
+{
+"kind": "kg",
+"w": "62.5",
+"reps": "10",
+"label": "10 reps"
+},
+{
+"kind": "kg",
+"w": "62.5",
+"reps": "10",
+"label": "10 reps"
+},
+{
+"kind": "kg",
+"w": "62.5",
+"reps": "10",
+"label": "10 reps"
+}
+],
+null,
+{
+"noWarm": true
+}
+],
+"B - 30 min",
+[
+"Nabacaj (2 girje)",
+"Krug 30 min: 15 nabačaja, 10 obrnutih povlačenja u podhvatu, 15 cal veslo srednjim tempom, pa 2 min odmora. Broji runde, dodaj seriju ako ih stigneš više od 6. Girje s poda ili iz zamaha na ramena, snaga iz kukova, leđa ravna. 12 kg po girji je moja procjena.",
+"2",
+[
+{
+"kind": "kg",
+"w": "12",
+"reps": "15",
+"label": "15 reps"
+},
+{
+"kind": "kg",
+"w": "12",
+"reps": "15",
+"label": "15 reps"
+},
+{
+"kind": "kg",
+"w": "12",
+"reps": "15",
+"label": "15 reps"
+},
+{
+"kind": "kg",
+"w": "12",
+"reps": "15",
+"label": "15 reps"
+},
+{
+"kind": "kg",
+"w": "12",
+"reps": "15",
+"label": "15 reps"
+},
+{
+"kind": "kg",
+"w": "12",
+"reps": "15",
+"label": "15 reps"
+}
+],
+null,
+{
+"noWarm": true,
+"minSets": 5
+}
+],
+[
+"Obrnuto povlacenje",
+"Podhvat (dlanovi prema tebi). 10 ponavljanja.",
+"0.1",
+[
+"10",
+"10",
+"10",
+"10",
+"10",
+"10"
+],
+null,
+{
+"minSets": 5
+}
+],
+[
+"Veslo (cal)",
+"Ergometar za veslanje, 15 kalorija, srednji tempo.",
+"0.1",
+[
+"15 cal",
+"15 cal",
+"15 cal",
+"15 cal",
+"15 cal",
+"15 cal"
+],
+null,
+{
+"minSets": 5
+}
+],
+"C - gluteus i core",
+[
+"Hip thrust sa sipkom",
+"Lopatice na klupi, podloga na sipci, brada prema prsima. Gore stisni gluteus 1 sek, ne izvijaj krizni dio.",
+"2-3",
+[
+"110 kg x 8",
+"110 kg x 8",
+"110 kg x 8"
+]
+],
+[
+"Abdukcija kuka (sprava)",
+"Trup lagano naprijed, 1 sek pauza vani, spori povratak. Za bocni i gornji dio gluteusa.",
+"1-2",
+[
+"59 kg x 12",
+"59 kg x 12",
+"59 kg x 12"
+]
+],
+[
+"Bugarska vreca - spin",
+"Finisher. Vreca kruzi oko glave, ruke blizu glave, core cvrst, kukovi mirni. Pola reps u lijevo pa u desno. Uzmi vrecu najblizu zadanoj tezini.",
+"1-2",
+[
+"20 kg x 6",
+"20 kg x 6",
+"20 kg x 6"
+]
+]
+]
+},
+{
+"cell": "G116",
+"tpl": "w2d2",
+"rows": [
+"Korekcijske",
+[
+"Y podizanje u pretklonu 90 st (stojeci)",
+"Stojeci, trup nagnut naprijed do paralele s podom, leda ravna, koljena lagano savijena. Ruke u Y, palci gore, 2 sek gore. Kilaza kao zadnji put (7 kg).",
+"1",
+[
+"7 kg x 12",
+"7 kg x 12"
+]
+],
+[
+"Vanjska rotacija na kablu - LIJEVA",
+"Kabel na visini lakta, stani bocno. Lakat uz tijelo (smotani rucnik izmedu), lakat 90 st, rotiraj podlakticu prema van. Lijeva prva, 1 serija vise. Kilaza kao zadnji put (4.5 kg).",
+"1",
+[
+"4.5 kg x 12",
+"4.5 kg x 12",
+"4.5 kg x 12"
+]
+],
+[
+"Vanjska rotacija na kablu - DESNA",
+"Ista kilaza i reps kao lijeva.",
+"1",
+[
+"4.5 kg x 12",
+"4.5 kg x 12"
+]
+],
+"A - 4 runde",
+[
+"Zgibovi s gumom",
+"10 zgibova, pa odmah veslanje u pretklonu. Zatim 3-4 min odmora. 4 runde.",
+"3.5",
+[
+"10",
+"10",
+"10",
+"10"
+]
+],
+[
+"Veslanje u pretklonu (2 bucice)",
+"Odmah nakon zgibova, max ponavljanja. Gađaj kilažu da bude 20 ili više. 16 kg je moja procjena. Trup nagnut, leđa ravna, laktovi uz tijelo.",
+"3.5",
+[
+{
+"kind": "kg",
+"w": "16",
+"reps": "",
+"label": "max (20+)"
+},
+{
+"kind": "kg",
+"w": "16",
+"reps": "",
+"label": "max (20+)"
+},
+{
+"kind": "kg",
+"w": "16",
+"reps": "",
+"label": "max (20+)"
+},
+{
+"kind": "kg",
+"w": "16",
+"reps": "",
+"label": "max (20+)"
+}
+],
+null,
+{
+"noWarm": true
+}
+],
+"B - emom 24-30 min",
+[
+"Triceps ekstenzija (kabel)",
+"EMOM 24-30 min: minuta tricepsa, minuta odmora, minuta lateral raisea, 2 minute odmora. 5 rundi je 25 min, šesta (30 min) samo ako možeš. Što više ponavljanja u minuti, s prekidima ako treba. 11,3 kg je moja procjena.",
+"1",
+[
+{
+"kind": "kg",
+"w": "11.3",
+"reps": "",
+"label": "max u minuti"
+},
+{
+"kind": "kg",
+"w": "11.3",
+"reps": "",
+"label": "max u minuti"
+},
+{
+"kind": "kg",
+"w": "11.3",
+"reps": "",
+"label": "max u minuti"
+},
+{
+"kind": "kg",
+"w": "11.3",
+"reps": "",
+"label": "max u minuti"
+},
+{
+"kind": "kg",
+"w": "11.3",
+"reps": "",
+"label": "max u minuti"
+},
+{
+"kind": "kg",
+"w": "11.3",
+"reps": "",
+"label": "max u minuti"
+}
+],
+null,
+{
+"noWarm": true,
+"restEach": true,
+"minSets": 5
+}
+],
+[
+"Lateral raise (2 bucice, max u minuti)",
+"Što više ponavljanja u cijeloj minuti, s prekidima ako treba. 4 kg kao prošli tjedan.",
+"2",
+[
+{
+"kind": "kg",
+"w": "4",
+"reps": "",
+"label": "max u minuti"
+},
+{
+"kind": "kg",
+"w": "4",
+"reps": "",
+"label": "max u minuti"
+},
+{
+"kind": "kg",
+"w": "4",
+"reps": "",
+"label": "max u minuti"
+},
+{
+"kind": "kg",
+"w": "4",
+"reps": "",
+"label": "max u minuti"
+},
+{
+"kind": "kg",
+"w": "4",
+"reps": "",
+"label": "max u minuti"
+},
+{
+"kind": "kg",
+"w": "4",
+"reps": "",
+"label": "max u minuti"
+}
+],
+null,
+{
+"noWarm": true,
+"restEach": true,
+"minSets": 5
+}
+],
+"C - lat i front lever",
+[
+"Straight-arm pulldown jednom rukom (kabel) - LIJEVA",
+"Ravna ruka, povuci kabel do kuka koristeci lat, rame dolje. Isti pokret kao front lever. Lijeva prva, 1 serija vise.",
+"2",
+[
+"11.3 kg x 8",
+"11.3 kg x 8",
+"11.3 kg x 8",
+"11.3 kg x 8"
+]
+],
+[
+"Straight-arm pulldown jednom rukom (kabel) - DESNA",
+"Ista kilaza i reps kao lijeva.",
+"2",
+[
+"11.3 kg x 8",
+"11.3 kg x 8",
+"11.3 kg x 8"
+]
+],
+[
+"Tuck L-sit (paralele)",
+"Koljena na prsa, ramena dolje, ruke ravne.",
+"2",
+[
+"10 sek",
+"10 sek",
+"10 sek"
+],
+"lsit"
+]
+]
+},
+{
+"cell": "G133",
+"tpl": "w2d3",
+"rows": [
+"Korekcijske",
+[
+"Bird dog s pauzom - LIJEVA",
+"Na sve cetiri, ispruzi suprotnu ruku i nogu, 3 sek pauza, ledja ravna. Prvo lijeva noga.",
+"1",
+[
+"8 po strani",
+"8 po strani",
+"8 po strani"
+]
+],
+[
+"Bird dog s pauzom - DESNA",
+"Ista kilaza i reps kao lijeva.",
+"1",
+[
+"8 po strani",
+"8 po strani"
+]
+],
+[
+"Spori spust na prste (lijeva)",
+"Gore objema, dolje samo lijevom 6 sek. Samo lijeva noga.",
+"1",
+[
+"10",
+"10"
+]
+],
+"A - mrtvo dizanje",
+[
+"Mrtvo dizanje 80%",
+"80 % od 5RM iz tjedna 1 (130 kg) = 105 kg. 6 serija po 10. Leđa ravna u svakom ponavljanju; ako popuste, skini kilažu.",
+"3",
+[
+{
+"kind": "kg",
+"w": "105",
+"reps": "10",
+"label": "10 reps"
+},
+{
+"kind": "kg",
+"w": "105",
+"reps": "10",
+"label": "10 reps"
+},
+{
+"kind": "kg",
+"w": "105",
+"reps": "10",
+"label": "10 reps"
+},
+{
+"kind": "kg",
+"w": "105",
+"reps": "10",
+"label": "10 reps"
+},
+{
+"kind": "kg",
+"w": "105",
+"reps": "10",
+"label": "10 reps"
+},
+{
+"kind": "kg",
+"w": "105",
+"reps": "10",
+"label": "10 reps"
+}
+]
+],
+"B - svakih 6 min x 5",
+[
+"Bench s 2 bucice",
+"Svakih 6 minuta nova runda, 5 rundi: 15 bench, 20 stražnji iskorak, 30 trbušnjak. Što ti ostane do šeste minute je odmor. Timer od 3 min je procjena, gledaj sat.",
+"3",
+[
+{
+"kind": "kg",
+"w": "16",
+"reps": "15",
+"label": "15 reps"
+},
+{
+"kind": "kg",
+"w": "16",
+"reps": "15",
+"label": "15 reps"
+},
+{
+"kind": "kg",
+"w": "16",
+"reps": "15",
+"label": "15 reps"
+},
+{
+"kind": "kg",
+"w": "16",
+"reps": "15",
+"label": "15 reps"
+},
+{
+"kind": "kg",
+"w": "16",
+"reps": "15",
+"label": "15 reps"
+}
+],
+null,
+{
+"noWarm": true
+}
+],
+[
+"Straznji iskorak (2 bucice)",
+"20 ponavljanja (u programu nije pisalo jesu li ukupno ili po nozi).",
+"3",
+[
+{
+"kind": "kg",
+"w": "12",
+"reps": "20",
+"label": "20 reps"
+},
+{
+"kind": "kg",
+"w": "12",
+"reps": "20",
+"label": "20 reps"
+},
+{
+"kind": "kg",
+"w": "12",
+"reps": "20",
+"label": "20 reps"
+},
+{
+"kind": "kg",
+"w": "12",
+"reps": "20",
+"label": "20 reps"
+},
+{
+"kind": "kg",
+"w": "12",
+"reps": "20",
+"label": "20 reps"
+}
+],
+null,
+{
+"noWarm": true
+}
+],
+[
+"Trbusnjak",
+"30 ponavljanja.",
+"0.1",
+[
+"30",
+"30",
+"30",
+"30",
+"30"
+]
+],
+"C - gluteus",
+[
+"Hip thrust jednom nogom - LIJEVA",
+"Ramena na klupi, uteg na kuku. Lijeva prva, ISTI broj serija kao desna (lijeva je ojacala). Desna ista kilaza i reps kao lijeva.",
+"2-3",
+[
+"42.5 kg x 8",
+"42.5 kg x 8",
+"42.5 kg x 8"
+]
+],
+[
+"Hip thrust jednom nogom - DESNA",
+"Ista kilaza i reps kao lijeva.",
+"2-3",
+[
+"42.5 kg x 8",
+"42.5 kg x 8",
+"42.5 kg x 8"
+]
+]
+]
+}
 ]
 ]

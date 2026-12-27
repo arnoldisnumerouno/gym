@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ARNOLD, ARNOLD_PLANS, PEOPLE, makePerson, KEYS, aaronBody, migrateAaron, SS_RENAMED, renamePairs, wTxt, bandOptions, bandParts } from './programs.js';
-import { range, allKeys, iso, fromIso, addDays, dayDiff, toMonday, buildSched } from './sched.js';
+import { range, allKeys, iso, fromIso, addDays, dayDiff, toMonday, buildSched, growPlan } from './sched.js';
 import { switchPlan, baseTab, undoSkipIn } from './plans.js';
-import { linkPct, isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, fixLastSet, prevText, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED, warmShown, baseOf, dayTpl, ssGroup, ssAfterTick, ssRest, toggleInGroup, leaveGroup, listOrder, fixDates } from './logic.js';
+import { linkPct, isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, fixLastSet, prevText, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED, warmShown, baseOf, dayTpl, ssGroup, ssAfterTick, ssRest, ssTickRest, toggleInGroup, leaveGroup, listOrder, fixDates } from './logic.js';
 
 const RES_NEXT = { DA: 'NE', NE: 'POVECAO', POVECAO: 'DA' };
 const RES_LABEL = { DA: 'DA', NE: 'NE', POVECAO: 'POVEĆAO' };
@@ -78,7 +78,7 @@ function fitProgram(s, P) {
 function load(P) {
   try {
     const s = JSON.parse(localStorage.getItem(P.key));
-    if (s && s.v === 1) { renameOld(s); s.history = fixDates(s.history, iso, shortDate); if (SS_RENAMED[P.id]) s.ss = renamePairs(s.ss, SS_RENAMED[P.id]); const b = blank(P); return fixLastSet(fitProgram(jelenaWeek2(anchorMonday(closeWeek1(fixDays(migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout, offs: s.offs }, P, buildSched), P), P), P), P), P)); }
+    if (s && s.v === 1) { renameOld(s); s.history = fixDates(s.history, iso, shortDate); if (SS_RENAMED[P.id]) s.ss = renamePairs(s.ss, SS_RENAMED[P.id]); const b = blank(P); return growPlan(fixLastSet(fitProgram(jelenaWeek2(anchorMonday(closeWeek1(fixDays(migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout, offs: s.offs }, P, buildSched), P), P), P), P), P)), P, iso(new Date())); }
   } catch { /* fresh start */ }
   return blank(P);
 }
@@ -470,15 +470,15 @@ function App({ pid, onSwitch }) {
         // Superset: no rest inside a round, go straight to the partner; rest after the round, back to the first open exercise.
         const ss = will && x.kind !== 'check' ? ssAfterTick(ex, pairs, ci) : null;
         if (ss && ss.next != null) {
-          const sec = ss.endRound ? ssRest(ex, ss.group) : 0;
-          jump = { to: ss.next, sec };
+          const sec = ssTickRest(ex, ss, ci);
+          jump = { to: ss.next, sec, end: ss.endRound };
           return { wk, cur: ss.next, rest: sec > 0 ? { endAt: Date.now() + sec * 1000, dur: sec * 1000 } : null };
         }
         const restSec = x.restSel || x.rest;
         return { wk, rest: will && x.kind !== 'check' && restSec > 0 ? { endAt: Date.now() + restSec * 1000, dur: restSec * 1000 } : will ? p.rest : null };
       });
       if (jump) setUi(u => ({ ...u, sheet: null, effOpen: false, noteOpen: false, navN: u.navN + 1 }));
-      const jmsg = () => { if (!jump) return null; const nsd = splitSide(w.ex[jump.to].name), nm = en(nsd.base) + (nsd.side ? ' ' + nsd.side : ''); return jump.sec ? 'Round done · rest ' + fmtRest(jump.sec) + ', then ' + nm : 'Superset · now ' + nm; };
+      const jmsg = () => { if (!jump) return null; const nsd = splitSide(w.ex[jump.to].name), nm = en(nsd.base) + (nsd.side ? ' ' + nsd.side : ''); return jump.sec ? (jump.end ? 'Round done · rest ' : 'Rest ') + fmtRest(jump.sec) + ', then ' + nm : 'Superset · now ' + nm; };
       try { will && navigator.vibrate && navigator.vibrate(35); } catch { /* none */ }
       setTimeout(() => say(pr ? 'New personal best: ' + en(sd.base) + ' ' + pr + ' kg' : jmsg() ? jmsg() : will && isCheck ? 'Done ✓' : will ? 'Set ' + (k + 1) + ' done · ' + (r.reps || 0) + (e.kind === 'sec' ? ' s' : ' reps') + (isKg ? ' × ' + kgT(wv) : '') : 'Set ' + (k + 1) + ' marked as not done', !!pr), 0);
     };
@@ -518,7 +518,7 @@ function App({ pid, onSwitch }) {
           <div className="row between baseline"><div className="lbl" style={{ color: '#FFD600' }}>Superset</div><button className="btn btn-g" style={{ minHeight: 36, padding: '0 10px' }} onClick={() => setUi(u => ({ ...u, sheet: 'ssPick' }))}>Change</button></div>
           {g.map((j, n) => { const x = w.ex[j], xs = splitSide(x.name), dn = x.rows.filter(r => r.done).length, lv = x.rows.filter(r => !r.skipped).length;
             return <button key={j} className={'ssrow' + (j === ci ? ' sson' : '')} onClick={() => j !== ci && go('exercise', { cur: j })}><span className="num" style={{ color: '#FFD600', width: 26 }}>{pairs.find(p => p.includes(baseOf(x)))?.indexOf(baseOf(x)) + 1 || n + 1}</span><span className="ellip" style={{ flex: 1, textAlign: 'left' }}>{en(xs.base)}{xs.side ? ' · ' + xs.side : ''}</span><span className="muted" style={{ fontSize: 14 }}>{dn}/{lv}</span></button>; })}
-          <div className="muted" style={{ fontSize: 14 }}>No rest between them. Rest {fmtRest(ssRest(w.ex, g))} after each round.</div>
+          <div className="muted" style={{ fontSize: 14 }}>{w.ex[g[0]].meta?.restEach ? 'Rest after each: ' + g.map(j => fmtRest(w.ex[j].restSel || w.ex[j].rest)).join(', ') + '.' : 'No rest between them. Rest ' + fmtRest(ssRest(w.ex, g)) + ' after each round.'}</div>
         </div> : <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: 'ssPick' }))}>+ Superset with…</button>)}
         <div className="row" style={{ gap: 8 }}>
           <button className="btn grow iconbtn" onClick={() => setUi(u => ({ ...u, sheet: 'swap', q: '' }))}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" /></svg>Swap</button>

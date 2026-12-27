@@ -2,7 +2,7 @@
 // paused plans are kept whole in s.plans. History, weights (log), records and body weight are shared by all plans.
 import { makePerson } from './programs.js';
 import { makeWorkout } from './logic.js';
-import { allKeys, addDays, buildSched, toMonday } from './sched.js';
+import { allKeys, addDays, buildSched, toMonday, growPlan } from './sched.js';
 
 export const PLAN_KEYS = ['prog', 'wk', 'wn', 'day', 'done', 'drafts', 'sched', 'ss', 'layout', 'offs', 'cur', 'pvWeek'];
 export const baseTab = pid => (pid === 'arnold' ? 'Ciklus 1' : 'Program');
@@ -31,7 +31,7 @@ export function switchPlan(s, pid, target, today, nowMs) {
   const plans = (s.plans || []).filter(t => t.tab !== target.tab && t.tab !== cur.tab).concat(cur);
   const base = { ...clear, plans, planTab: target.tab, rest: null, view: 'plans' };
   if (held) {
-    const x = held.snap, P = makePerson(pid, x.prog, target.tab), gap = nowMs - held.pausedAt;
+    const P = makePerson(pid, held.snap.prog, target.tab), x = growPlan(held.snap, P, today), gap = nowMs - held.pausedAt;
     // the workout clock does not count the time the plan was paused
     const shift = w => (w?.startedAt ? { ...w, startedAt: w.startedAt + gap, ...(w.finishedAt ? { finishedAt: w.finishedAt + gap } : {}) } : w);
     return { ...base, ...x, wk: shift(x.wk), drafts: Object.fromEntries(Object.entries(x.drafts || {}).map(([k, w]) => [k, shift(w)])), sched: resched(P, x.done, x.sched, today) };
