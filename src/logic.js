@@ -131,7 +131,7 @@ export function autoResult(x) {
   const done = x.rows.filter(r => r.done);
   if (!done.length) return 'NE';
   if (x.kind === 'kg') {
-    const last = num(done[done.length - 1].w), plan = num(x.planW);
+    const last = num(done[done.length - 1].w), plan = num(x.autoW ?? x.planW);
     if (done.length > x.base) return 'POVECAO';
     if (last != null && plan != null && last > plan) return 'POVECAO';
     if (last != null && plan != null && last < plan) return 'NE';
@@ -139,6 +139,25 @@ export function autoResult(x) {
   return done.length >= x.base ? 'DA' : 'NE';
 }
 export const result = x => x.res || autoResult(x);
+
+// "Mrtvo dizanje -30%" follows "Mrtvo dizanje 5RM" of the same workout: 30% less than the heaviest ticked set with enough reps
+// (nothing ticked yet: the weight typed in the first set), rounded to 2.5 kg. Ticked sets and weights typed by hand stay as they are.
+export function linkPct(w) {
+  if (!w?.ex) return w;
+  let changed = false;
+  const ex = w.ex.map(x => {
+    const m = x.kind === 'kg' && x.name.match(/^(.*) -(\d+)%$/); if (!m) return x;
+    const src = w.ex.find(y => y.name.startsWith(m[1] + ' ') && /\d+RM$/.test(y.name)); if (!src) return x;
+    const need = +src.name.match(/(\d+)RM$/)[1], max = rs => Math.max(0, ...rs.map(r => num(r.w) || 0));
+    const dn = src.rows.filter(r => r.done && !r.skipped);
+    const from = max(dn.filter(r => num(r.reps) >= need)) || max(dn) || num(src.rows[0]?.w) || 0;
+    const v = Math.round((from * (100 - m[2])) / 100 / 2.5) * 2.5;
+    if (v <= 0 || (x.autoFrom === from && num(x.autoW) === v)) return x;
+    const old = num(x.autoW ?? x.planW); changed = true;
+    return { ...x, autoW: fmt(v), autoFrom: from, autoPct: +m[2], rows: x.rows.map(r => (!r.done && !r.skipped && !r.manual && num(r.w) === old ? { ...r, w: fmt(v) } : r)) };
+  });
+  return changed ? { ...w, ex } : w;
+}
 
 // Rows for the Sheet, starting at the day's KOREKCIJSKE row: 5 set columns + Napravio?, and the exercise name for a safety check.
 export function sheetRows(w, weeks = WEEKS) {
