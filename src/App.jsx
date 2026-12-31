@@ -1044,10 +1044,10 @@ function App({ pid, onSwitch }) {
         <div className="card col6">
           <div className="row between"><div className="lbl">History</div>{pend > 0 && <button className="btn btn-g" onClick={syncPending}>Retry {pend}</button>}</div>
           {!s.history.length && <div className="muted" style={{ fontSize: 15 }}>No saved workouts yet.</div>}
-          {s.history.map(h => h.skip ? (<div key={h.ts} className="row histrow" style={{ justifyContent: 'space-between', gap: 8, minHeight: 44, borderTop: '1px solid #3A3A3D' }}>
+          {s.history.map(h => h.skip ? (<div key={h.ts} className="row histrow">
             <div style={{ flex: 1 }}><div style={{ fontWeight: 600, color: '#A6A6AB' }}>{h.name}</div><div className="muted" style={{ fontSize: 14 }}>Skipped{h.reason && h.reason !== 'Skip without a reason' ? ' · ' + h.reason : ''} · {h.date}</div></div>
             <button className="btn btn-g" onClick={() => undoSkip(h.ts)}>Undo</button>
-          </div>) : (<button key={h.ts} className="row histrow" style={{ justifyContent: 'space-between', gap: 8, minHeight: 44, borderTop: '1px solid #3A3A3D', width: '100%', textAlign: 'left', background: 'none', color: 'inherit', padding: '6px 0', cursor: 'pointer' }} onClick={() => go('past', { pastTs: h.ts, pastBack: 'profile' })}>
+          </div>) : (<button key={h.ts} className="row histrow" onClick={() => go('past', { pastTs: h.ts, pastBack: 'profile' })}>
             <div style={{ flex: 1 }}><div style={{ fontWeight: 600 }}>{h.name}</div><div className="muted" style={{ fontSize: 14 }}>{h.dur} · {h.sets} sets · <span style={{ color: h.synced ? '#30D158' : '#FF9F0A' }}>{h.synced ? 'in Sheet ✓' : 'not in Sheet' + (h.err ? ': ' + h.err : '')}</span></div></div>
             <div className="muted" style={{ fontSize: 14 }}>{h.date}</div><Chev dir="r" size={16} />
           </button>))}

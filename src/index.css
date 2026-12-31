@@ -144,3 +144,6 @@ textarea.in{min-height:96px;resize:vertical}
 .nextbar,.navbar{order:2}
 .ph:has(.timermini) .toast{bottom:calc(170px + env(safe-area-inset-bottom,0px))}
 .ph:has(.timer) .toast{bottom:40%}
+/* history rows: some are buttons, so drop the browser's own button frame and font */
+.histrow{box-sizing:border-box;width:100%;justify-content:space-between;gap:8px;min-height:52px;padding:8px 0;border:0;border-top:1px solid #3A3A3D;background:none;color:inherit;font:inherit;text-align:left}
+button.histrow{cursor:pointer}
