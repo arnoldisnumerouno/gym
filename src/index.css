@@ -16,6 +16,7 @@ a{color:#FF2B4A}
 .btn[disabled]{opacity:.45;cursor:default}
 .chip{font-family:inherit;font-size:15px;font-weight:500;border-radius:999px;min-height:40px;padding:0 14px;border:1px solid #4A4A4E;background:#1C1C1E;color:#F2F2F2;cursor:pointer}
 .chip-on{background:#1C1C1E;border-color:#3A3A3D;color:#F2F2F2}
+.chip.chip-on{background:#FFD600;border-color:#FFD600;color:#121212;font-weight:700}
 .chip.tall{padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;min-height:52px;border-radius:14px}
 .lbl{font-size:14px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#A6A6AB}
 .num{font-family:'Bebas Neue','Barlow',sans-serif;font-weight:400;letter-spacing:.01em}
