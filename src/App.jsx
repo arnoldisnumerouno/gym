@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ARNOLD, ARNOLD_PLANS, PEOPLE, makePerson, KEYS, aaronBody, migrateAaron, SS_RENAMED, renamePairs, wTxt, bandOptions, bandParts } from './programs.js';
 import { range, allKeys, iso, fromIso, addDays, dayDiff, toMonday, buildSched, growPlan } from './sched.js';
 import { switchPlan, baseTab, undoSkipIn } from './plans.js';
+import { LEAD, countsReps, startWork, timedNext, finishWork, autoStart } from './timer.js';
 import { linkPct, isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, fixLastSet, prevText, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED, warmShown, baseOf, dayTpl, ssGroup, ssAfterTick, ssRest, ssTickRest, toggleInGroup, leaveGroup, listOrder, fixDates } from './logic.js';
 
 const RES_NEXT = { DA: 'NE', NE: 'POVECAO', POVECAO: 'DA' };
@@ -84,6 +85,7 @@ function load(P) {
 }
 const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const shortDate = d => DOW[d.getDay()].slice(0, 3) + ' ' + d.getDate() + '.' + (d.getMonth() + 1) + '.';
+const clock = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 const fmtRest = sec => (sec < 60 ? sec + ' s' : sec % 60 === 0 ? sec / 60 + ' min' : Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'));
 const mondayOf = d => { const m = new Date(d); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return m; };
 
@@ -132,7 +134,7 @@ function App({ pid, onSwitch }) {
   const [toast, setToast] = useState(null);
   const blurOnEnter = ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.currentTarget.blur(); } };
   const [ui, setUi] = useState({ sheet: null, setMore: 0, effOpen: false, effMode: 'RPE', noteOpen: false, noteDraft: '', copied: null, navN: 0 });
-  const beeped = useRef(null), ac = useRef(null), focusW = useRef(null), syncing = useRef(false);
+  const beeped = useRef(null), blipped = useRef(null), begun = useRef(null), ac = useRef(null), focusW = useRef(null), syncing = useRef(false);
   const set = patch => setS(p => { const n = { ...p, ...(typeof patch === 'function' ? patch(p) : patch) }; return n.wk === p.wk ? n : { ...n, wk: linkPct(n.wk) }; });
   const say = (text, warm) => setToast({ text, warm, id: Date.now() });
   // A skipped day is done[k] = 'skip': the plan moves on, but it is not a workout (no Sheet, no weights, no streak).
@@ -180,6 +182,33 @@ function App({ pid, onSwitch }) {
   useEffect(() => { if (s.rest && s.rest.endAt && now >= s.rest.endAt && beeped.current !== s.rest.endAt) { beeped.current = s.rest.endAt; beep(); } }); // eslint-disable-line
   const unlockAudio = () => { try { const C = window.AudioContext || window.webkitAudioContext; ac.current = ac.current || new C(); ac.current.resume && ac.current.resume(); } catch { /* none */ } };
 
+  // Full-screen timer: the last 3 seconds tick, then the set is ticked / the next EMOM minute starts.
+  const blip = () => { if (s.settings.sound === 'Off' || !ac.current) return; try { const c = ac.current, t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.frequency.value = 600; g.gain.setValueAtTime(0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.14); } catch { /* audio blocked */ } };
+  const W = s.work, lead = !!W && now < W.startAt, fullRest = !W && !!s.rest?.full;
+  useEffect(() => {
+    const end = W ? (lead ? W.startAt : W.endAt) : fullRest ? s.rest.endAt : 0, n = Math.ceil((end - now) / 1000), id = end + '_' + n;
+    if (end && n >= 1 && n <= 3 && blipped.current !== id) { blipped.current = id; blip(); }
+    if (W && !lead && begun.current !== W.startAt) { begun.current = W.startAt; if (now - W.startAt < 1500 && beeped.current !== W.startAt) beep(); }
+    if (W && now >= W.endAt) { beep(); set(p => (p.work?.endAt === W.endAt ? finishWork(p, Date.now(), pickTick) : {})); setUi(u => ({ ...u, sheet: null, effOpen: false, noteOpen: false, navN: u.navN + 1 })); }
+    else if (!W && s.rest?.auto && now >= s.rest.endAt) set(p => autoStart(p, Date.now()));
+  }); // eslint-disable-line
+  const pickTick = (...a) => { const { info, ...out } = tickSet(...a); return out; }; // eslint-disable-line no-unused-vars
+  const beginSet = (n, wait) => { unlockAudio(); beeped.current = null; set({ rest: null, work: startWork(n.ci, n.k, n.sec, Date.now() + wait * 1000) }); };
+  // The screen stays on while a timer runs. The phone drops the lock when the app is hidden, so ask again when it is back.
+  const awake = !!W || (!!s.rest && now < s.rest.endAt + (s.rest.full ? 300000 : 0));
+  const [lockOk, setLockOk] = useState(null);
+  useEffect(() => {
+    if (!awake) return;
+    if (!navigator.wakeLock) { setLockOk(false); return; }
+    let lock = null, off = false;
+    const ask = async () => {
+      if (off || document.visibilityState !== 'visible' || (lock && !lock.released)) return;
+      try { const l = await navigator.wakeLock.request('screen'); if (off) { l.release(); return; } lock = l; setLockOk(true); } catch { if (!off) setLockOk(false); }
+    };
+    ask(); document.addEventListener('visibilitychange', ask);
+    return () => { off = true; document.removeEventListener('visibilitychange', ask); if (lock) lock.release().catch(() => {}); };
+  }, [awake]);
+
   const syncPending = async () => {
     if (syncing.current) return;
     const st = sRef.current; if (!st.settings.url) return;
@@ -207,13 +236,25 @@ function App({ pid, onSwitch }) {
     const prs = (wk.newPrs || []).filter(q => q.ex !== label).concat(x.prBest ? [{ ex: label, val: x.prBest + ' kg' }] : []);
     return { ...wk, newPrs: prs };
   };
+  // One set ticked (or unticked): the new workout, where to go next and the rest that starts at `at`.
+  const tickSet = (p, ci, k, will, at) => {
+    const ex = p.wk.ex.map(y => structuredClone(y)), x = ex[ci]; x.rows[k].done = will;
+    const { newPrs } = fixPr({ ...p.wk, ex }, ci);
+    const wk = { ...p.wk, ex, newPrs, startedAt: p.wk.startedAt || (will ? Date.now() : null) };
+    const restFor = sec => (sec > 0 ? { endAt: at + sec * 1000, dur: sec * 1000 } : null);
+    // Superset: no rest inside a round, go straight to the partner; rest after the round, back to the first open exercise.
+    const ss = will && x.kind !== 'check' ? ssAfterTick(ex, (p.ss || {})[dayTpl(WEEKS, p.wk.wn, p.wk.day)] || [], ci) : null;
+    if (ss && ss.next != null) { const sec = ssTickRest(ex, ss, ci); return { wk, cur: ss.next, rest: restFor(sec), info: { to: ss.next, sec, end: ss.endRound } }; }
+    const restSec = x.restSel || x.rest;
+    return { wk, cur: p.cur, rest: will && x.kind !== 'check' && restSec > 0 ? restFor(restSec) : will ? p.rest : null, info: null };
+  };
   const setEx = (i, fn) => set(p => ({ wk: fixPr({ ...p.wk, ex: p.wk.ex.map((x, j) => (j === i ? fn(structuredClone(x)) : x)) }, i) }));
   const go = (view, extra = {}) => { set({ view, ...extra }); setUi(u => ({ ...u, sheet: null, effOpen: false, noteOpen: false, navN: u.navN + 1 })); };
   const openDay = (wn, d) => set(p => {
     if (wn === p.wk.wn && d === p.wk.day) return {};
     const drafts = { ...p.drafts, [dayKey(p.wk.wn, p.wk.day)]: p.wk };
     const k = dayKey(wn, d), wk = drafts[k] || makeWorkout(wn, d, p.log, WEEKS); delete drafts[k];
-    return { wk, wn, day: d, drafts, cur: 0, rest: null };
+    return { wk, wn, day: d, drafts, cur: 0, rest: null, work: null };
   });
 
   const exState = e => {
@@ -463,19 +504,10 @@ function App({ pid, onSwitch }) {
       if (will) unlockAudio();
       let jump = null;
       set(p => {
-        const ex = p.wk.ex.map(y => structuredClone(y)), x = ex[ci]; x.rows[k].done = will;
-        const before = x.prBest || 0, { newPrs } = fixPr({ ...p.wk, ex }, ci);
-        if (will && x.prBest > before && x.prBest === wv) pr = wv;
-        const wk = { ...p.wk, ex, newPrs, startedAt: p.wk.startedAt || (will ? Date.now() : null) };
-        // Superset: no rest inside a round, go straight to the partner; rest after the round, back to the first open exercise.
-        const ss = will && x.kind !== 'check' ? ssAfterTick(ex, pairs, ci) : null;
-        if (ss && ss.next != null) {
-          const sec = ssTickRest(ex, ss, ci);
-          jump = { to: ss.next, sec, end: ss.endRound };
-          return { wk, cur: ss.next, rest: sec > 0 ? { endAt: Date.now() + sec * 1000, dur: sec * 1000 } : null };
-        }
-        const restSec = x.restSel || x.rest;
-        return { wk, rest: will && x.kind !== 'check' && restSec > 0 ? { endAt: Date.now() + restSec * 1000, dur: restSec * 1000 } : will ? p.rest : null };
+        const before = p.wk.ex[ci].prBest || 0, { info, ...out } = tickSet(p, ci, k, will, Date.now()), after = out.wk.ex[ci].prBest;
+        if (will && after > before && after === wv) pr = wv;
+        jump = info;
+        return out;
       });
       if (jump) setUi(u => ({ ...u, sheet: null, effOpen: false, noteOpen: false, navN: u.navN + 1 }));
       const jmsg = () => { if (!jump) return null; const nsd = splitSide(w.ex[jump.to].name), nm = en(nsd.base) + (nsd.side ? ' ' + nsd.side : ''); return jump.sec ? (jump.end ? 'Round done · rest ' : 'Rest ') + fmtRest(jump.sec) + ', then ' + nm : 'Superset · now ' + nm; };
@@ -534,6 +566,7 @@ function App({ pid, onSwitch }) {
             : <div className="card" style={{ padding: '10px 12px', borderColor: '#FF2B4A' }}><div className="lbl">Program</div><div className="num" style={{ fontSize: 30 }}>{e.base} × {String(e.plan[0]).replace(' reps', '')}</div><div style={{ fontSize: 14 }}>{P.bands ? 'Pick your band' : 'Pick your weight'}</div></div>}
         </div>}
 
+        {(() => { const n = timedNext(w, ci); return n && !running ? <button className="btn btn-p starttimer" onClick={() => beginSet(n, LEAD)}>▶ Start {fmtRest(n.sec)} timer · set {n.k + 1}</button> : null; })()}
         <div className="card col6" style={{ padding: 12 }}>
           <div className="row between" style={{ padding: '0 2px 4px' }}><div className="lbl">Sets</div><div className="muted" style={{ fontSize: 14 }}>{live === 0 ? 'All sets skipped' : left === 0 ? 'All sets logged' : left + ' of ' + live + ' sets left'}</div></div>
           <div className="setgrid sethead"><span>SET</span><span style={repsSpan}>{isCheck ? 'DO' : e.kind === 'sec' ? 'SECONDS' : 'REPS'}</span>{isKg && <span>{P.bands ? 'BAND' : 'KG'}</span>}<span>DONE</span><span /></div>
@@ -592,6 +625,7 @@ function App({ pid, onSwitch }) {
               </div>
               <button className="step" style={{ width: 56 }} onClick={() => set(p => ({ rest: { ...p.rest, endAt: p.rest.endAt + 15000, dur: Math.max(p.rest.dur || 0, p.rest.endAt + 15000 - Date.now()) } }))}>+15</button>
             </div>
+            <button className="btn" onClick={() => set(p => ({ rest: { ...p.rest, full: true } }))}>Full screen</button>
             <button className="btn" onClick={() => set({ rest: null })}>Stop rest, I'm ready</button>
           </>}
           {over && <div className="row between"><div style={{ fontWeight: 700, color: '#FF9F0A' }}>Rest over. Next set!</div><button className="btn btn-g" onClick={() => set({ rest: null })}>OK</button></div>}
@@ -1018,6 +1052,34 @@ function App({ pid, onSwitch }) {
         <div style={{ fontWeight: 600, fontSize: 17 }}>{toast.text}</div>
       </div>}
       {screen}
+      {(W || fullRest) && (() => {
+        const R = s.rest, ci = W ? W.ci : s.cur, x = w.ex[ci]; if (!x) return null;
+        const nm = y => { const d = splitSide(y.name); return en(y.swap || d.base) + (d.side ? ' · ' + d.side : ''); };
+        const n = W ? null : timedNext(w, s.cur), end = W ? (lead ? W.startAt : W.endAt) : R.endAt, ms = end - now, over = !W && ms <= 0;
+        const mode = W ? (lead ? 'lead' : 'work') : 'rest', color = { lead: '#FFD600', work: '#FF2B4A', rest: '#F2F2F2' }[mode];
+        const pct = lead ? 0 : Math.max(0, Math.min(1, ms / ((W || R).dur || 1))) * 100;
+        const setOf = (y, k) => 'Set ' + (k + 1) + ' of ' + y.rows.filter(r => !r.skipped).length + (y.meta?.minSets && k >= y.meta.minSets ? ' · optional' : '');
+        const f = R?.from, fx = !W && f ? w.ex[f.ci] : null, ask = fx && countsReps(fx) && fx.rows[f.k], val = ask ? num(fx.rows[f.k].reps) : null;
+        const guess = ask ? num(fx.rows[f.k - 1]?.reps) ?? 10 : 0, put = v => setEx(f.ci, y => { y.rows[f.k].reps = v; return y; });
+        const nx = W ? null : w.ex[s.cur], nk = nx ? nx.rows.findIndex(r => !r.done && !r.skipped) : -1;
+        return <div className={'timer t-' + mode} role="dialog" aria-label="Timer">
+          <div className="row between" style={{ width: '100%', minHeight: 44 }}><div className="lbl" style={{ color, fontSize: 18 }}>{{ lead: 'Get ready', work: 'Work', rest: over ? 'Rest over' : 'Rest' }[mode]}</div>
+            {!W && <button className="btn btn-g" onClick={() => set(p => ({ rest: over || !p.rest ? null : { ...p.rest, full: false, auto: false } }))}>Close</button>}</div>
+          <div className="timername">{W ? nm(x) : nk >= 0 ? <><span className="muted">Next: </span>{nm(nx)}</> : 'Exercise done'}</div>
+          <div className="muted" style={{ fontSize: 18 }}>{W ? setOf(x, W.k) : nk >= 0 ? setOf(nx, nk) : ''}</div>
+          <div className="num timernum" style={{ color }}>{lead ? Math.max(1, Math.ceil(ms / 1000)) : clock(ms)}</div>
+          <div className="bar" style={{ width: '100%', height: 12, flexShrink: 0 }}><div style={{ height: 12, width: pct + '%', background: color }} /></div>
+          <div className="grow" />
+          {ask && <div className="card col8 timerreps"><div className="lbl">How many reps? · {nm(fx)}</div>
+            <div className="row" style={{ gap: 10 }}><button className="step" aria-label="One rep less" onClick={() => put(String(Math.max(0, (val ?? guess) - 1)))}>−</button>
+              <input className="setin grow" aria-label="Reps done" inputMode="numeric" enterKeyHint="done" placeholder={String(guess)} onKeyDown={blurOnEnter} value={fx.rows[f.k].reps} onChange={ev => put(ev.target.value.replace(/[^0-9]/g, '').slice(0, 3))} />
+              <button className="step" aria-label="One rep more" onClick={() => put(String(val == null ? guess : val + 1))}>+</button></div></div>}
+          {W ? <div className="row" style={{ gap: 10, width: '100%' }}><button className="btn grow big" onClick={() => set({ work: null })}>Stop</button>{!lead && <button className="btn btn-p grow big" onClick={() => { set(p => finishWork(p, Date.now(), pickTick)); setUi(u => ({ ...u, navN: u.navN + 1 })); }}>Done early</button>}</div>
+            : <div className="row" style={{ gap: 10, width: '100%' }}>{!over && <button className="btn grow big" onClick={() => set(p => ({ rest: { ...p.rest, endAt: p.rest.endAt + 15000, dur: p.rest.dur + 15000 } }))}>+15 s</button>}
+              <button className="btn btn-p grow big" onClick={() => (n ? beginSet(n, over ? LEAD : 0) : set({ rest: null }))}>{n ? 'Start ' + fmtRest(n.sec) : over ? 'OK' : 'Skip rest'}</button></div>}
+          <div className="muted" style={{ fontSize: 14, minHeight: 18 }}>{R?.auto && !W ? 'The next minute starts by itself. ' : ''}{lockOk === false ? 'This phone did not let the app keep the screen on (battery saver?).' : ''}</div>
+        </div>;
+      })()}
       {ui.sheet === 'skipday' && ui.skKey && (() => { const l = keyLabel(ui.skKey), close = () => setUi(u => ({ ...u, sheet: null })); return <div className="sheetbg" onClick={close}><div className="sheet" onClick={ev => ev.stopPropagation()}>
         <div style={{ fontSize: 20, fontWeight: 700 }}>Skip {l.name} · {l.week}?</div>
         <div className="muted" style={{ fontSize: 15 }}>The next workout comes up instead. Weights stay as they are and nothing goes to the Sheet. You can undo it in Profile &gt; History.</div>

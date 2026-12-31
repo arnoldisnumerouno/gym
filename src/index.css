@@ -125,3 +125,12 @@ textarea.in{min-height:96px;resize:vertical}
 .plangal{display:flex;flex-direction:column;gap:6px;cursor:pointer;min-width:0}
 .planon{border-color:#FF2B4A}
 .planpill{display:inline-flex;align-items:center;gap:6px;background:#262628;font-size:13px;font-weight:600}
+
+/* full-screen timer */
+.timer{position:absolute;inset:0;z-index:35;background:#121212;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:calc(14px + env(safe-area-inset-top,0px)) 18px calc(14px + env(safe-area-inset-bottom,0px));overflow-y:auto}
+.timer>*{flex-shrink:0}.timer>.grow{flex:1 0 0}
+.timername{font-size:26px;font-weight:700;line-height:1.2}
+.timernum{font-size:min(46vw,34dvh,260px);line-height:1;font-variant-numeric:tabular-nums}
+.timerreps{width:100%;padding:12px}.timerreps .step{width:60px;height:52px;font-size:26px}
+.timer .big{min-height:60px;font-size:19px}
+.t-work{box-shadow:inset 0 0 0 6px #FF2B4A}.t-lead{box-shadow:inset 0 0 0 6px #FFD600}

@@ -29,7 +29,7 @@ export function switchPlan(s, pid, target, today, nowMs) {
   if (!held && !target.prog && pid !== 'arnold') return {};
   const clear = Object.fromEntries(PLAN_KEYS.map(k => [k, undefined]));
   const plans = (s.plans || []).filter(t => t.tab !== target.tab && t.tab !== cur.tab).concat(cur);
-  const base = { ...clear, plans, planTab: target.tab, rest: null, view: 'plans' };
+  const base = { ...clear, plans, planTab: target.tab, rest: null, work: null, view: 'plans' };
   if (held) {
     const P = makePerson(pid, held.snap.prog, target.tab), x = growPlan(held.snap, P, today), gap = nowMs - held.pausedAt;
     // the workout clock does not count the time the plan was paused
