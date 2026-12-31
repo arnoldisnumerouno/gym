@@ -8,6 +8,7 @@ const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, is
 const posts = [];
 await ctx.route('https://script.google.com/**', r => { const b = r.request().postData(); if (b) posts.push(JSON.parse(b)); r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, written: 9 }) }); });
 const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
+await page.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1')); // timer as a small bar
 await page.goto(URL); await page.waitForSelector('text=Open workout');
 await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_v1')); s.settings = { ...(s.settings || {}), url: 'https://script.google.com/macros/s/X/exec', token: 't' }; localStorage.setItem('gym_v1', JSON.stringify(s)); });
 await page.reload(); await page.click('.navb >> text=Plans');

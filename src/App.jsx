@@ -184,9 +184,20 @@ function App({ pid, onSwitch }) {
 
   // Full-screen timer: the last 3 seconds tick, then the set is ticked / the next EMOM minute starts.
   const blip = () => { if (s.settings.sound === 'Off' || !ac.current) return; try { const c = ac.current, t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.frequency.value = 600; g.gain.setValueAtTime(0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.14); } catch { /* audio blocked */ } };
-  const W = s.work, lead = !!W && now < W.startAt, fullRest = !W && !!s.rest?.full;
+  const W = s.work, lead = !!W && now < W.startAt;
+  // Full screen or small bar at the bottom: this phone remembers the last choice.
+  const [tMin, setTMin] = useState(() => { try { return localStorage.getItem('gym_timer_min') === '1'; } catch { return false; } });
+  const minimise = v => { setTMin(v); try { localStorage.setItem('gym_timer_min', v ? '1' : '0'); } catch { /* none */ } };
+  const drag = useRef(null);
+  // dir 1: pull the full-screen timer down to the bar; dir -1: pull the bar up (or tap it) to full screen.
+  const dragOn = dir => ({
+    onPointerDown: ev => { if (ev.target.closest('button,input')) return; drag.current = { y: ev.clientY, d: 0, el: ev.currentTarget.closest('.timer,.timermini') }; try { ev.currentTarget.setPointerCapture(ev.pointerId); } catch { /* none */ } },
+    onPointerMove: ev => { const D = drag.current; if (!D) return; D.d = Math.max(0, (ev.clientY - D.y) * dir); D.el.style.animation = 'none'; D.el.style.transform = `translateY(${dir * (dir > 0 ? D.d : Math.min(D.d, 60))}px)`; },
+    onPointerUp: () => { const D = drag.current; drag.current = null; if (!D) return; D.el.style.transform = ''; if (dir > 0 ? D.d > 90 : D.d > 25 || D.d < 6) minimise(dir > 0); },
+    onPointerCancel: () => { if (drag.current) drag.current.el.style.transform = ''; drag.current = null; },
+  });
   useEffect(() => {
-    const end = W ? (lead ? W.startAt : W.endAt) : fullRest ? s.rest.endAt : 0, n = Math.ceil((end - now) / 1000), id = end + '_' + n;
+    const end = W ? (lead ? W.startAt : W.endAt) : s.rest ? s.rest.endAt : 0, n = Math.ceil((end - now) / 1000), id = end + '_' + n;
     if (end && n >= 1 && n <= 3 && blipped.current !== id) { blipped.current = id; blip(); }
     if (W && !lead && begun.current !== W.startAt) { begun.current = W.startAt; if (now - W.startAt < 1500 && beeped.current !== W.startAt) beep(); }
     if (W && now >= W.endAt) { beep(); set(p => (p.work?.endAt === W.endAt ? finishWork(p, Date.now(), pickTick) : {})); setUi(u => ({ ...u, sheet: null, effOpen: false, noteOpen: false, navN: u.navN + 1 })); }
@@ -195,7 +206,7 @@ function App({ pid, onSwitch }) {
   const pickTick = (...a) => { const { info, ...out } = tickSet(...a); return out; }; // eslint-disable-line no-unused-vars
   const beginSet = (n, wait) => { unlockAudio(); beeped.current = null; set({ rest: null, work: startWork(n.ci, n.k, n.sec, Date.now() + wait * 1000) }); };
   // The screen stays on while a timer runs. The phone drops the lock when the app is hidden, so ask again when it is back.
-  const awake = !!W || (!!s.rest && now < s.rest.endAt + (s.rest.full ? 300000 : 0));
+  const awake = !!W || (!!s.rest && now < s.rest.endAt + (tMin ? 0 : 300000));
   const [lockOk, setLockOk] = useState(null);
   useEffect(() => {
     if (!awake) return;
@@ -271,6 +282,14 @@ function App({ pid, onSwitch }) {
   const feltBox = (nm, cur) => cur && ui.feltEdit !== nm
     ? <div className="row between feltlocked" style={{ minHeight: 44 }}><span style={{ fontWeight: 700, fontSize: 17, color: FELT_COLOR[cur] }}>✓ {cur}</span><button className="btn btn-g" aria-label={'Change how ' + en(nm) + ' felt'} onClick={() => setUi(u => ({ ...u, feltEdit: nm }))}>Change</button></div>
     : <div className="row" style={{ gap: 6 }}>{['easy', 'ok', 'hard'].map(f => <button key={f} className="chip grow" aria-pressed={cur === f} style={cur === f ? { borderColor: FELT_COLOR[f], background: FELT_COLOR[f], color: '#121212', fontWeight: 700 } : {}} onClick={() => pickFelt(nm, f)}>{cur === f ? '✓ ' : ''}{f}</button>)}</div>;
+  // Exercise to ask "How did it feel?" about, or null. In a superset the partner finished earlier without being asked
+  // (the app moved on), so it is asked when the whole group is done.
+  const feltAsk = ci => {
+    const need = x => askEach && x.kind !== 'check' && !x.skipped && x.rows.some(r => r.done) && x.rows.every(r => r.done || r.skipped) && !(w.felt || {})[baseOf(x)] && !x.feltSkip;
+    if (!w.ex[ci]) return null;
+    const g = ssGroup(w.ex, pairs, ci);
+    return need(w.ex[ci]) ? ci : g && g.every(i => finishedEx(w.ex[i])) ? (g.find(i => need(w.ex[i])) ?? null) : null;
+  };
   const finishedEx = x => x.skipped || x.rows.every(r => r.done || r.skipped);
   const elapsed = w.startedAt ? (w.finishedAt || now) - w.startedAt : 0;
   const doneEx = w.ex.filter(x => finishedEx(x)).length;
@@ -523,9 +542,7 @@ function App({ pid, onSwitch }) {
     // "How did it feel?" is asked in the bottom bar when the exercise is finished, in place of Next, and can be skipped.
     const feltName = e.meta?.base || sd.base, feltCur = (w.felt || {})[feltName] || '';
     const feltDone = askEach && e.kind !== 'check' && !e.skipped && e.rows.some(r => r.done) && e.rows.every(r => r.done || r.skipped);
-    const feltNeed = x => askEach && x.kind !== 'check' && !x.skipped && x.rows.some(r => r.done) && x.rows.every(r => r.done || r.skipped) && !(w.felt || {})[baseOf(x)] && !x.feltSkip;
-    // In a superset the partner finished earlier without being asked (the app moved on), so ask for it when the whole pair is done.
-    const askIdx = feltNeed(e) ? ci : g && g.every(i => finishedEx(w.ex[i])) ? (g.find(i => feltNeed(w.ex[i])) ?? null) : null;
+    const askIdx = feltAsk(ci);
     const askNow = askIdx != null, ax = askNow ? w.ex[askIdx] : e;
     const vid = e.meta?.video || ytUrl(sd.base);
     const isCheck = e.kind === 'check';
@@ -625,7 +642,7 @@ function App({ pid, onSwitch }) {
               </div>
               <button className="step" style={{ width: 56 }} onClick={() => set(p => ({ rest: { ...p.rest, endAt: p.rest.endAt + 15000, dur: Math.max(p.rest.dur || 0, p.rest.endAt + 15000 - Date.now()) } }))}>+15</button>
             </div>
-            <button className="btn" onClick={() => set(p => ({ rest: { ...p.rest, full: true } }))}>Full screen</button>
+            <button className="btn" onClick={() => minimise(false)}>Full screen</button>
             <button className="btn" onClick={() => set({ rest: null })}>Stop rest, I'm ready</button>
           </>}
           {over && <div className="row between"><div style={{ fontWeight: 700, color: '#FF9F0A' }}>Rest over. Next set!</div><button className="btn btn-g" onClick={() => set({ rest: null })}>OK</button></div>}
@@ -1047,36 +1064,59 @@ function App({ pid, onSwitch }) {
 
   return (
     <div className="ph">
-      {toast && <div key={toast.id} className="toastin toast" style={{ border: '1px solid ' + (toast.warm ? '#FFD600' : '#4A4A4E') }}>
+      {toast && (toast.warm || tMin || !(W || s.rest)) && <div key={toast.id} className="toastin toast" style={{ border: '1px solid ' + (toast.warm ? '#FFD600' : '#4A4A4E') }}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" style={{ flexShrink: 0 }}><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3" /></svg>
         <div style={{ fontWeight: 600, fontSize: 17 }}>{toast.text}</div>
       </div>}
       {screen}
-      {(W || fullRest) && (() => {
+      {(W || s.rest) && (() => {
         const R = s.rest, ci = W ? W.ci : s.cur, x = w.ex[ci]; if (!x) return null;
         const nm = y => { const d = splitSide(y.name); return en(y.swap || d.base) + (d.side ? ' · ' + d.side : ''); };
-        const n = W ? null : timedNext(w, s.cur), end = W ? (lead ? W.startAt : W.endAt) : R.endAt, ms = end - now, over = !W && ms <= 0;
-        const mode = W ? (lead ? 'lead' : 'work') : 'rest', color = { lead: '#FFD600', work: '#FF2B4A', rest: '#F2F2F2' }[mode];
-        const pct = lead ? 0 : Math.max(0, Math.min(1, ms / ((W || R).dur || 1))) * 100;
+        const n = W ? null : timedNext(w, s.cur), ms = (W ? (lead ? W.startAt : W.endAt) : R.endAt) - now, over = !W && ms <= 0;
+        const mode = W ? (lead ? 'lead' : 'work') : 'rest', color = { lead: '#FFD600', work: '#FF2B4A', rest: over ? '#FF9F0A' : '#F2F2F2' }[mode];
+        const title = { lead: 'Get ready', work: 'Work', rest: over ? 'Rest over' : 'Rest' }[mode];
+        // Work counts up to its time, rest counts down to zero.
+        const upTo = W ? W.dur / 1000 : 0, up = W ? Math.min(upTo, Math.max(0, Math.floor((now - W.startAt) / 1000))) : 0;
+        const time = lead ? String(Math.max(1, Math.ceil(ms / 1000))) : W ? clock(up * 1000) : over ? '0:00' : '−' + clock(ms);
+        const left = Math.max(0, Math.min(1, ms / ((W || R).dur || 1))), pct = (lead ? 0 : W ? 1 - left : left) * 100;
+        const ord = listOrder(w.ex, pairs), at = ord.indexOf(s.cur), nxI = W ? null : !finishedEx(x) ? s.cur : ord.slice(at + 1).concat(ord.slice(0, at)).find(i => !finishedEx(w.ex[i]));
+        const nx = nxI == null ? null : w.ex[nxI], nk = nx ? nx.rows.findIndex(r => !r.done && !r.skipped) : -1;
+        const name = W ? nm(x) : nx ? nm(nx) : 'All exercises done';
+        if (tMin) return <div className={'timermini t-' + mode} aria-label="Timer, pull up for full screen" {...dragOn(-1)}>
+          <div className="grab" /><div className="row" style={{ gap: 12, width: '100%' }}>
+            <div className="num" style={{ fontSize: 38, lineHeight: 1, color, minWidth: 84 }}>{time}</div>
+            <div className="grow" style={{ minWidth: 0 }}><div className="lbl" style={{ color }}>{title}</div><div className="ellip" style={{ fontSize: 15, fontWeight: 600 }}>{name}</div></div>
+            <button className="btn btn-g" onClick={() => set(W ? { work: null } : { rest: null })}>{over ? 'OK' : 'Stop'}</button></div>
+        </div>;
         const setOf = (y, k) => 'Set ' + (k + 1) + ' of ' + y.rows.filter(r => !r.skipped).length + (y.meta?.minSets && k >= y.meta.minSets ? ' · optional' : '');
         const f = R?.from, fx = !W && f ? w.ex[f.ci] : null, ask = fx && countsReps(fx) && fx.rows[f.k], val = ask ? num(fx.rows[f.k].reps) : null;
         const guess = ask ? num(fx.rows[f.k - 1]?.reps) ?? 10 : 0, put = v => setEx(f.ci, y => { y.rows[f.k].reps = v; return y; });
-        const nx = W ? null : w.ex[s.cur], nk = nx ? nx.rows.findIndex(r => !r.done && !r.skipped) : -1;
+        const fi = W ? null : feltAsk(s.cur), moveEnd = sec => set(p => (p.rest ? { rest: { ...p.rest, endAt: Math.max(Date.now() + 1000, p.rest.endAt + sec * 1000), dur: Math.max(p.rest.dur || 0, p.rest.endAt + sec * 1000 - Date.now()) } } : {}));
         return <div className={'timer t-' + mode} role="dialog" aria-label="Timer">
-          <div className="row between" style={{ width: '100%', minHeight: 44 }}><div className="lbl" style={{ color, fontSize: 18 }}>{{ lead: 'Get ready', work: 'Work', rest: over ? 'Rest over' : 'Rest' }[mode]}</div>
-            {!W && <button className="btn btn-g" onClick={() => set(p => ({ rest: over || !p.rest ? null : { ...p.rest, full: false, auto: false } }))}>Close</button>}</div>
-          <div className="timername">{W ? nm(x) : nk >= 0 ? <><span className="muted">Next: </span>{nm(nx)}</> : 'Exercise done'}</div>
-          <div className="muted" style={{ fontSize: 18 }}>{W ? setOf(x, W.k) : nk >= 0 ? setOf(nx, nk) : ''}</div>
-          <div className="num timernum" style={{ color }}>{lead ? Math.max(1, Math.ceil(ms / 1000)) : clock(ms)}</div>
-          <div className="bar" style={{ width: '100%', height: 12, flexShrink: 0 }}><div style={{ height: 12, width: pct + '%', background: color }} /></div>
+          <div className="timerdrag" {...dragOn(1)}>
+            <div className="grab" />
+            <div className="row between" style={{ width: '100%', minHeight: 44 }}><div className="lbl" style={{ color, fontSize: 18 }}>{title}</div>
+              <button className="btn btn-g row" aria-label="Minimise timer" style={{ gap: 4 }} onClick={() => minimise(true)}>Minimise <Chev dir="d" size={18} /></button></div>
+            <div className="timername">{!W && nx && <span className="muted">Next: </span>}{name}</div>
+            <div className="muted" style={{ fontSize: 18 }}>{W ? setOf(x, W.k) : nx ? setOf(nx, nk) : ''}</div>
+            <div className={'num timernum' + (time.length > 5 ? ' long' : '')} style={{ color }}>{time}</div>
+            <div className="bar" style={{ width: '100%', height: 12 }}><div style={{ height: 12, width: pct + '%', background: color }} /></div>
+            <div className="muted" style={{ fontSize: 18, minHeight: 24 }}>{W ? 'to ' + clock(W.dur) : ''}</div>
+          </div>
           <div className="grow" />
           {ask && <div className="card col8 timerreps"><div className="lbl">How many reps? · {nm(fx)}</div>
             <div className="row" style={{ gap: 10 }}><button className="step" aria-label="One rep less" onClick={() => put(String(Math.max(0, (val ?? guess) - 1)))}>−</button>
               <input className="setin grow" aria-label="Reps done" inputMode="numeric" enterKeyHint="done" placeholder={String(guess)} onKeyDown={blurOnEnter} value={fx.rows[f.k].reps} onChange={ev => put(ev.target.value.replace(/[^0-9]/g, '').slice(0, 3))} />
               <button className="step" aria-label="One rep more" onClick={() => put(String(val == null ? guess : val + 1))}>+</button></div></div>}
-          {W ? <div className="row" style={{ gap: 10, width: '100%' }}><button className="btn grow big" onClick={() => set({ work: null })}>Stop</button>{!lead && <button className="btn btn-p grow big" onClick={() => { set(p => finishWork(p, Date.now(), pickTick)); setUi(u => ({ ...u, navN: u.navN + 1 })); }}>Done early</button>}</div>
-            : <div className="row" style={{ gap: 10, width: '100%' }}>{!over && <button className="btn grow big" onClick={() => set(p => ({ rest: { ...p.rest, endAt: p.rest.endAt + 15000, dur: p.rest.dur + 15000 } }))}>+15 s</button>}
-              <button className="btn btn-p grow big" onClick={() => (n ? beginSet(n, over ? LEAD : 0) : set({ rest: null }))}>{n ? 'Start ' + fmtRest(n.sec) : over ? 'OK' : 'Skip rest'}</button></div>}
+          {fi != null && <div className="card col8 timerfelt" style={{ width: '100%', padding: 12 }}><div className="lbl">How did it feel? · {nm(w.ex[fi])}</div>
+            <div className="row" style={{ gap: 6 }}>{['easy', 'ok', 'hard'].map(v => <button key={v} className="chip grow tall" style={{ borderColor: FELT_COLOR[v], color: FELT_COLOR[v], fontWeight: 700 }} onClick={() => pickFelt(baseOf(w.ex[fi]), v)}>{v}</button>)}</div></div>}
+          <div className="row" style={{ gap: 10, width: '100%' }}>
+            {(W || R.auto) && <button className="btn grow big" onClick={() => set({ work: null, rest: null })}>Stop</button>}
+            {!W && !R.auto && !over && <><button className="btn big" onClick={() => moveEnd(-15)}>−15</button><button className="btn big" onClick={() => moveEnd(15)}>+15</button></>}
+            {W ? !lead && <button className="btn btn-p grow big" onClick={() => { set(p => finishWork(p, Date.now(), pickTick)); setUi(u => ({ ...u, navN: u.navN + 1 })); }}>Done early</button>
+              : <button className="btn btn-p grow big" onClick={() => (n ? beginSet(n, over ? LEAD : 0) : set({ rest: null }))}>{n ? 'Start ' + fmtRest(n.sec) : over ? 'Next set' : 'Skip rest'}</button>}
+            {over && n && <button className="btn big" onClick={() => set({ rest: null })}>Close</button>}
+          </div>
           <div className="muted" style={{ fontSize: 14, minHeight: 18 }}>{R?.auto && !W ? 'The next minute starts by itself. ' : ''}{lockOk === false ? 'This phone did not let the app keep the screen on (battery saver?).' : ''}</div>
         </div>;
       })()}

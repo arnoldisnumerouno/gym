@@ -4,6 +4,7 @@ import fs from 'fs';
 const P = JSON.parse(fs.readFileSync('src/program.json'));
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const b = await chromium.launch(), page = await b.newPage(), errs = []; page.on('pageerror', e => errs.push(e.message));
+await page.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1')); // timer as a small bar
 await page.goto('http://localhost:4173/gym/'); await page.waitForSelector('text=Open workout');
 const { makeWorkout } = await import('../src/logic.js');
 const wk = makeWorkout(3, 3); const i = wk.ex.findIndex(x => x.name === 'Landmine press');

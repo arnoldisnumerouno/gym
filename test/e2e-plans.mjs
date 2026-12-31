@@ -5,6 +5,7 @@ const URL = 'http://localhost:4173/gym/', OUT = process.env.SHOTS || '/tmp', m =
 let fails = 0, oldScript = true; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) fails++; };
 const browser = await chromium.launch(), ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const page = await ctx.newPage(), errs = []; page.on('pageerror', e => errs.push(e.message));
+await page.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1')); // timer as a small bar
 await ctx.route('https://script.google.com/**', async r => {
   const q = Object.fromEntries(new globalThis.URL(r.request().url()).searchParams);
   let out = r.request().method() === 'GET' ? m.get(oldScript ? { ...q, tab: 'Program' } : q) : m.post(r.request().postData());

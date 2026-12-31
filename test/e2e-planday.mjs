@@ -3,6 +3,7 @@ import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 360, height: 780 }, isMobile: true });
 const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+await p.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1')); // timer as a small bar
 await p.goto('http://localhost:4173/gym/'); await p.waitForSelector('text=Open workout');
 await p.click('.navb >> text=Plans');
 ok(await p.locator('.plangal .pill').first().innerText() === 'Active', 'status pill shows once');

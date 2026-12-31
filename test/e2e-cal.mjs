@@ -5,6 +5,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const page = await ctx.newPage();
+await page.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1')); // timer as a small bar
 await page.clock.setFixedTime(new Date('2026-12-14T10:00:00')); // a Monday: plans start on Mondays, so this week has workouts
 for (const who of ['arnold', 'aaron']) {
 await page.goto(URL); await page.evaluate(() => localStorage.clear()); await page.reload();

@@ -5,6 +5,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
+await page.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1')); // timer as a small bar
 // seed a previous squat best of 80 kg so 87.5 counts as a PR
 const log = { 'Cucanj sa sipkom': { w: 80, reps: [5], best: 80, date: '2026-11-20' } };
 const seed = JSON.stringify({ v: 1, log, wk: makeWorkout(1, 0, log) });

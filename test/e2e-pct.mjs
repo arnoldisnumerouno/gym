@@ -1,6 +1,7 @@
 import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const br = await chromium.launch(), page = await (await br.newContext({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true })).newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
+await page.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1')); // timer as a small bar
 await page.goto('http://localhost:4173/gym/'); await page.click('.navb >> text=Plans'); await page.click('.plangal >> text=Kružni trening'); await page.click('text=Start this plan'); await page.click('text=Pause and start'); await page.waitForTimeout(400);
 await page.click('.navb >> text=Home'); await page.click('text=Open workout'); await page.click('text=Start workout');
 const open = async n => { await page.click('.exrow >> text=' + n); await page.waitForTimeout(300); };

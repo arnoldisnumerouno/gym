@@ -5,6 +5,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
+await page.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1')); // timer as a small bar
 await page.goto(URL); await page.waitForSelector('text=Open workout');
 await page.click('text=Open workout'); await page.click('text=Start workout');
 ok(await page.locator('text=Restart workout').count() === 1, 'Restart workout shown after Start');

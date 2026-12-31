@@ -18,7 +18,7 @@ export function timedNext(wk, cur) {
   const x = wk.ex[cur], k = nextOpen(x), sec = k < 0 ? 0 : workSec(x, k);
   return sec ? { ci: cur, k, sec } : null;
 }
-// Timed set over (or "Done" tapped early): tick it, then a full-screen rest. In an EMOM the next minute starts by itself,
+// Timed set over (or "Done" tapped early): tick it, then rest. In an EMOM the next minute starts by itself,
 // and an early "Done" does not move the clock: the rest gets longer instead.
 export function finishWork(p, now, tick) {
   const W = p.work; if (!W) return {};
@@ -26,7 +26,7 @@ export function finishWork(p, now, tick) {
   if (!x || now - W.endAt > 300000) return { work: null }; // app was closed in the middle of a set
   const emom = !!x.meta?.restEach, at = emom ? W.endAt : Math.min(now, W.endAt), out = tick(p, W.ci, W.k, true, at);
   const q = { ...p, ...out }, more = timedNext(q.wk, q.cur);
-  return { ...out, work: null, rest: out.rest ? { ...out.rest, dur: Math.max(1000, out.rest.endAt - Math.min(now, at)), full: true, from: { ci: W.ci, k: W.k }, auto: emom && !!more } : null };
+  return { ...out, work: null, rest: out.rest ? { ...out.rest, dur: Math.max(1000, out.rest.endAt - Math.min(now, at)), from: { ci: W.ci, k: W.k }, auto: emom && !!more } : null };
 }
 // Rest over in an EMOM: the next minute starts at the exact end of the rest.
 export function autoStart(p, now) {

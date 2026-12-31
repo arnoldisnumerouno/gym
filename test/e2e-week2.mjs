@@ -4,6 +4,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 const br = await chromium.launch(), ctx = await br.newContext({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true }), posts = [];
 await ctx.route('https://script.google.com/**', r => { const b = r.request().postData(); if (b) posts.push(JSON.parse(b)); r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"ok":true,"written":9}' }); });
 const page = await ctx.newPage(), errs = []; page.on('pageerror', e => errs.push(e.message));
+await page.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1')); // timer as a small bar
 await page.clock.setFixedTime(new Date('2026-12-28T09:00:00'));
 await page.goto('http://localhost:4173/gym/'); await page.click('.navb >> text=Plans'); await page.click('.plangal >> text=Kružni trening'); await page.click('text=Start this plan'); await page.click('text=Pause and start'); await page.waitForTimeout(400);
 await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_v1')); s.sched = {}; s.done = {}; s.history = []; ['2026-12-21', '2026-12-22', '2026-12-24', '2026-12-27'].forEach((d, i) => { s.sched['1_' + i] = d; s.done['1_' + i] = true; s.history.unshift({ ts: +new Date(d + 'T10:00:00'), plan: 'Ciklus 2', key: '1_' + i, name: 'Tjedan 1 · Dan ' + (i + 1), date: d, synced: true, err: '' }); });

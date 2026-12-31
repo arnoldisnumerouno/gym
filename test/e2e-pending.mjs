@@ -3,6 +3,7 @@ import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
 import { mockSheet } from './mock-sheet.mjs';
 let fails = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) fails++; };
 const m = mockSheet(), b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, timezoneId: 'Europe/Paris', serviceWorkers: 'block' }), p = await ctx.newPage(), errs = [];
+await p.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1')); // timer as a small bar
 p.on('pageerror', e => errs.push(e.message)); await p.clock.setFixedTime(new Date('2026-12-17T06:55:00+01:00'));
 let old = true; await ctx.route('https://script.google.com/**', async r => { const g = r.request().method() === 'GET'; const out = g ? m.get(Object.fromEntries(new globalThis.URL(r.request().url()).searchParams)) : old ? { ok: false, error: '"Dead Bug" is not in Week 3 Day A' } : m.post(r.request().postData()); await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(out) }); });
 const U = 'http://localhost:4173/gym/'; await p.goto(U); await p.click('.navb >> text=Profile'); await p.click('.chip >> text=Aaron');
