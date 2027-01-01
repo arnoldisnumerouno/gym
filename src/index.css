@@ -146,7 +146,8 @@ textarea.in{min-height:96px;resize:vertical}
 .minitime{font-size:36px;line-height:1;flex-shrink:0;min-width:70px;text-align:left}
 .ministop{width:48px;min-height:48px;padding:0;flex-shrink:0;display:flex;align-items:center;justify-content:center}
 .nextbtn{justify-content:space-between}
-.timermini .nextbtn,.timermini .btn-w{flex:1 1 0!important;min-width:0;max-width:none;min-height:48px!important}
+.nextinfo{flex-shrink:0;white-space:nowrap;line-height:1.3;margin-right:6px}
+.nextbar .nextbtn,.nextbar .btn-w,.timermini .nextbtn,.timermini .btn-w{flex:1 1 0!important;min-width:0;max-width:none;min-height:48px!important}
 .ph:has(.timermini) .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
 .ph:has(.timermini .askfelt) .toast{bottom:calc(130px + env(safe-area-inset-bottom,0px))}
 .ph:has(.timer) .toast{bottom:40%}
@@ -159,3 +160,9 @@ button.histrow{cursor:pointer}
 .reoname{font-size:17px;font-weight:600}
 .reobtn{width:44px;height:48px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border:0;background:none;color:#F2F2F2;cursor:pointer;padding:0}
 .reobtn[disabled]{opacity:.25}
+.nextacts .btn{white-space:nowrap;padding:0 12px}
+/* long names take a second line, they are never cut */
+.nextname{min-width:0;font-size:16px;line-height:1.2;font-weight:700;overflow-wrap:break-word}
+.nextbtn{padding-top:5px;padding-bottom:5px}
+.ssrow .ellip,.askfelt .ellip,.timermini .ellip{white-space:normal;overflow:visible}
+.timermini .nextbtn{padding:5px 12px}.timermini .nextbtn svg{display:none}.timermini .nextname{font-size:15px}

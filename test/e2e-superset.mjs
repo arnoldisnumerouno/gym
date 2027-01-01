@@ -32,7 +32,7 @@ await page.click('text=Exercises');
 ok(await page.locator('text=Superset · no rest between').count() === 1, 'list: superset label');
 const names = await page.locator('.exrow .clamp2').allInnerTexts(), si = names.findIndex(n => /back squat/i.test(n));
 ok(/Hollow body/i.test(names[si + 1]), 'list: partner right after squat');
-ok(await page.locator('.exrow').nth(si).innerText().then(t => /with Hollow body/i.test(t)), 'list row says "with Hollow body hold"');
+ok(await page.locator('.exrow').nth(si).innerText().then(t => /superset/i.test(t)), 'list row says "superset"');
 await page.screenshot({ path: 'test/superset-list.png' });
 // saved for every week of this day, survives reload
 const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('gym_v1')).ss);

@@ -26,13 +26,13 @@ await page.click('.sscard >> text=Change'); await page.click('.sheet button >> t
 ok(await page.locator('.sscard .ssrow').count() === 3, 'picker made a tri-set');
 ok(/1Barbell upright row.*2Dumbbell hammer curl.*3Barbell bench press -30%/s.test((await page.locator('.sscard').innerText()).replace(/\n/g, '')), 'tri-set numbered 1, 2, 3');
 ok(await page.locator('.topbar').innerText().then(t => !/done/.test(t)), 'top bar has no progress text');
-ok(/Exercise \d+ of 12 · \d+ done/i.test(await page.locator('.nextbar .lbl').innerText()), 'progress in the bottom bar: ' + await page.locator('.nextbar .lbl').innerText());
+ok(/Exercise \d+ of 12, \d+ done/i.test(await page.locator('.nextinfo').getAttribute('aria-label')), 'progress in the bottom bar: ' + await page.locator('.nextinfo').getAttribute('aria-label'));
 // Next follows the shown order: from the last of the group to the next listed exercise
 await page.click('text=Exercises');
 const names = await page.locator('.exrow .clamp2').allInnerTexts();
 { const u = names.findIndex(n => /upright/i.test(n)); ok(u > 0 && /hammer/i.test(names[u + 1]) && /-30%/.test(names[u + 2]), 'list shows the group together: ' + names.join(' | ')); }
 await page.click('.exrow >> text=Barbell bench press -30%');
-ok(/^Next\s+Barbell upright row/.test(await page.locator('.nextbtn').innerText()), 'last of the group: Next goes back to the first of the group (' + (await page.locator('.nextbtn').innerText()).replace(/\n/g, ' ') + ')');
+ok(/^Next:\s+Barbell upright row/.test(await page.locator('.nextbtn').innerText()), 'last of the group: Next goes back to the first of the group (' + (await page.locator('.nextbtn').innerText()).replace(/\n/g, ' ') + ')');
 await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_v1')); s.wk.ex.filter(x => /Upright|Cekic|-30%/.test(x.name)).forEach(x => x.rows.forEach(r => { r.done = true; r.w = r.w || '30'; })); localStorage.setItem('gym_v1', JSON.stringify(s)); });
 await page.reload(); await page.waitForSelector('.nextbtn');
 ok(/incline dumbbell curl/i.test(await page.locator('.nextbtn').innerText()), 'group finished: Next is the next listed exercise (' + (await page.locator('.nextbtn').innerText()).replace(/\n/g, ' ') + ')');

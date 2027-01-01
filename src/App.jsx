@@ -374,7 +374,7 @@ function App({ pid, onSwitch }) {
           <div className="lbl" style={late ? { color: '#FF9F0A' } : {}}>{w.startedAt ? 'In progress' : isToday ? 'Today' : late ? 'Missed · ' + niceDate(nDate) : 'Next · ' + niceDate(nDate)} · {nk.week} · {WEEK_NAMES[nk.n - 1]}</div>
           <div className="disp" style={{ fontSize: 34 }}>{nk.name}</div>
           <div className="muted" style={{ fontSize: 17 }}>{WEEKS[nk.n - 1][nk.d].rows.filter(r => typeof r !== 'string').length} exercises · rest from the program</div>
-          <div className="row" style={{ gap: 10 }}><button className="btn btn-p grow" onClick={() => openKey(nextKey)}>{w.startedAt ? 'Resume workout' : 'Open workout'}</button>{!w.startedAt && <button className="btn btn-o" onClick={() => setUi(u => ({ ...u, sheet: 'move', mvKey: nextKey, mvTo: null }))}>Move</button>}{!w.startedAt && <button className="btn btn-o" onClick={() => setUi(u => ({ ...u, sheet: 'skipday', skKey: nextKey }))}>Skip</button>}</div>
+          <div className="row nextacts" style={{ gap: 10 }}><button className="btn btn-p grow" onClick={() => openKey(nextKey)}>{w.startedAt ? 'Resume workout' : 'Open workout'}</button>{!w.startedAt && <button className="btn btn-o" onClick={() => setUi(u => ({ ...u, sheet: 'move', mvKey: nextKey, mvTo: null }))}>Move</button>}{!w.startedAt && <button className="btn btn-o" onClick={() => setUi(u => ({ ...u, sheet: 'skipday', skKey: nextKey }))}>Skip</button>}</div>
         </div>}
         <div className="card col12 calcard">
           <div className="row between" style={{ gap: 4 }}>
@@ -476,7 +476,7 @@ function App({ pid, onSwitch }) {
           <button className="btn" style={{ flexShrink: 0 }} onClick={() => setUi(u => ({ ...u, reorder: true }))}>Reorder</button></div>
         {listOrder(w.ex, pairs, order).map((i, pos, ord) => {
           const e = w.ex[i], sd = splitSide(e.name), st = exState(e), g = ssGroup(w.ex, pairs, i), prev = pos ? w.ex[ord[pos - 1]] : null;
-          const mate = g ? pairs.find(p => p.includes(baseOf(e))).find(b => b !== baseOf(e)) : null, firstOf = g && (pos === 0 || !g.includes(ord[pos - 1]));
+          const firstOf = g && (pos === 0 || !g.includes(ord[pos - 1]));
           return (<div key={i} style={{ display: 'contents' }}>
             {(!prev || prev.sec !== e.sec) && <div className="lbl" style={{ padding: '6px 2px 0' }}>{e.sec}</div>}
             {firstOf && <div className="lbl" style={{ padding: '4px 2px 0', color: '#FFD600' }}>Superset · no rest between</div>}
@@ -484,9 +484,9 @@ function App({ pid, onSwitch }) {
               <div className="num" style={{ fontSize: 22, width: 24, flexShrink: 0, color: '#A6A6AB' }}>{pos + 1}</div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="clamp2">{en(e.swap || sd.base)}</div>
-                <div className="row" style={{ gap: 6, marginTop: 2, minWidth: 0 }}>{sd.side && <span className="sidetag">{sd.side}</span>}<span className="muted ellip" style={{ fontSize: 15 }}>{e.kind === 'check' ? e.plan[0] : <>{e.rows.filter(r => !r.skipped).length || e.rows.length} × {e.kind === 'kg' ? e.rows[0].reps : e.plan[0]} · {mate ? 'with ' + en(mate) : 'rest ' + (e.restSel || e.rest) + ' s'}</>}</span></div>
+                <div className="row" style={{ gap: 6, marginTop: 2, minWidth: 0 }}>{sd.side && <span className="sidetag">{sd.side}</span>}<span className="muted ellip" style={{ fontSize: 15 }}>{e.kind === 'check' ? e.plan[0] : <>{e.rows.filter(r => !r.skipped).length || e.rows.length} × {e.kind === 'kg' ? e.rows[0].reps : e.plan[0]} · {g ? 'superset' : 'rest ' + (e.restSel || e.rest) + ' s'}</>}</span></div>
               </div>
-              <span className="pill" style={st[1]}>{st[0]}</span>
+              {st[0] !== 'Not started' && <span className="pill" style={st[1]}>{st[0]}</span>}
             </button>
           </div>);
         })}</>}
@@ -561,7 +561,7 @@ function App({ pid, onSwitch }) {
     const embed = tMin && !!(W || s.rest);
     const feltRow = askNow ? <div className="row" style={{ gap: 6 }}>{['easy', 'ok', 'hard'].map(f => <button key={f} className="chip grow tall" style={{ borderColor: FELT_COLOR[f], color: FELT_COLOR[f], fontWeight: 700 }} onClick={() => pickFelt(baseOf(ax), f)}>{f}</button>)}
           <button className="chip grow tall feltskip" onClick={() => setEx(askIdx, x => { x.feltSkip = true; return x; })}>Skip</button></div> : null;
-    const nextBtn = nIdx != null ? <button className="btn btn-p nextbtn" onClick={() => go('exercise', { cur: nIdx })}><span className="col" style={{ minWidth: 0 }}><span style={{ fontSize: 14, fontWeight: 500, color: '#121212' }}>{gNext == null && ord.indexOf(nIdx) < opos ? 'Next unfinished' : 'Next'}</span><span className="ellip" style={{ fontSize: 17 }}>{en(splitSide(w.ex[nIdx].name).base)}</span></span><Chev dir="r" size={18} /></button>
+    const nextBtn = nIdx != null ? <button className="btn btn-p nextbtn" onClick={() => go('exercise', { cur: nIdx })}><span className="nextname"><span style={{ fontWeight: 500 }}>Next: </span>{en(splitSide(w.ex[nIdx].name).base)}</span><Chev dir="r" size={18} /></button>
           : <button className="btn btn-w" style={{ flexShrink: 0, minHeight: 56 }} onClick={() => go('summary', { rest: null, wk: { ...w, finishedAt: Date.now() } })}>Finish workout</button>;
     const bottomBar = (askNow ? <div className="nextbar askfelt" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
         {(g || []).filter(i => i !== askIdx && (w.felt || {})[baseOf(w.ex[i])]).map(i => { const b = baseOf(w.ex[i]), f = w.felt[b]; return <div key={i} className="feltprev" style={{ fontSize: 15, fontWeight: 600, color: FELT_COLOR[f] }}>✓ {en(b)}: {f}</div>; })}
@@ -569,10 +569,9 @@ function App({ pid, onSwitch }) {
         {feltRow}
       </div> :
       <div className="nextbar">
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="lbl">Exercise {opos + 1} of {w.ex.length} · {doneEx} done</div>
-          <div className="ellip" style={{ fontWeight: 700, fontSize: 17 }}>{en(sd.base)}{sd.side ? ' · ' + sd.side : ''}</div>
-          <div style={{ fontSize: 14, ...(openHere === 0 ? { color: '#30D158', fontWeight: 600 } : { color: '#A6A6AB' }) }}>{e.skipped || live === 0 ? 'Skipped' : e.rows.filter(r => r.done).length + ' of ' + live + ' sets done'}</div>
+        <div className="nextinfo" aria-label={'Exercise ' + (opos + 1) + ' of ' + w.ex.length + ', ' + doneEx + ' done'}>
+          <div style={{ fontWeight: 700, fontSize: 17, ...(openHere === 0 && !e.skipped && live ? { color: '#30D158' } : {}) }}>{e.skipped || live === 0 ? 'Skipped' : e.rows.filter(r => r.done).length + ' of ' + live + ' sets'}</div>
+          <div className="muted" style={{ fontSize: 14 }}>Exercise {opos + 1} of {w.ex.length}</div>
         </div>
         {nextBtn}
       </div>);
@@ -630,7 +629,7 @@ function App({ pid, onSwitch }) {
             </div>); })()}
           {e.rows.map((r, k) => {
             const lastSet = isKg && k === lastIdx && k >= 1;
-            const hint = isKg ? (k >= e.base ? 'extra set' : e.autoFrom && !r.manual ? e.autoPct + '% less' : lastSet ? 'last set' : e.prev && k === 0 ? 'last time' + (P.bands ? '' : ' ' + e.prev.w) : e.planW ? 'from program' : P.bands ? (r.w ? 'tap to change' : 'tap to pick') : 'kg') : e.plan[k] ? 'target ' + e.plan[k] : '';
+            const hint = isKg ? (k >= e.base ? 'extra set' : e.autoFrom && !r.manual ? e.autoPct + '% less' : lastSet ? 'last set' : e.prev && k === 0 ? 'last time' + (P.bands ? '' : ' ' + e.prev.w) : e.planW ? 'program' : P.bands ? (r.w ? 'tap to change' : 'tap to pick') : 'kg') : e.plan[k] ? 'target ' + e.plan[k] : '';
             return (<div key={k}>
               <div className={'setgrid setrow' + (r.done ? ' rowon' : '')} style={r.skipped ? { opacity: 0.5, background: '#121212' } : { background: r.done ? '#262628' : '#1C1C1E' }}>
                 <div className="num" style={{ fontSize: 22, color: '#A6A6AB', textAlign: 'center' }}>{k + 1}</div>
