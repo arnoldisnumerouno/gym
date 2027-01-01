@@ -22,7 +22,7 @@ await session(async () => {
   ok(await page.locator('.felthint').count() === 0, 'first time: no last-time hint');
   await page.locator('.setrow:not(.warmrow) .tick').nth(0).click(); ok(await page.locator('.askfelt').count() === 0, 'not asked before the last set');
   await page.locator('.setrow:not(.warmrow) .tick').nth(1).click(); ok(await page.locator('.askfelt').count() === 1, 'asked after the last set');
-  ok(await page.locator('.nextbar.askfelt').count() === 1 && await page.locator('.nextbtn').count() === 0, 'asked in the bottom bar, in place of Next');
+  ok(await page.locator('.askfelt').count() === 1 && await page.locator('.nextbtn').count() === 0, 'asked in the bottom bar, in place of Next');
   await page.waitForTimeout(700); await page.screenshot({ path: 'test/felt-ask.png' });
   await page.click('.askfelt .chip >> text=easy'); ok(await page.locator('.askfelt').count() === 0 && await page.locator('.feltsaved .feltlocked >> text=easy').count() === 1 && await page.locator('.feltsaved .chip').count() === 0, 'easy picked: bar back to Next, answer marked and not tappable');
   await page.waitForTimeout(700); await page.locator('.feltsaved').screenshot({ path: 'test/felt-locked.png' });
@@ -48,7 +48,7 @@ await session(async () => {
   await page.locator('.setrow:not(.warmrow) input').nth(1).fill('30'); await page.locator('.setrow:not(.warmrow) input').nth(1).blur();
   ok(await page.locator('.felthint').count() === 0, 'no hint at a different weight (30 kg)');
   for (let k = 0; k < 2; k++) await page.locator('.setrow:not(.warmrow) .tick').nth(k).click();
-  ok(await page.locator('.nextbar.askfelt').count() === 1, 'asked again after the last set');
+  ok(await page.locator('.askfelt').count() === 1, 'asked again after the last set');
   await page.click('.askfelt .feltskip'); ok(await page.locator('.askfelt').count() === 0 && await page.locator('.feltsaved').count() === 0, 'Skip: no answer saved, bar back to Next');
 });
 await page.click('text=Back to workout'); await page.click('.topbar >> text=Home').catch(() => page.click('button >> text=Home'));

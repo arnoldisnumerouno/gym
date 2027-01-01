@@ -19,6 +19,7 @@ ok(await hint(n - 2) === 'last set', 'after skip: set ' + (n - 1) + ' is "last s
 ok(await hint(n - 1) !== 'last set', 'skipped set no longer "last set"');
 const live = n - 1, left = live - 2;
 ok(await page.locator('text=' + left + ' of ' + live + ' sets left').count() === 1, 'sets left counts ' + live);
+await page.click('.ministop'); // the small timer hides the sets line, so stop it first
 ok(await page.locator('text=2 of ' + live + ' sets done').count() === 1, 'bottom bar 2 of ' + live);
 await page.click('text=Exercises');
 ok(await page.locator('.exrow', { hasText: 'Barbell back squat' }).locator('text=2/' + live).count() === 1, 'list badge 2/' + live);

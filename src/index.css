@@ -5,13 +5,14 @@
 @import '@fontsource/bebas-neue/400.css';
 *{box-sizing:border-box}
 html,body,#root{margin:0;height:100%;background:#121212;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
-a{color:#FF2B4A}
+/* colours: red is the one accent, only for the main button of a screen; links and side actions neutral, done = green */
+a{color:#C7C7CC}
 /* prototype design tokens and components */
 .ph{height:100dvh;max-width:560px;margin:0 auto;position:relative;overflow:hidden;background:#121212;color:#F2F2F2;font-family:'Barlow',system-ui,sans-serif;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 .card{background:#1C1C1E;border:1px solid #3A3A3D;border-radius:16px;padding:16px;color:#F2F2F2;font-family:inherit;font-size:17px;text-align:left}
 .btn{font-family:inherit;font-size:17px;font-weight:600;border-radius:12px;min-height:44px;padding:0 16px;border:1px solid #4A4A4E;background:#1C1C1E;color:#F2F2F2;cursor:pointer}
 .btn-p,.btn-w{background:#FF2B4A;border-color:#FF2B4A;color:#121212}
-.btn-g{background:transparent;border-color:transparent;color:#FF2B4A;padding:0 8px}
+.btn-g{background:transparent;border-color:transparent;color:#C7C7CC;padding:0 8px}
 .btn-o{background:transparent;color:#F2F2F2;border-color:#4A4A4E}
 .btn[disabled]{opacity:.45;cursor:default}
 .chip{font-family:inherit;font-size:15px;font-weight:500;border-radius:999px;min-height:40px;padding:0 14px;border:1px solid #4A4A4E;background:#1C1C1E;color:#F2F2F2;cursor:pointer}
@@ -30,7 +31,7 @@ a{color:#FF2B4A}
 .navbar{display:flex;background:#1C1C1E;border-top:1px solid #3A3A3D;padding:4px 6px 10px;flex-shrink:0}
 .navb{flex:1;font-family:inherit;font-size:13px;font-weight:600;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;cursor:pointer;min-height:56px}
 .setin{font-family:'Bebas Neue','Barlow',sans-serif;font-weight:400;font-size:30px;text-align:center;width:100%;height:52px;border:1.5px solid #4A4A4E;border-radius:12px;background:#1C1C1E;color:#F2F2F2;padding:0 4px}
-.setin:focus{outline:none;border-color:#FF2B4A;box-shadow:0 0 0 3px rgba(255,43,74,.25)}
+.setin:focus{outline:none;border-color:#F2F2F2;box-shadow:0 0 0 3px rgba(242,242,242,.2)}
 .hint{font-size:14px;color:#A6A6AB;text-align:center;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pill{font-family:inherit;font-size:14px;font-weight:600;padding:5px 12px;border-radius:99px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;border:0;flex-shrink:0}
 .pill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex-shrink:0}
@@ -48,12 +49,12 @@ a{color:#FF2B4A}
 .dot{width:10px;height:10px;border-radius:50%;box-sizing:border-box}
 .uprow{display:flex;align-items:center;justify-content:space-between;min-height:48px;border-top:1px solid #3A3A3D}
 .prrow{display:flex;justify-content:space-between;gap:8px;min-height:36px;align-items:center;border-top:1px solid #3A3A3D}
-.bar{height:8px;background:#262628;border-radius:99px;overflow:hidden}.bar div{height:8px;background:#FF2B4A}
+.bar{height:8px;background:#262628;border-radius:99px;overflow:hidden}.bar div{height:8px;background:#F2F2F2}
 .warnbox{border-color:#FF9F0A;font-size:15px;cursor:pointer}
 .wkhead{background:#1C1C1E;padding:0 16px 16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 4px 12px rgba(0,0,0,.4);position:relative;z-index:2;flex-shrink:0}
 .wktop{display:flex;justify-content:space-between;align-items:center;height:60px;margin:0 -16px 4px;padding:0 8px;border-bottom:1px solid #3A3A3D}
 .topbar{background:#1C1C1E;height:60px;flex-shrink:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;padding:0 8px;border-bottom:1px solid #3A3A3D;box-shadow:0 4px 12px rgba(0,0,0,.4);position:relative;z-index:2}
-.backbtn{display:flex;align-items:center;gap:2px;background:transparent;border:0;color:#FF2B4A;font-family:inherit;font-size:17px;font-weight:600;min-height:44px;padding:0 6px;cursor:pointer}
+.backbtn{display:flex;align-items:center;gap:2px;background:transparent;border:0;color:#C7C7CC;font-family:inherit;font-size:17px;font-weight:600;min-height:44px;padding:0 6px;cursor:pointer}
 .clockpill{display:flex;align-items:center;gap:7px;background:#262628;border:1px solid #4A4A4E;border-radius:999px;padding:6px 12px}
 .dot8{width:8px;height:8px;border-radius:50%}
 .exrow{all:unset;box-sizing:border-box;flex-shrink:0;cursor:pointer;display:flex;gap:12px;align-items:center;background:#1C1C1E;border:1px solid #3A3A3D;border-radius:14px;padding:12px 14px;min-height:60px}
@@ -66,7 +67,7 @@ a{color:#FF2B4A}
 .sethead{padding:0 6px;font-size:14px;font-weight:600;letter-spacing:.06em;color:#A6A6AB}.sethead span{text-align:center}
 .setrow{padding:6px;border-radius:14px}
 .tick{width:48px;height:48px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;background:#1C1C1E;color:#6B6B70;border:2px solid #4A4A4E}
-.tick.on{background:#FF2B4A;color:#F2F2F2;border-color:#FF2B4A}
+.tick.on{background:#30D158;color:#121212;border-color:#30D158}
 .morebtn{width:40px;height:44px;border:0;background:transparent;cursor:pointer;color:#A6A6AB;padding:0;display:flex;align-items:center;justify-content:center}
 .custombox{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#121212;border-radius:12px;padding:8px}
 .ringwrap{position:relative;width:132px;height:132px;display:flex;align-items:center;justify-content:center}
@@ -81,7 +82,7 @@ body:has(.nextbar.askfelt) .toast{bottom:calc(124px + env(safe-area-inset-bottom
 @keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
 @keyframes dropIn{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes pop{0%{transform:scale(.6)}55%{transform:scale(1.18)}100%{transform:scale(1)}}
-@keyframes ripple{from{box-shadow:0 0 0 0 rgba(255,43,74,.45)}to{box-shadow:0 0 0 14px rgba(255,43,74,0)}}
+@keyframes ripple{from{box-shadow:0 0 0 0 rgba(48,209,88,.45)}to{box-shadow:0 0 0 14px rgba(48,209,88,0)}}
 @keyframes rowFlash{from{background:#2E2E31}to{background:#262628}}
 @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12);color:#FF9F0A}}
 @keyframes nudge{0%,100%{transform:none}20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
@@ -102,7 +103,7 @@ body:has(.nextbar.askfelt) .toast{bottom:calc(124px + env(safe-area-inset-bottom
 .tag{font-size:14px;background:#262628;color:#30D158;padding:4px 10px;border-radius:99px;font-weight:600}
 button.card{font-family:inherit;width:100%}
 .linkrow{all:unset;cursor:pointer;flex:1;min-height:48px;display:flex;flex-direction:column;justify-content:center}
-.bwbars{display:flex;align-items:flex-end;gap:4px;height:40px}.bwbars div{flex:0 0 calc((100% - 24px) / 7);background:#4A4A4E;border-radius:4px 4px 0 0}.bwbars div:last-child{background:#FF2B4A}
+.bwbars{display:flex;align-items:flex-end;gap:4px;height:40px}.bwbars div{flex:0 0 calc((100% - 24px) / 7);background:#4A4A4E;border-radius:4px 4px 0 0}.bwbars div:last-child{background:#F2F2F2}
 .sr{position:absolute;left:-9999px}
 /* children of a scrolling column never shrink (a squashed note field got covered by Save and close) */
 .scroll>*{flex-shrink:0}
@@ -124,7 +125,7 @@ textarea.in{min-height:96px;resize:vertical}
 .bandopt { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .plancard .btn { flex-shrink: 0; }
 .plangal{display:flex;flex-direction:column;gap:6px;cursor:pointer;min-width:0}
-.planon{border-color:#FF2B4A}
+.planon{border-color:#6B6B70}
 .planpill{display:inline-flex;align-items:center;gap:6px;background:#262628;font-size:13px;font-weight:600}
 
 /* full-screen timer */
@@ -139,12 +140,15 @@ textarea.in{min-height:96px;resize:vertical}
 .timer{animation:sheetUp .24s cubic-bezier(.2,.8,.2,1)}
 .timerdrag{width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;touch-action:none;user-select:none;-webkit-user-select:none}
 .grab{width:44px;height:5px;border-radius:99px;background:#6B6B70;flex-shrink:0}
-/* minimised: one bar at the bottom, in the layout so it never covers a button; on the exercise screen it holds the next-exercise bar too */
+/* minimised: one bar at the bottom, in the layout so it never covers a button; on the exercise screen it is one row: time, stop, next */
 .timermini{order:1;flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 14px 10px;background:#262628;border-top:1px solid #4A4A4E;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;position:relative;z-index:3}
 .nextbar,.navbar{order:2}
-.timermini .nextbar{width:100%;padding:8px 0 4px;background:none;cursor:default}
-.ph:has(.timermini) .toast{bottom:calc(170px + env(safe-area-inset-bottom,0px))}
-.ph:has(.timermini .askfelt) .toast{bottom:calc(230px + env(safe-area-inset-bottom,0px))}
+.minitime{font-size:36px;line-height:1;flex-shrink:0;min-width:70px;text-align:left}
+.ministop{width:48px;min-height:48px;padding:0;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.nextbtn{justify-content:space-between}
+.timermini .nextbtn,.timermini .btn-w{flex:1 1 0!important;min-width:0;max-width:none;min-height:48px!important}
+.ph:has(.timermini) .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
+.ph:has(.timermini .askfelt) .toast{bottom:calc(130px + env(safe-area-inset-bottom,0px))}
 .ph:has(.timer) .toast{bottom:40%}
 /* history rows: some are buttons, so drop the browser's own button frame and font */
 .histrow{box-sizing:border-box;width:100%;justify-content:space-between;gap:8px;min-height:52px;padding:8px 0;border:0;border-top:1px solid #3A3A3D;background:none;color:inherit;font:inherit;text-align:left}
