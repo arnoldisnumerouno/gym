@@ -17,10 +17,10 @@ await page.waitForTimeout(700); await page.locator('.warmrow').screenshot({ path
 await page.click('[aria-label="Mark warm-up done"]'); ok(await page.locator('.warmrow.d').count() === 1, 'warm-up ticks');
 ok(await page.locator('.timermini').count() === 0, 'warm-up does not start the rest timer');
 await page.click('[aria-label="Warm-up done. Tap to undo"]'); await page.click('[aria-label="Skip warm-up"]'); ok(await page.locator('text=Warm-up skipped').count() === 1, 'warm-up can be skipped');
-await page.locator('.setrow:not(.warmrow) .tick').nth(0).click();
+await page.locator(`[aria-label="Mark set ${1} done"], [aria-label^="Set ${1} done. Tap"]`).click();
 await page.click('[aria-label="Exercise menu"]'); await page.click('.menu >> text=Reset exercise'); await page.click('.sheet button >> text=Reset exercise');
 ok(await page.locator('.setrow:not(.warmrow) .tick.on').count() === 0 && await page.locator('text=Warm-up skipped').count() === 0, 'Reset exercise clears sets and warm-up');
-await page.locator('.setrow:not(.warmrow) .tick').nth(0).click(); await page.click('.backbtn');
+await page.locator(`[aria-label="Mark set ${1} done"], [aria-label^="Set ${1} done. Tap"]`).click(); await page.click('.backbtn');
 await page.screenshot({ path: '/tmp/r1.png' }); await page.click('[aria-label="Workout menu"]'); await page.click('.menu >> text=Restart workout'); await page.click('.sheet button >> text=Restart workout'); await page.waitForTimeout(300);
 ok(await page.locator('text=Start workout').count() === 1, 'Restart: back to Start workout');
 const st = await page.evaluate(() => JSON.parse(localStorage.getItem('gym_v1')).wk);

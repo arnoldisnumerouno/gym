@@ -29,7 +29,7 @@ const wtxt = await page.locator('body').innerText();
 ok(['Seated Dumbbell Curl', 'Hammer Curl', 'Reverse Wrist Curl', "Farmer's Hold", 'Stretching'].every(t => wtxt.includes(t)), 'Day C exercises listed');
 await page.click('text=Start workout');
 await page.click('.exrow >> text=Hammer Curl'); await page.locator('[aria-label="Set 1 weight"]').fill('10'); await page.locator('[aria-label="Set 1 weight"]').blur();
-for (let k = 0; k < 2; k++) await page.locator('.setrow:not(.warmrow) .tick').nth(k).click();
+for (let k = 0; k < 2; k++) await page.locator(`[aria-label="Mark set ${k + 1} done"], [aria-label^="Set ${k + 1} done. Tap"]`).click();
 await page.screenshot({ path: 'test/dayc-hammer.png' });
 await page.click('.backbtn'); await page.click('.finishbtn'); await page.click('text=Save and close'); await page.waitForTimeout(800);
 ok(posted && posted.week === 1 && posted.day === 'C', 'posted to Week 1 Day C');

@@ -27,7 +27,7 @@ ok(await page.locator('text=logged today').count() === 1 && await page.inputValu
 await page.screenshot({ path: 'test/shot-home-bw.png', fullPage: true });
 // PR flow
 await page.click('text=Open workout'); await page.click('text=Start workout'); await page.click('text=Barbell back squat');
-await page.locator('[aria-label="Set 1 weight"]').fill('87.5'); await page.locator('[aria-label="Set 1 weight"]').blur(); await page.locator('.setrow:not(.warmrow) .tick').first().click();
+await page.locator('[aria-label="Set 1 weight"]').fill('87.5'); await page.locator('[aria-label="Set 1 weight"]').blur(); await page.locator(`[aria-label="Mark set ${1} done"], [aria-label^="Set ${1} done. Tap"]`).click();
 await page.click('.backbtn'); await page.click('.finishbtn');
 ok(await page.locator('.scroll >> text=New personal best').count() === 1, 'summary shows new PR');
 await page.click('text=Save and close'); await page.waitForTimeout(600);

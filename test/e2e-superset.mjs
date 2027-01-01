@@ -18,10 +18,10 @@ ok(await page.locator('.sscard').count() === 1, 'superset card shows on squat');
 ok(await page.locator('.sscard .ssrow').count() === 2, 'card lists squat and hollow body');
 const title = () => page.locator('.extitle').innerText();
 const rows = page.locator('.setrow:not(.warmrow)');
-await rows.nth(0).locator('.tick').click(); await page.waitForTimeout(300);
+await page.locator(`[aria-label="Mark set ${1} done"], [aria-label^="Set ${1} done. Tap"]`).click(); await page.waitForTimeout(300);
 ok(/Hollow body/i.test(await title()), 'after squat set 1: on Hollow body hold (' + await title() + ')');
 ok(await page.locator('.timermini').count() === 0, 'no rest inside the round');
-await rows.nth(0).locator('.tick').click(); await page.waitForTimeout(300);
+await page.locator(`[aria-label="Mark set ${1} done"], [aria-label^="Set ${1} done. Tap"]`).click(); await page.waitForTimeout(300);
 ok(/squat/i.test(await title()), 'after hollow set 1: back on squat');
 ok(await page.locator('.timermini').count() === 1, 'rest runs after the round');
 ok(await page.locator('.sscard').innerText().then(t => t.includes('1/')), 'card shows 1 done per exercise');
@@ -54,7 +54,7 @@ ok(await page.locator('.ssbox .sshead').count() >= 3, 'Aaron Day A list shows su
 await page.screenshot({ path: 'test/superset-aaron.png' });
 // Aaron answers "How did it feel?" for both exercises of the pair at the end
 await page.click('text=Start workout'); await page.click('.exrow >> text=Leg Press');
-const tickFirstOpen = () => page.locator('.setrow:not(.warmrow) .tick:not(.on)').first().click();
+const tickFirstOpen = () => page.locator('[aria-label^="Mark set"]').first().click();
 for (let k = 0; k < 4; k++) { await tickFirstOpen(); await page.waitForTimeout(250); if (await page.locator('.ministop').count()) await page.click('.ministop'); }
 ok(await page.locator('.askfelt').count() === 1, 'pair done: asked how it felt');
 const a1 = await page.locator('.askfelt').innerText(); await page.click('.askfelt .feltb >> text=ok');

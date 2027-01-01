@@ -20,8 +20,8 @@ const session = async (fn) => { await page.click('.navb >> text=Home'); await pa
 await session(async () => {
   await page.click('.exrow >> text=Leg Press'); await page.locator('[aria-label="Set 1 weight"]').fill('25'); await page.locator('[aria-label="Set 1 weight"]').blur();
   ok(await page.locator('.felthint').count() === 0, 'first time: no last-time hint');
-  await page.locator('.setrow:not(.warmrow) .tick').nth(0).click(); ok(await page.locator('.askfelt').count() === 0, 'not asked before the last set');
-  await page.locator('.setrow:not(.warmrow) .tick').nth(1).click(); ok(await page.locator('.askfelt').count() === 1, 'asked after the last set');
+  await page.locator(`[aria-label="Mark set ${1} done"], [aria-label^="Set ${1} done. Tap"]`).click(); ok(await page.locator('.askfelt').count() === 0, 'not asked before the last set');
+  await page.locator(`[aria-label="Mark set ${2} done"], [aria-label^="Set ${2} done. Tap"]`).click(); ok(await page.locator('.askfelt').count() === 1, 'asked after the last set');
   ok(await page.locator('.askfelt').count() === 1 && await page.locator('.nextbtn').count() === 1, 'asked on the screen, Next stays available');
   await page.waitForTimeout(700); await page.screenshot({ path: 'test/felt-ask.png' });
   await page.click('.askfelt .feltb >> text=easy'); ok(await page.locator('.askfelt').count() === 0 && await page.locator('.feltsaved .feltlocked >> text=easy').count() === 1 && await page.locator('.feltsaved .chip').count() === 0, 'easy picked: bar back to Next, answer marked and not tappable');
@@ -47,7 +47,7 @@ await session(async () => {
   await page.waitForTimeout(900); await page.locator('.felthint').screenshot({ path: 'test/felt-hint.png' });
   await page.locator('[aria-label="Set 1 weight"]').fill('30'); await page.locator('[aria-label="Set 1 weight"]').blur();
   ok(await page.locator('.felthint').count() === 0, 'no hint at a different weight (30 kg)');
-  for (let k = 0; k < 2; k++) await page.locator('.setrow:not(.warmrow) .tick').nth(k).click();
+  for (let k = 0; k < 2; k++) await page.locator(`[aria-label="Mark set ${k + 1} done"], [aria-label^="Set ${k + 1} done. Tap"]`).click();
   ok(await page.locator('.askfelt').count() === 1, 'asked again after the last set');
   ok(await page.locator('.nextbtn').count() === 1 && await page.locator('.feltsaved').count() === 0, 'no answer needed: Next is there');
 });
@@ -56,7 +56,7 @@ await page.click('text=Back to workout'); await page.click('.backbtn');
 await page.click('.navb >> text=Profile'); await page.click('[aria-label="Ask after each exercise Off"]');
 await page.screenshot({ path: 'test/felt-profile.png' });
 await page.click('.navb >> text=Home'); await page.click('text=Resume workout'); await page.click('.exrow >> text=Leg Press');
-for (let k = 0; k < 2; k++) await page.locator('.setrow:not(.warmrow) .tick').nth(k).click();
+for (let k = 0; k < 2; k++) await page.locator(`[aria-label="Mark set ${k + 1} done"], [aria-label^="Set ${k + 1} done. Tap"]`).click();
 ok(await page.locator('.askfelt').count() === 0, 'toggle Off: not asked after the last set');
 await page.reload(); await page.waitForSelector('.setrow:not(.warmrow)'); ok(await page.locator('.askfelt').count() === 0, 'Off survives reload');
 // Arnold default off

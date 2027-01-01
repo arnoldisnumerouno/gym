@@ -32,7 +32,7 @@ ok(await page.locator('.exrow >> text=Romanian Deadlift').count() === 1, 'Day B 
 ok(await page.locator('.exrow >> text=Bulgarian Split Squat').count() === 1 && /left/.test(await page.locator('.exrow', { hasText: 'Bulgarian Split Squat' }).innerText()) && /right/.test(await page.locator('.exrow', { hasText: 'Bulgarian Split Squat' }).innerText()), 'Bulgarian is one row, left and right');
 await page.click('.exrow >> text=Romanian Deadlift');
 await page.locator('[aria-label="Set 1 weight"]').fill('8'); await page.locator('[aria-label="Set 1 weight"]').blur();
-for (let k = 0; k < 3; k++) await page.locator('.setrow:not(.warmrow) .tick').nth(k).click();
+for (let k = 0; k < 3; k++) await page.locator(`[aria-label="Mark set ${k + 1} done"], [aria-label^="Set ${k + 1} done. Tap"]`).click();
 await page.screenshot({ path: 'test/jelena-rdl.png' });
 await page.click('.backbtn'); await page.click('.finishbtn');
 await page.click('text=Save and close'); await page.waitForTimeout(800);

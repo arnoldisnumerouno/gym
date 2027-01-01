@@ -603,25 +603,22 @@ function App({ pid, onSwitch }) {
     const warmInR = big => <input aria-label="Warm-up reps" className={'field' + (big ? ' big' : '')} inputMode="numeric" enterKeyHint="done" onKeyDown={blurOnEnter} value={e.warm.reps} onChange={ev => setWarm('reps', ev.target.value.replace(/[^0-9]/g, '').slice(0, 3))} />;
     const warmRow = () => { const W = e.warm;
       if (warmCur) return <div className="cur setrow warmrow">
-        <div className="curhead"><div><b className="ye">Warm-up</b><div className="muted cursub">About half of the first set. It does not count.</div></div><button className="btn smallbtn" aria-label="Skip warm-up" onClick={skipWarm}>Skip</button></div>
-        <div className="curgrid"><div><div className="flabel">Weight, kg</div>{warmInW(true)}{pm('Warm-up weight', () => setWarm('w', fmt(Math.max(0, (num(ww) || 0) - 2.5))), () => setWarm('w', fmt((num(ww) || 0) + 2.5)))}</div><div><div className="flabel">Reps</div>{warmInR(true)}{pm('Warm-up reps', () => setWarm('reps', String(Math.max(0, (num(W.reps) || 0) - 1))), () => setWarm('reps', String((num(W.reps) || 0) + 1)))}</div></div>
-        <button className={'btn main tick donebtn' + (resting ? '' : ' btn-p')} aria-label="Mark warm-up done" onClick={tickWarm}>Done</button></div>;
+        <div className="curhead"><div><b className="ye">Warm-up</b><div className="muted cursub">Does not count as a set</div></div><button className="btn smallbtn" aria-label="Skip warm-up" onClick={skipWarm}>Skip</button>{resting && tickBtn(false, 'Mark warm-up done', tickWarm)}</div>
+        <div className="curgrid"><div><div className="flabel">Weight, kg</div>{warmInW(true)}{pm('Warm-up weight', () => setWarm('w', fmt(Math.max(0, (num(ww) || 0) - 2.5))), () => setWarm('w', fmt((num(ww) || 0) + 2.5)))}</div><div><div className="flabel">Reps</div>{warmInR(true)}{pm('Warm-up reps', () => setWarm('reps', String(Math.max(0, (num(W.reps) || 0) - 1))), () => setWarm('reps', String((num(W.reps) || 0) + 1)))}</div></div></div>;
       if (W.skipped) return <div className="r setrow warmrow skippedrow"><span className="num rno">W</span><span className="muted grow">Warm-up skipped</span><button className="btn smallbtn" aria-label="Undo skip warm-up" onClick={skipWarm}>Undo</button></div>;
       return <div className={'r setrow warmrow' + (W.done ? ' d' : '')}><span className="num rno">W</span>{warmInW()}<small>kg</small>{warmInR()}<small className="grow">reps</small>{tickBtn(W.done, W.done ? 'Warm-up done. Tap to undo' : 'Mark warm-up done', tickWarm)}</div>; };
     const noBtn = k => <button className="num rno rnobtn" aria-label={'More actions for set ' + (k + 1)} onClick={() => setUi(u => ({ ...u, sheet: 'setmore', setMore: k }))}>{k + 1}</button>;
     const timed = timedNext(w, ci), setRow = k => { const r = e.rows[k];
       if (r.skipped) return <div key={k} className="r setrow skippedrow">{noBtn(k)}<span className="muted grow">Set {k + 1} skipped</span>{!e.skipped && <button className="btn smallbtn" aria-label={'Undo skip of set ' + (k + 1)} onClick={() => setEx(ci, x => { x.rows[k].skipped = false; delete x.rows[k].exSkip; return x; })}>Undo</button>}</div>;
       const label = r.done ? 'Set ' + (k + 1) + ' done. Tap to undo' : 'Mark set ' + (k + 1) + ' done', rec = r.done && e.prBest > 0 && num(r.w) === e.prBest;
-      if (k === openK && !warmCur) { const tm = timed && timed.k === k && !s.work;
+      if (k === openK && !warmCur) { 
         return <div key={k} className="cur setrow">
           <div className="curhead"><div><b className="ye">{isCheck ? 'To do' : 'Set ' + (k + 1) + ' of ' + e.rows.length}</b><div className="muted cursub">{isCheck ? e.plan[0] : setHint(k)}</div></div>
             <button className="sqbtn" aria-label={'More actions for set ' + (k + 1)} onClick={() => setUi(u => ({ ...u, sheet: 'setmore', setMore: k }))}><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg></button>
             {resting && tickBtn(false, label, () => toggle(k))}</div>
           {!isCheck && <div className={'curgrid' + (isKg ? '' : ' one')}>
             {isKg && <div><div className="flabel">{P.bands ? 'Band' : 'Weight, kg'}</div>{P.bands ? bandIn(k, true) : <>{wIn(k, true)}{pm('Weight', () => stepW(k, -2.5), () => stepW(k, 2.5))}</>}</div>}
-            <div><div className="flabel">{labR}</div>{repIn(k, true)}{!(isKg && P.bands) && pm(labR, () => stepR(k, e.kind === 'sec' ? -5 : -1), () => stepR(k, e.kind === 'sec' ? 5 : 1))}</div></div>}
-          {tm && <button className={'btn main starttimer' + (resting ? '' : ' btn-p')} onClick={() => beginSet(timed, LEAD)}>Start {fmtRest(timed.sec)} timer</button>}
-          {!resting && <button className={'btn main tick donebtn' + (tm ? '' : ' btn-p')} aria-label={label} onClick={() => toggle(k)}>Done</button>}</div>; }
+            <div><div className="flabel">{labR}</div>{repIn(k, true)}{!(isKg && P.bands) && pm(labR, () => stepR(k, e.kind === 'sec' ? -5 : -1), () => stepR(k, e.kind === 'sec' ? 5 : 1))}</div></div>}</div>; }
       return <div key={k} className={'r setrow' + (r.done ? ' d' : '')}>{noBtn(k)}
         {isCheck ? <span className="grow" style={{ fontWeight: 600 }}>{e.plan[0]}</span> : <>{isKg && (P.bands ? bandIn(k) : <>{wIn(k)}<small>kg</small></>)}{repIn(k)}{rec ? <span className="grow"><span className="ytag">Record</span></span> : <small className="grow">{unitR}</small>}</>}
         {tickBtn(r.done, label, () => toggle(k))}</div>; };
@@ -658,6 +655,10 @@ function App({ pid, onSwitch }) {
         {askNow && <div className="askfelt"><div className="h2">How did it feel?</div>{(g || sibs) && <div className="muted">{en(feltB)}</div>}<div className="tribtn">{['easy', 'ok', 'hard'].map(f => <button key={f} className="btn feltb" onClick={() => pickFelt(feltB, f)}>{f}</button>)}</div></div>}
         {!askNow && feltDone && feltCur && <div className="feltsaved"><div className="h2">How did it feel?</div>{feltBox(feltName, feltCur)}</div>}
       </div>
+      {!fin && !resting && !s.work && (warmCur || openK >= 0) && (() => { const r = e.rows[openK], tm = !warmCur && timed;
+        const what = warmCur ? ['Warm-up', (ww ? ww + ' kg × ' : '') + e.warm.reps] : [isCheck ? 'To do' : 'Set ' + (openK + 1) + ' of ' + e.rows.length, isCheck ? e.plan[0] : isKg ? (r.w === '' ? r.reps + ' reps' : kgT(r.w) + ' × ' + r.reps) : r.reps + ' ' + unitR];
+        const done = <button className={'btn main tick donebtn' + (tm ? '' : ' btn-p')} aria-label={warmCur ? 'Mark warm-up done' : 'Mark set ' + (openK + 1) + ' done'} onClick={() => (warmCur ? tickWarm() : toggle(openK))}>Done</button>;
+        return <div className="botbar donebar">{tm ? <>{done}<button className="btn btn-p main starttimer" onClick={() => beginSet(timed, LEAD)}>Start {fmtRest(timed.sec)}</button></> : <><div className="grow" style={{ minWidth: 0 }}><div className="muted" style={{ fontSize: 15 }}>{what[0]}</div><div className="nextname">{what[1]}</div></div>{done}</>}</div>; })()}
       {fin && !resting && !s.work && <div className="botbar nextbar"><div className="grow" style={{ minWidth: 0 }}><div className="muted" style={{ fontSize: 15 }}>{nIdx == null ? 'All exercises are done' : 'Up next'}</div>{nIdx != null && <div className="nextname">{nextFull}</div>}</div><button className="btn btn-p main nextbtn" onClick={merged.on}>{nIdx == null ? 'Finish workout' : 'Next'}</button></div>}
       {ui.sheet === 'exmenu' && <div className="sheetbg" onClick={closeSheet}><div className="sheet" onClick={ev => ev.stopPropagation()}>
         <div className="sheethead"><div className="sheettitle">{en(e.swap || sd.base)}</div><button className="sqbtn" aria-label="Close" onClick={closeSheet}><Ic d="M6 6l12 12M18 6L6 18" /></button></div>

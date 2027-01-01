@@ -11,7 +11,7 @@ await page.click('text=Open workout'); await page.click('text=Start workout');
 await page.click('.exrow >> text=Barbell back squat');
 const rows = page.locator('.setrow:not(.warmrow)'); const n = await rows.count();
 ok(n >= 3, 'squat has ' + n + ' sets');
-await rows.nth(0).locator('.tick').click(); await rows.nth(1).locator('.tick').click();
+await page.locator(`[aria-label="Mark set ${1} done"], [aria-label^="Set ${1} done. Tap"]`).click(); await page.locator(`[aria-label="Mark set ${2} done"], [aria-label^="Set ${2} done. Tap"]`).click();
 await page.click('[aria-label="More actions for set ' + n + '"]'); await page.click('.sheet button >> text=Skip this set');
 ok(/last set/.test(await page.locator('.cur .cursub').innerText()) === (n === 4), 'after skip: set 3 is the last set'); ok(await page.locator('.skippedrow', { hasText: 'Set ' + n + ' skipped' }).count() === 1, 'row says skipped');
 const live = n - 1, left = live - 2;
@@ -42,12 +42,12 @@ await page.click('.exrow >> text=Barbell back squat'); await page.click('[aria-l
 await page.evaluate(() => { const st = JSON.parse(localStorage.getItem('gym_v1')); const x = st.wk.ex[st.cur]; x.prev = { w: 5, reps: [8], best: 5 }; localStorage.setItem('gym_v1', JSON.stringify(st)); });
 await page.reload(); await page.waitForSelector('.setrow');
 const r2 = page.locator('.setrow:not(.warmrow)');
-await r2.nth(0).locator('.tick').click(); await page.waitForTimeout(100);
+await page.locator(`[aria-label="Mark set ${1} done"], [aria-label^="Set ${1} done. Tap"]`).click(); await page.waitForTimeout(100);
 const prs = () => page.evaluate(() => (JSON.parse(localStorage.getItem('gym_v1')).wk.newPrs || []).length);
 ok(await prs() === 1, 'tick above best: 1 new PR');
-await r2.nth(0).locator('.tick').click(); await page.waitForTimeout(100);
+await page.locator(`[aria-label="Mark set ${1} done"], [aria-label^="Set ${1} done. Tap"]`).click(); await page.waitForTimeout(100);
 ok(await prs() === 0, 'untick: PR removed');
-await r2.nth(0).locator('.tick').click(); await page.click('[aria-label="More actions for set 1"]'); await page.click('.sheet button >> text=Skip this set'); await page.waitForTimeout(100);
+await page.locator(`[aria-label="Mark set ${1} done"], [aria-label^="Set ${1} done. Tap"]`).click(); await page.click('[aria-label="More actions for set 1"]'); await page.click('.sheet button >> text=Skip this set'); await page.waitForTimeout(100);
 ok(await prs() === 0, 'skip the PR set: PR removed');
 await page.click('[aria-label="Undo skip of set 1"]');
 // warm-up weight stays once ticked
@@ -58,7 +58,7 @@ ok(await page.locator('[aria-label="Warm-up weight"]').inputValue() === wv0, 'wa
 await page.click('[aria-label="Warm-up done. Tap to undo"]');
 ok(await page.locator('[aria-label="Warm-up weight"]').inputValue() !== wv0, 'warm-up follows again after undo');
 // unticking a set stops the rest timer
-await r2.nth(1).locator('.tick').click(); ok(await page.locator('.timermini').count() === 1, 'tick starts rest');
-await r2.nth(1).locator('.tick').click(); ok(await page.locator('.timermini').count() === 0, 'untick stops rest');
+await page.locator(`[aria-label="Mark set ${2} done"], [aria-label^="Set ${2} done. Tap"]`).click(); ok(await page.locator('.timermini').count() === 1, 'tick starts rest');
+await page.locator(`[aria-label="Mark set ${2} done"], [aria-label^="Set ${2} done. Tap"]`).click(); ok(await page.locator('.timermini').count() === 0, 'untick stops rest');
 ok(errs.length === 0, 'no page errors ' + errs.join('; '));
 await browser.close(); process.exit(fails ? 1 : 0);

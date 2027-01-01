@@ -22,7 +22,7 @@ const head = async () => (await page.locator('.hero .disp').first().innerText())
 await page.click('.navb >> text=Plans'); await page.click('.planon'); await page.click('text=Active program'); await page.click('text=Open Day D >> nth=0');
 await page.waitForTimeout(300); if (await page.locator('text=Start workout').count()) await page.click('text=Start workout');
 await page.click('.exrow >> text=Glute Bridge');
-for (let k = 0; k < 2; k++) await page.locator('.setrow:not(.warmrow) .tick').nth(k).click();
+for (let k = 0; k < 2; k++) await page.locator(`[aria-label="Mark set ${k + 1} done"], [aria-label^="Set ${k + 1} done. Tap"]`).click();
 await page.click('.backbtn'); await page.click('.finishbtn'); await page.click('text=Save and close'); await page.waitForTimeout(800);
 ok(posts.length === 1 && posts[0].day === 'D', 'Day D saved and sent');
 await page.click('.navb >> text=Home'); await page.waitForSelector('text=Hi, Jelena');

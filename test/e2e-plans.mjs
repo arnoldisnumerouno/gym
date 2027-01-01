@@ -22,7 +22,7 @@ await page.click('button.btn-p >> text=Load program'); await page.waitForSelecto
 await tab('Plans'); await page.click('text=Look for new plans'); await page.waitForSelector('text=Update it first'); ok(true, 'old script: clear message');
 oldScript = false;
 await tab('Home'); await page.click('text=Open workout'); await page.click('text=Start workout'); await page.click('.exrow >> text=Leg Press');
-await page.locator('[aria-label="Set 1 weight"]').fill('40'); await page.locator('[aria-label="Set 1 weight"]').blur(); await page.locator('.setrow:not(.warmrow) .tick').nth(0).click(); await page.waitForTimeout(300);
+await page.locator('[aria-label="Set 1 weight"]').fill('40'); await page.locator('[aria-label="Set 1 weight"]').blur(); await page.locator(`[aria-label="Mark set ${1} done"], [aria-label^="Set ${1} done. Tap"]`).click(); await page.waitForTimeout(300);
 const exBefore = JSON.stringify((await st()).wk.ex);
 await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_aaron_v1')); s.view = 'plans'; localStorage.setItem('gym_aaron_v1', JSON.stringify(s)); }); await page.reload();
 await page.click('text=Look for new plans'); await page.waitForSelector('.plangal >> text=Bands'); await page.waitForTimeout(400); await page.screenshot({ path: OUT + '/plans-new.png' });
@@ -36,7 +36,7 @@ await page.locator('.bandbtn').first().click(); await page.waitForSelector('text
 await page.click('.bandopt >> text=/^Green$/'); await page.waitForTimeout(300);
 ok((await page.locator('.bandbtn').allInnerTexts()).every(t => /Green/.test(t)), 'the band fills the next sets too');
 ok(await page.locator('text=+5 kg set').count() === 0 && await page.locator('.warmrow').count() === 0, 'no +5 kg and no 50% warm-up on bands');
-for (let k = 0; k < 2; k++) await page.locator('.setrow .tick').nth(k).click(); await page.waitForTimeout(3200); await page.screenshot({ path: OUT + '/band-set.png' });
+for (let k = 0; k < 2; k++) await page.locator(`[aria-label="Mark set ${k + 1} done"]`).click(); await page.waitForTimeout(3200); await page.screenshot({ path: OUT + '/band-set.png' });
 const box = await page.locator('.bandbtn').first().boundingBox(); ok(box.height >= 44 && box.width >= 60, 'band button big enough to tap ' + Math.round(box.width) + 'x' + Math.round(box.height));
 await page.click('.backbtn'); await page.click('.finishbtn'); await page.click('text=Save and close'); await page.waitForTimeout(800);
 ok(m.posts[0]?.tab === 'Bands' && m.sheets.Bands.data.find(r => r[0] === 'Band Chest Press')[7] === 'Green', 'workout written to tab Bands as Green');

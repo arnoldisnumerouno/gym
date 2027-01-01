@@ -14,7 +14,7 @@ ok(/today · tjedan 2/i.test(t) && /DAN 1/i.test(t) && !/plan finished/i.test(t)
 await page.click('text=Open workout'); await page.click('text=Start workout'); await page.screenshot({ path: '/tmp/w2-list.png' });
 await page.click('.exrow >> text=Knee push-up'); t = await page.locator('.sscard').innerText();
 ok(/Rest after each: 1 min, 1 min, 1 min/.test(t) && await page.locator('.sscard .ssrow').count() === 3, 'EMOM group of 3 with rest minutes'); await page.waitForTimeout(400); await page.screenshot({ path: '/tmp/w2-emom.png', fullPage: true });
-await page.locator('.setrow:not(.warmrow) .tick').first().click(); await page.waitForTimeout(300);
+await page.locator(`[aria-label="Mark set ${1} done"], [aria-label^="Set ${1} done. Tap"]`).click(); await page.waitForTimeout(300);
 const st = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_v1')); return { n: s.wk.ex[s.cur].name, d: s.rest?.dur, t: s.wk.ex.filter(x => x.rows.some(r => r.done)).length }; });
 ok(st.n === 'Upright row (sipka)' && st.d === 60000, 'tick push-up: rest 1 min, then upright row ' + JSON.stringify(st));
 await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_v1')); s.wk.ex.forEach(x => { x.rows.forEach(r => { r.done = true; r.reps = r.reps || '20'; }); if (x.warm) x.warm.skipped = true; }); s.view = 'workout'; localStorage.setItem('gym_v1', JSON.stringify(s)); });

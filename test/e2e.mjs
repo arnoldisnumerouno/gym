@@ -18,7 +18,7 @@ await page.click('text=Open workout'); await page.click('text=Start workout');
 await page.screenshot({ path: 'test/shot-workout.png' });
 await page.click('text=Barbell back squat');
 await page.locator('[aria-label="Set 1 weight"]').fill('87.5'); await page.locator('[aria-label="Set 1 weight"]').blur();
-await page.locator('.setrow:not(.warmrow) .tick').first().click();
+await page.locator(`[aria-label="Mark set ${1} done"], [aria-label^="Set ${1} done. Tap"]`).click();
 await page.screenshot({ path: 'test/shot-exercise.png' }); await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 700)); await page.screenshot({ path: 'test/shot-exercise2.png' });
 const before = await page.locator('[aria-label="Set 2 weight"]').inputValue();
 // simulate phone lock: reload

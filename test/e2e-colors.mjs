@@ -8,7 +8,7 @@ const look = async n => { await p.waitForTimeout(500); if (process.env.SHOTS) aw
 await p.goto('http://localhost:4173/gym/'); await p.waitForSelector('text=Open workout'); await look('home');
 for (const t of ['Plans', 'Exercises', 'Market', 'Profile']) { await p.click('.navb >> text=' + t); await look(t); }
 await p.click('.navb >> text=Home'); await p.click('text=Open workout'); await p.click('text=Start workout'); await look('workout');
-await p.click('.exrow >> text=Barbell back squat'); await p.locator('.setrow:not(.warmrow) .tick').nth(0).click(); await look('exercise with timer');
+await p.click('.exrow >> text=Barbell back squat'); await p.locator(`[aria-label="Mark set ${1} done"], [aria-label^="Set ${1} done. Tap"]`).click(); await look('exercise with timer');
 ok(await p.locator('.r .tick.on i').first().evaluate(e => getComputedStyle(e).backgroundColor) === 'rgb(48, 209, 88)', 'done set is green');
 await p.click('.ministop'); await look('exercise'); await p.click('[aria-label="More actions for set 2"]'); await look('set menu');
 await b.close(); process.exitCode = fails ? 1 : 0;

@@ -44,7 +44,7 @@ ok([...l1].sort().join() === [...first].sort().join(), 'same exercises as before
 await page.reload(); await page.waitForSelector('text=Your order.'); ok((await list()).join() === l1.join(), 'order survives a reload');
 // mid-workout: ticked set stays with its exercise, Next follows the order
 await page.locator('.exrow').nth(0).click(); const t0 = await title(); ok(await page.locator('.abtitle').innerText() === '1 of ' + l1.length, 'first in own order is 1 of ' + l1.length);
-await page.locator('.setrow:not(.warmrow) .tick').first().click(); await page.waitForTimeout(200);
+await page.locator(`[aria-label="Mark set ${1} done"], [aria-label^="Set ${1} done. Tap"]`).click(); await page.waitForTimeout(200);
 await page.click('.backbtn'); await page.click('button >> text=Reorder'); await page.locator('.reorow').nth(0).locator('.reobtn').nth(1).click(); await page.click('text=Save order');
 const s1 = await st('gym_v1'), tk = s1.wk.ex.filter(x => x.rows.some(r => r.done)); ok(tk.length === 1 && (await page.locator('.seg').getAttribute('aria-label')).includes('of ' + l1.length), 'moving mid-workout keeps the ticked set (' + t0 + ')');
 ok(s1.wk.ex.map(x => x.name).join() === prog0, 'workout data keeps the program order');
@@ -61,7 +61,7 @@ ok(/Hip Thrust.*Face Pull/.test(j0[k]), 'superset is one row: ' + j0[k]);
 await page.screenshot({ path: 'test/order-jelena.png' });
 await page.locator('.reorow').nth(k).locator('.reobtn').nth(1).click(); const j1 = await reo(); ok(j1[k + 1] === j0[k], 'superset moves whole');
 await page.click('text=Save order'); const jl = await list(), fp = jl.indexOf('Face Pull'); ok(/Hip Thrust/.test(jl[fp - 1]), 'pair still together in the list');
-await page.locator('.exrow >> text=Dead Bug').first().click(); await page.locator('.setrow:not(.warmrow) .tick').first().click(); await page.click('.backbtn');
+await page.locator('.exrow >> text=Dead Bug').first().click(); await page.locator(`[aria-label="Mark set ${1} done"], [aria-label^="Set ${1} done. Tap"]`).click(); await page.click('.backbtn');
 await page.click('.finishbtn'); await page.screenshot({ path: 'test/order-list.png' });
 await page.locator('button >> text=/^Save/').first().click(); await page.waitForTimeout(800);
 const dr = posted?.rows?.find(r => JSON.stringify(r).includes('Dead Bug')); ok(!!dr, 'Sheet gets Dead Bug by name after a reorder: ' + JSON.stringify(dr)?.slice(0, 140));

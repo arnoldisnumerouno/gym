@@ -239,3 +239,14 @@ html,body,#root,.ph{background:#0F0F10}
 .rno{width:44px}.sheet .chip,.feltline .chip,.feltsaved .chip{min-height:48px}.sheet .in{min-height:48px}.vbox .media .muted{max-width:200px;text-align:center}
 /* superset: exercises one under another, full width */
 .sscard .tabs2{grid-template-columns:1fr;gap:6px}.sscard .ssrow{font-size:17px;padding:6px 12px;gap:10px}
+
+/* breathing room: big gaps between groups, small inside them; fewer boxes; the main button always sits at the bottom */
+.exscr{gap:10px;padding-bottom:32px}.exscr>.sscard,.exscr>.exhead{margin-top:10px}.exscr>.chips{margin-top:4px}.exscr>.facts{margin-top:18px}.exscr>.sets{margin-top:0}.exscr>.addrow{margin-top:14px}.exscr>.askfelt,.exscr>.feltsaved{margin-top:24px}
+.sscard.ssbox{padding:14px 8px 8px}.sscard .sshead{padding:0 6px}.sscard .tabs2{gap:0;margin-top:8px}.sscard .ssrow{background:none;min-height:46px;border-radius:10px;color:#C7C7CC}.sscard .ssrow.sson{background:#2C2C31;box-shadow:none;color:#FFF}.sscard .sson small:first-child{color:#FFD600;font-weight:700}
+.rnobtn{background:none;color:#C7C7CC}.r{min-height:54px}.r.d .field{border-color:transparent}.r.d .field:focus{border-color:#FFF}
+.cur{margin:14px -4px;padding:16px}.curgrid .pm{margin-top:10px}
+.donebar .donebtn.btn,.donebar .starttimer{flex:1 1 0;width:auto}.donebar .grow+.donebtn.btn{flex:0 0 150px;height:58px}.donebar .tick.donebtn.btn{min-height:58px}.donebar .donebtn:not(.btn-p){background:#36363C;color:#FFF}.donebar .donebtn.btn-p{background:#FF2B4A;color:#0F0F10}
+.wklist .sechead{padding:28px 0 8px}.wklist .wktime+.sechead,.wktime{margin-bottom:0}.wktime{margin-top:8px}.li{min-height:76px}.wklist .ssbox{margin-top:20px;padding-top:16px}
+.home{gap:14px}.home .calcard,.home .bwbox{margin-top:22px}.home .stats{margin-top:22px}
+.sumscr{gap:30px}
+.exscr>.facts{margin-top:4px}.exscr>.chips{margin-top:0}
