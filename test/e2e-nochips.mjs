@@ -14,7 +14,7 @@ ok(await noChips(), 'no week/day buttons before start');
 await page.click('text=Start workout');
 ok(await noChips(), 'no week/day buttons after start');
 ok(await page.locator('text=/in progress|not done/').count() === 0, 'no day status labels');
-ok(/Snaga/.test(await page.locator('.wktime').innerText()), 'header shows week name');
+ok(/Snaga/.test(await page.locator('.wkstat').innerText()), 'header shows week name');
 await page.screenshot({ path: 'test/nochips-workout.png' });
 await page.click('.backbtn');
 await page.click('.navb >> text=Plans'); await page.click('.planon'); await page.locator('.card', { hasText: 'Snaga' }).first().click();

@@ -486,8 +486,9 @@ function App({ pid, onSwitch }) {
         {w.startedAt && !allDone && <button className="btn finishbtn" onClick={finish}>Finish</button>}<button className="ibtn" aria-label="Workout menu" onClick={() => setUi(u => ({ ...u, sheet: 'wkmenu' }))}><More /></button></div>
       <Seg at={w.startedAt ? contU : null} />
       <div className="scroll wklist">
-        <div className="wktime"><div><div className="num bigtime">{mmss(elapsed)}</div><div className="muted" style={{ fontSize: 15 }}>{P.weekName(w.wn)} · {WEEK_NAMES[w.wn - 1]} · {units.filter(unitFin).length} of {units.length} done</div></div>
+        <div className="wktime"><div className="num bigtime">{mmss(elapsed)}</div>
           <button className="btn reobtnmain" onClick={() => setUi(u => ({ ...u, reorder: true }))}><Ic d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4" />Reorder</button></div>
+        <div className="muted wkstat" style={{ fontSize: 15 }}>{P.weekName(w.wn)} · {WEEK_NAMES[w.wn - 1]} · {units.filter(unitFin).length} of {units.length} done</div>
         {P.weekNote(w.wn) && <div className="muted wknotetxt">{P.weekNote(w.wn)}</div>}
         {order && <div className="muted" style={{ fontSize: 15 }}>Your order.</div>}
         {blocks.map((b, i) => <div key={b.ix.join('_')}>

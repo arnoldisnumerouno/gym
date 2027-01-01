@@ -250,3 +250,5 @@ html,body,#root,.ph{background:#0F0F10}
 .home{gap:14px}.home .calcard,.home .bwbox{margin-top:22px}.home .stats{margin-top:22px}
 .sumscr{gap:30px}
 .exscr>.facts{margin-top:4px}.exscr>.chips{margin-top:0}
+.wklist .reobtnmain{justify-content:center;line-height:1;padding:0 16px}.wklist>.wkstat{margin-top:4px}
+.wklist .bigtime{position:relative;top:3px}
