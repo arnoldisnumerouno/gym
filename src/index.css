@@ -237,3 +237,5 @@ html,body,#root,.ph{background:#0F0F10}
 .toast{background:#2C2C31}.ph:has(.timermini) .toast{bottom:calc(112px + env(safe-area-inset-bottom,0px))}.ph:has(.botbar) .toast{bottom:calc(104px + env(safe-area-inset-bottom,0px))}
 .abar+.scroll:has(.reolist){padding:0 20px 24px}.cald.today.out{opacity:1}
 .rno{width:44px}.sheet .chip,.feltline .chip,.feltsaved .chip{min-height:48px}.sheet .in{min-height:48px}.vbox .media .muted{max-width:200px;text-align:center}
+/* superset: exercises one under another, full width */
+.sscard .tabs2{grid-template-columns:1fr;gap:6px}.sscard .ssrow{font-size:17px;padding:6px 12px;gap:10px}
