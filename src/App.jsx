@@ -933,7 +933,7 @@ function App({ pid, onSwitch }) {
       <div className="scroll">
         <div className="disp" style={{ fontSize: 34, paddingTop: 4 }}>Exercises</div>
         <input className="in" placeholder={'Search ' + LIB.length + ' exercises'} value={s.libQ || ''} onChange={ev => set({ libQ: ev.target.value })} />
-        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>{['All', ...P.dayTags].map(x => <button key={x} className={'chip' + (f === x ? ' chip-on' : '')} onClick={() => set({ libF: x })}>{x}</button>)}</div>
+        <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>{['All', ...P.dayTags].map(x => <button key={x} className={'chip' + (f === x ? ' chip-on' : '')} onClick={() => set({ libF: x })}>{x}</button>)}</div>
         {items.map(l => (
           <button key={l.name} className="exrow" style={{ padding: '12px 12px', minHeight: 56 }} onClick={() => go('exDetail', { det: l.name })}>
             <div style={{ width: 44, height: 44, borderRadius: 10, background: '#262628', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A6A6AB" strokeWidth="2" aria-hidden="true"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12" /></svg></div>
