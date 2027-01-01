@@ -257,3 +257,4 @@ html,body,#root,.ph{background:#0F0F10}
 .abar{padding:4px 24px 4px 12px}.abar:has(.ibtn:last-child){padding-right:12px}.abtitle.first{padding-left:12px}.fullpage .sqbtn{margin-right:0}.timermini{padding:12px 24px}
 .hero{gap:0}.hero .herosub{margin-top:4px}.hero .main{margin-top:24px}.hero .pairbtn{margin-top:12px}.home{gap:12px}.home .calcard,.home .bwbox,.home .stats{margin-top:12px}
 .exscr>.facts{margin-top:0}.sumscr .stats{margin-top:0}.sumscr .huge{margin-top:-12px}.col8>.h2{margin-bottom:0}.reorow{gap:4px;padding-right:8px}.reohandle{width:44px}.reobtn+.reobtn{margin-left:4px}.reoname{overflow-wrap:break-word;line-height:1.25}
+.scroll{padding-left:24px;padding-right:24px}
