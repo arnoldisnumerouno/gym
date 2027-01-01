@@ -297,7 +297,7 @@ function App({ pid, onSwitch }) {
   // Answered = locked and marked; only Change opens the choices again.
   const feltBox = (nm, cur) => cur && ui.feltEdit !== nm
     ? <div className="row between feltlocked" style={{ minHeight: 44 }}><span style={{ fontWeight: 700, fontSize: 17, color: FELT_COLOR[cur] }}>✓ {cur}</span><button className="btn btn-g" aria-label={'Change how ' + en(nm) + ' felt'} onClick={() => setUi(u => ({ ...u, feltEdit: nm }))}>Change</button></div>
-    : <div className="row" style={{ gap: 6 }}>{['easy', 'ok', 'hard'].map(f => <button key={f} className="chip grow" aria-pressed={cur === f} style={cur === f ? { borderColor: FELT_COLOR[f], background: FELT_COLOR[f], color: '#121212', fontWeight: 700 } : {}} onClick={() => pickFelt(nm, f)}>{cur === f ? '✓ ' : ''}{f}</button>)}</div>;
+    : <div className="row" style={{ gap: 8 }}>{['easy', 'ok', 'hard'].map(f => <button key={f} className="chip grow" aria-pressed={cur === f} style={cur === f ? { borderColor: FELT_COLOR[f], background: FELT_COLOR[f], color: '#121212', fontWeight: 700 } : {}} onClick={() => pickFelt(nm, f)}>{cur === f ? '✓ ' : ''}{f}</button>)}</div>;
   // Exercise to ask "How did it feel?" about, or null. In a superset the partner finished earlier without being asked
   // (the app moved on), so it is asked when the whole group is done.
   const feltAsk = ci => {
@@ -676,7 +676,7 @@ function App({ pid, onSwitch }) {
       </div></div>}
       {ui.sheet === 'effort' && <div className="sheetbg" onClick={closeSheet}><div className="sheet" onClick={ev => ev.stopPropagation()}>
         <div className="sheettitle">Effort on your hardest set</div>
-        <div className="row" style={{ gap: 6 }}>{['RPE', 'RIR'].map(m => <button key={m} className={'chip' + (ui.effMode === m ? ' chip-on' : '')} onClick={() => setUi(u => ({ ...u, effMode: m }))}>{m}</button>)}</div>
+        <div className="row" style={{ gap: 8 }}>{['RPE', 'RIR'].map(m => <button key={m} className={'chip' + (ui.effMode === m ? ' chip-on' : '')} onClick={() => setUi(u => ({ ...u, effMode: m }))}>{m}</button>)}</div>
         <div className="grid5">{[6, 7, 8, 9, 10].map(v => <button key={v} className={'chip' + (e.effort === v ? ' chip-on' : '')} aria-pressed={e.effort === v} style={{ padding: 0, fontSize: 17 }} onClick={() => setEx(ci, x => { x.effort = v; return x; })}>{ui.effMode === 'RPE' ? v : v === 6 ? '4+' : 10 - v}</button>)}</div>
         <div className="muted" style={{ fontSize: 15 }}>{e.effort ? (ui.effMode === 'RPE' ? 'RPE ' + e.effort : 'RIR ' + (10 - e.effort)) + ': ' + RPE_TEXT[e.effort] : ui.effMode === 'RPE' ? 'RPE: how hard your hardest set felt, from 6 (easy) to 10 (max).' : 'RIR: reps in reserve, how many more reps you could have done.'}</div>
         <button className="btn btn-p main" onClick={closeSheet}>Save effort</button>
@@ -760,7 +760,7 @@ function App({ pid, onSwitch }) {
         {P.results && <button className="btn resbtn" aria-label={'Result ' + RES_LABEL[r] + '. Tap to change'} onClick={() => setEx(i, y => { y.res = RES_NEXT[r]; return y; })}>{RES_LABEL[r]}</button>}</div>; };
     screen = (<>
       <div className="scroll sumscr">
-        <div className="muted rise" style={{ paddingTop: 16 }}>Workout complete · {P.weekName(w.wn)} · +{xpEarned} XP</div>
+        <div className="muted rise" style={{ paddingTop: 12 }}>Workout complete · {P.weekName(w.wn)} · +{xpEarned} XP</div>
         <div className="disp huge rise">{P.dayName(w.wn, w.day)}</div>
         <div className="stats rise2">{[[mmss(elapsed), 'duration'], [setsDone, 'sets done'], tonnes > 0 ? [tonnes.toFixed(1), 'tonnes'] : [newPrs.length, 'new records']].map(([v, l]) => <div key={l} className="stat"><b className="num">{v}</b><span>{l}</span></div>)}</div>
         {newPrs.length > 0 && <>{Array.from({ length: 18 }, (_, k) => <div key={k} className="confetti" style={{ left: ((k * 53) % 100) + '%', background: ['#FF2B4A', '#FFD600', '#30D158', '#FFFFFF'][k % 4], animationDelay: ((k * 7) % 10) / 10 + 's' }} />)}
@@ -827,7 +827,7 @@ function App({ pid, onSwitch }) {
               <Head t={t} f={f} />
               <div className="muted" style={{ fontSize: 15 }}>{facts(t, f)}</div>
               {f.Q?.focus && <div style={{ fontSize: 15, color: '#C7C7CC' }}>{f.Q.focus}</div>}
-              {f.total > 0 && <div className="row" style={{ gap: 10, alignItems: 'center', marginTop: 4 }}><div className="bar grow" style={{ height: 6 }}><div style={{ height: 6, width: Math.round((f.done / f.total) * 100) + '%' }} /></div><div className="muted num" style={{ fontSize: 14, whiteSpace: 'nowrap' }}>{f.done}/{f.total} days</div></div>}
+              {f.total > 0 && <div className="row" style={{ gap: 12, alignItems: 'center', marginTop: 4 }}><div className="bar grow" style={{ height: 6 }}><div style={{ height: 6, width: Math.round((f.done / f.total) * 100) + '%' }} /></div><div className="muted num" style={{ fontSize: 14, whiteSpace: 'nowrap' }}>{f.done}/{f.total} days</div></div>}
             </button>); })}</div>
           {pid !== 'arnold' && s.settings.url && <button className="btn" disabled={ui.busy === 'plans'} onClick={look}>{ui.busy === 'plans' ? 'Looking in the Sheet…' : 'Look for new plans'}</button>}
         </div>
@@ -840,9 +840,9 @@ function App({ pid, onSwitch }) {
         <div className="scroll">
           <div className="card col6"><Head t={openT} f={f} big /><div className="muted" style={{ fontSize: 15 }}>{facts(openT, f)}</div>{q?.focus && <div style={{ fontSize: 15, color: '#C7C7CC' }}>{q.focus}</div>}{f.total > 0 && <div className="muted" style={{ fontSize: 14 }}>{f.done} of {f.total} days done</div>}</div>
           <button className="btn btn-p" onClick={() => { setToast(null); setUi(u => ({ ...u, sheet: 'plan', planTo: openT })); }}>{held ? 'Resume this plan' : 'Start this plan'}</button>
-          {q?.weeks?.[0] && <><div className="lbl" style={{ marginTop: 6 }}>{q.weekName(1)}</div>
+          {q?.weeks?.[0] && <><div className="lbl" style={{ marginTop: 12 }}>{q.weekName(1)}</div>
           {q.weeks[0].map((D, d) => { const ex = D.rows.filter(r => typeof r !== 'string' && !isFollower(splitSide(r[0]).side)); return (
-            <button key={d} className="card col6" style={{ padding: '12px 16px', cursor: 'pointer' }} onClick={() => go('planday', { pd: { tab: openT.tab, n: 1, d, back: 'plans' } })}><div className="row between"><div style={{ fontWeight: 600 }}>{q.dayName(1, d)}</div><div className="muted row" style={{ fontSize: 14, gap: 4 }}>{ex.length} exercises<Chev dir="r" size={16} /></div></div>
+            <button key={d} className="card col6" style={{ padding: '12px 12px', cursor: 'pointer' }} onClick={() => go('planday', { pd: { tab: openT.tab, n: 1, d, back: 'plans' } })}><div className="row between"><div style={{ fontWeight: 600 }}>{q.dayName(1, d)}</div><div className="muted row" style={{ fontSize: 14, gap: 4 }}>{ex.length} exercises<Chev dir="r" size={16} /></div></div>
               <div className="muted" style={{ fontSize: 14 }}>{ex.map(r => en(splitSide(r[0]).base)).join(' · ')}</div></button>); })}</>}
         </div>
         <Nav />
@@ -858,19 +858,19 @@ function App({ pid, onSwitch }) {
           <div className="muted" style={{ fontSize: 15 }}>{P.nWeeks} {P.nWeeks === 1 ? 'week' : 'weeks'} · {P.nDays} days a week · now {P.weekName(w.wn)} · {daysDone} of {ALL_KEYS.length} days done{daysSkip ? ' · ' + daysSkip + ' skipped' : ''}</div>
           <div className="bar"><div style={{ width: Math.round(((daysDone + daysSkip) / ALL_KEYS.length) * 100) + '%' }} /></div>
         </button>
-        <div className="lbl" style={{ marginTop: 6 }}>{P.weekName(w.wn)} · days</div>
+        <div className="lbl" style={{ marginTop: 12 }}>{P.weekName(w.wn)} · days</div>
         {WEEKS[w.wn - 1].map((D, d) => { const ex = D.rows.filter(r => typeof r !== 'string' && !isFollower(splitSide(r[0]).side)), k = dayKey(w.wn, d); return (
-          <button key={d} className="card row between" style={{ padding: '12px 16px', cursor: 'pointer', gap: 8 }} onClick={() => go('planday', { pd: { tab: P.tab, n: w.wn, d, back: 'plans' } })}>
+          <button key={d} className="card row between" style={{ padding: '12px 12px', cursor: 'pointer', gap: 8 }} onClick={() => go('planday', { pd: { tab: P.tab, n: w.wn, d, back: 'plans' } })}>
             <div style={{ minWidth: 0 }}><div style={{ fontWeight: 600 }}>{P.dayName(w.wn, d)}{isDone(k) ? ' ✓' : isSkip(k) ? ' · skipped' : ''}</div><div className="muted ellip" style={{ fontSize: 14 }}>{ex.map(r => en(splitSide(r[0]).base)).join(' · ')}</div></div>
             <span style={{ flexShrink: 0, display: 'flex', color: '#A6A6AB' }}><Chev dir="r" size={20} /></span></button>); })}
-        <div className="lbl" style={{ marginTop: 6 }}>Weeks</div>
+        <div className="lbl" style={{ marginTop: 12 }}>Weeks</div>
         {WEEK_NAMES.map((nm, i) => { const n = i + 1, dn = DAYS.filter(d => isDone(dayKey(n, d))).length, sk = DAYS.filter(d => isSkip(dayKey(n, d))).length, all = dn + sk === P.nDays; return (
-          <button key={n} className="card row between" style={{ padding: '12px 16px', cursor: 'pointer' }} onClick={() => go('preview', { pvWeek: n })}>
+          <button key={n} className="card row between" style={{ padding: '12px 12px', cursor: 'pointer' }} onClick={() => go('preview', { pvWeek: n })}>
             <div><div style={{ fontWeight: 600 }}>{P.weekName(n)} · {nm}</div><div className="muted" style={{ fontSize: 14 }}>{dn} of {P.nDays} days done{sk ? ' · ' + sk + ' skipped' : ''}</div></div>
             <span className="pill" style={all ? { background: '#262628', color: '#30D158' } : n === w.wn ? { background: '#262628', color: '#FF9F0A' } : { background: '#262628', color: '#A6A6AB' }}>{all ? 'Done' : n === w.wn ? 'Current' : 'Planned'}</span>
           </button>); })}
-        {P.id === 'arnold' && P.tab === 'Ciklus 1' && <><div className="lbl" style={{ marginTop: 6 }}>Finished</div>
-        <div className="card row between" style={{ padding: '12px 16px' }}><div><div style={{ fontWeight: 600 }}>Tjedan 0 · Testiranje</div><div className="muted" style={{ fontSize: 14 }}>Test week · results in the Sheet</div></div><span className="pill" style={{ background: '#262628', color: '#30D158' }}>Done</span></div></>}
+        {P.id === 'arnold' && P.tab === 'Ciklus 1' && <><div className="lbl" style={{ marginTop: 12 }}>Finished</div>
+        <div className="card row between" style={{ padding: '12px 12px' }}><div><div style={{ fontWeight: 600 }}>Tjedan 0 · Testiranje</div><div className="muted" style={{ fontSize: 14 }}>Test week · results in the Sheet</div></div><span className="pill" style={{ background: '#262628', color: '#30D158' }}>Done</span></div></>}
       </div>
       <Nav />
       {planSheet}
@@ -886,10 +886,10 @@ function App({ pid, onSwitch }) {
       <TopBar left={<BackBtn label={back === 'preview' ? 'Weeks' : 'Plan'} onClick={() => go(back === 'preview' ? 'preview' : 'plans', back === 'preview' ? { pvWeek: n } : {})} />} center={<div style={{ fontSize: 17, fontWeight: 700 }}>{Q ? Q.dayName(n, d) : ''}</div>} right={<span />} />
       <div className="scroll">
         <div><div className="lbl">{Q?.subtitle} · {Q?.weekName(n)}</div><div className="disp" style={{ fontSize: 40 }}>{Q?.dayName(n, d)}</div></div>
-        {D ? D.rows.map((r, i) => { if (typeof r === 'string') { return <div key={i} className="lbl" style={{ marginTop: 6 }}>{r}</div>; }
+        {D ? D.rows.map((r, i) => { if (typeof r === 'string') { return <div key={i} className="lbl" style={{ marginTop: 12 }}>{r}</div>; }
           const sd = splitSide(r[0]); if (isFollower(sd.side)) return null;
           const sets = r[3], first = typeof sets[0] === 'object' ? sets[0].label : sets[0], rest = Math.round((parseFloat(r[2]) || 1) * 60);
-          return <div key={i} className="card col6" style={{ padding: '12px 16px' }}>
+          return <div key={i} className="card col6" style={{ padding: '12px 12px' }}>
             <div className="row between" style={{ gap: 8 }}><div style={{ fontWeight: 700, fontSize: 17, minWidth: 0 }}>{en(sd.base)}{sd.side ? ' · ' + Q.sides : ''}</div><a className="btn btn-g" style={{ minHeight: 36, padding: '0 8px', flexShrink: 0 }} href={r[5]?.video || ytUrl(sd.base)} target="_blank" rel="noreferrer">Watch</a></div>
             <div className="num" style={{ fontSize: 17, color: '#C7C7CC' }}>{planLbl(sets.length, first)} · rest {fmtRest(rest)}</div>
             {r[1] && <div className="muted" style={{ fontSize: 15 }}>{r[1]}</div>}
@@ -909,12 +909,12 @@ function App({ pid, onSwitch }) {
         <button className="btn btn-g" style={{ alignSelf: 'flex-start', padding: 0 }} onClick={() => go('plans')}>‹ Plans</button>
         <div><div className="lbl">{P.title}</div><div className="disp" style={{ fontSize: 34 }}>{P.weekName(n)} · {WEEK_NAMES[n - 1]}</div></div>
         <div className="grid5" style={P.nWeeks > 5 ? { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' } : {}}>{WKS.map(k => <button key={k} className={'chip tall' + (k === n ? ' chip-on' : '')} onClick={() => set({ pvWeek: k })}><span style={{ fontWeight: 700 }}>T{k}</span><span style={{ fontSize: 12 }}>{WEEK_NAMES[k - 1]}</span></button>)}</div>
-        <div className="grid3">{[[String(P.nDays), 'days / week'], [String(P.nWeeks), 'weeks'], [P.minutes, 'min / workout']].map(([v, l]) => <div key={l} className="card" style={{ textAlign: 'center', padding: 10 }}><div className="num" style={{ fontSize: 24 }}>{v}</div><div className="muted" style={{ fontSize: 14 }}>{l}</div></div>)}</div>
+        <div className="grid3">{[[String(P.nDays), 'days / week'], [String(P.nWeeks), 'weeks'], [P.minutes, 'min / workout']].map(([v, l]) => <div key={l} className="card" style={{ textAlign: 'center', padding: 12 }}><div className="num" style={{ fontSize: 24 }}>{v}</div><div className="muted" style={{ fontSize: 14 }}>{l}</div></div>)}</div>
         {WEEKS[n - 1].map((D, d) => { const ex = D.rows.filter(r => typeof r !== 'string' && !isFollower(splitSide(r[0]).side)); return (
-          <div key={d} className="card col" style={{ padding: '12px 16px' }}>
-            <div className="row between baseline" style={{ paddingBottom: 6, cursor: 'pointer' }} onClick={() => go('planday', { pd: { tab: P.tab, n, d, back: 'preview' } })}><div style={{ fontWeight: 700, fontSize: 17 }}>{P.dayName(n, d)}{isDone(dayKey(n, d)) ? ' ✓' : isSkip(dayKey(n, d)) ? ' · skipped' : ''}</div><div className="muted row" style={{ fontSize: 14, gap: 4 }}>{ex.length} exercises<Chev dir="r" size={16} /></div></div>
+          <div key={d} className="card col" style={{ padding: '12px 12px' }}>
+            <div className="row between baseline" style={{ paddingBottom: 8, cursor: 'pointer' }} onClick={() => go('planday', { pd: { tab: P.tab, n, d, back: 'preview' } })}><div style={{ fontWeight: 700, fontSize: 17 }}>{P.dayName(n, d)}{isDone(dayKey(n, d)) ? ' ✓' : isSkip(dayKey(n, d)) ? ' · skipped' : ''}</div><div className="muted row" style={{ fontSize: 14, gap: 4 }}>{ex.length} exercises<Chev dir="r" size={16} /></div></div>
             {ex.map((r, i) => <div key={i} className="row between" style={{ minHeight: 38, borderTop: '1px solid #3A3A3D', gap: 8 }}><span style={{ minWidth: 0 }}>{en(splitSide(r[0]).base)}</span><span className="num" style={{ fontSize: 17, color: '#C7C7CC', flexShrink: 0 }}>{planLbl(r[3].length, typeof r[3][0] === 'object' ? r[3][0].label : r[3][0])}</span></div>)}
-            {(() => { const k = dayKey(n, d), past = isDone(k) && pastOf(n, d), sh = isSkip(k) && s.history.find(h => h.skip && inPlan(h) && h.key === k), busy = w.startedAt && w.wn === n && w.day === d; return <div className="row" style={{ gap: 10, marginTop: 10 }}>
+            {(() => { const k = dayKey(n, d), past = isDone(k) && pastOf(n, d), sh = isSkip(k) && s.history.find(h => h.skip && inPlan(h) && h.key === k), busy = w.startedAt && w.wn === n && w.day === d; return <div className="row" style={{ gap: 12, marginTop: 12 }}>
               {past ? <button className="btn btn-p grow" onClick={() => go('past', { pastTs: past.ts, pastBack: 'preview' })}>View workout</button>
                 : <button className="btn btn-o grow" onClick={() => { openDay(n, d); go('workout'); }}>Open {P.dayName(n, d)}</button>}
               {sh ? <button className="btn btn-o" onClick={() => undoSkip(sh.ts)}>Undo skip</button>
@@ -933,9 +933,9 @@ function App({ pid, onSwitch }) {
       <div className="scroll">
         <div className="disp" style={{ fontSize: 34, paddingTop: 4 }}>Exercises</div>
         <input className="in" placeholder={'Search ' + LIB.length + ' exercises'} value={s.libQ || ''} onChange={ev => set({ libQ: ev.target.value })} />
-        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{['All', ...P.dayTags].map(x => <button key={x} className={'chip' + (f === x ? ' chip-on' : '')} onClick={() => set({ libF: x })}>{x}</button>)}</div>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>{['All', ...P.dayTags].map(x => <button key={x} className={'chip' + (f === x ? ' chip-on' : '')} onClick={() => set({ libF: x })}>{x}</button>)}</div>
         {items.map(l => (
-          <button key={l.name} className="exrow" style={{ padding: '10px 12px', minHeight: 56 }} onClick={() => go('exDetail', { det: l.name })}>
+          <button key={l.name} className="exrow" style={{ padding: '12px 12px', minHeight: 56 }} onClick={() => go('exDetail', { det: l.name })}>
             <div style={{ width: 44, height: 44, borderRadius: 10, background: '#262628', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A6A6AB" strokeWidth="2" aria-hidden="true"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12" /></svg></div>
             <div style={{ minWidth: 0 }}><div style={{ fontWeight: 600 }}>{en(l.name)}</div><div className="muted" style={{ fontSize: 14 }}>{l.days.join(' · ')}{l.sides ? ' · ' + P.sides : ''}</div></div>
           </button>))}
@@ -952,7 +952,7 @@ function App({ pid, onSwitch }) {
         <button className="btn btn-g" style={{ alignSelf: 'flex-start', padding: 0 }} onClick={() => go('library')}>‹ Back</button>
         <div className="disp" style={{ fontSize: 34 }}>{en(l.name)}</div>
         <a className="media" style={{ height: 150 }} href={ytUrl(l.name)} target="_blank" rel="noreferrer"><div className="playring"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg></div><div style={{ fontSize: 17, fontWeight: 600 }}>Watch how it's done</div></a>
-        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{l.days.map(x => <span key={x} className="tag">{x}</span>)}{l.sides && <span className="tag">{P.sides[0].toUpperCase() + P.sides.slice(1)}</span>}</div>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>{l.days.map(x => <span key={x} className="tag">{x}</span>)}{l.sides && <span className="tag">{P.sides[0].toUpperCase() + P.sides.slice(1)}</span>}</div>
         <div className="card"><div className="lbl" style={{ marginBottom: 8 }}>How to</div><div style={{ fontSize: 17, lineHeight: 1.45 }}>{l.how}</div></div>
         <div className="card col"><div className="lbl" style={{ marginBottom: 4 }}>Plan in {P.title}</div>
           {l.plan.map((p, i) => <div key={i} className="row between" style={{ minHeight: 34, borderTop: '1px solid #3A3A3D' }}><span>T{p.wk} · {p.d}</span><span className="num" style={{ fontSize: 17, color: '#C7C7CC' }}>{planLbl(p.sets, p.set)}</span></div>)}
@@ -970,13 +970,13 @@ function App({ pid, onSwitch }) {
     screen = (<>
       <div className="scroll">
         <div style={{ paddingTop: 4 }}><div className="disp" style={{ fontSize: 34 }}>Market</div><div className="muted" style={{ fontSize: 15 }}>Programs from personal trainers and creators</div></div>
-        <div style={{ background: '#1C1C1E', border: '1px solid #FF9F0A', borderRadius: 12, padding: '10px 12px', fontSize: 14 }}>Later phase. Sample creators.</div>
+        <div style={{ background: '#1C1C1E', border: '1px solid #FF9F0A', borderRadius: 12, padding: '12px 12px', fontSize: 14 }}>Later phase. Sample creators.</div>
         <input className="in" placeholder="Search trainers and creators" value={s.mkQ || ''} onChange={ev => set({ mkQ: ev.target.value })} />
-        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{['All', 'Personal trainers', 'Influencers'].map(x => <button key={x} className={'chip' + (f === x ? ' chip-on' : '')} onClick={() => set({ mkF: x })}>{x}</button>)}</div>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>{['All', 'Personal trainers', 'Influencers'].map(x => <button key={x} className={'chip' + (f === x ? ' chip-on' : '')} onClick={() => set({ mkF: x })}>{x}</button>)}</div>
         {items.map(c => (
-          <button key={c[0]} className="exrow" style={{ borderRadius: 16, padding: 14, minHeight: 72 }} onClick={() => say(c[0] + ': programs come in a later phase')}>
+          <button key={c[0]} className="exrow" style={{ borderRadius: 16, padding: 12, minHeight: 72 }} onClick={() => say(c[0] + ': programs come in a later phase')}>
             <div style={{ width: 52, height: 52, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 18, background: '#262628', color: c[4] }}>{c[0].split(' ').map(x => x[0]).join('').slice(0, 2)}</div>
-            <div style={{ flex: 1, minWidth: 0 }}><div className="ellip" style={{ fontWeight: 700, fontSize: 17 }}>{c[0]}</div><div className="muted" style={{ fontSize: 14 }}>{c[2]}</div><div style={{ marginTop: 6 }}><span className="tag" style={{ color: c[1] === 'Influencer' ? '#FF9F0A' : '#30D158' }}>{c[1]}</span></div></div>
+            <div style={{ flex: 1, minWidth: 0 }}><div className="ellip" style={{ fontWeight: 700, fontSize: 17 }}>{c[0]}</div><div className="muted" style={{ fontSize: 14 }}>{c[2]}</div><div style={{ marginTop: 8 }}><span className="tag" style={{ color: c[1] === 'Influencer' ? '#FF9F0A' : '#30D158' }}>{c[1]}</span></div></div>
             <div style={{ textAlign: 'center', flexShrink: 0, minWidth: 64 }}><div className="num" style={{ fontSize: 30, lineHeight: 1 }}>{c[3]}</div><div className="muted" style={{ fontSize: 14 }}>programs</div></div>
           </button>))}
         {!items.length && <div className="card muted" style={{ textAlign: 'center' }}>No creators match that search.</div>}
@@ -998,7 +998,7 @@ function App({ pid, onSwitch }) {
         {!h ? <div className="muted">This workout is no longer in history.</div> : <>
           <div><div className="lbl">{h.date} · {h.dur} · {h.sets} sets</div><div className="disp" style={{ fontSize: 30 }}>{h.name}</div></div>
           {h.note && <div className="card"><div className="lbl">Note</div><div style={{ fontSize: 16 }}>{h.note}</div></div>}
-          {items.map((x, i) => (<div key={i} className="card col pastex" style={{ padding: '12px 16px', gap: 4 }}>
+          {items.map((x, i) => (<div key={i} className="card col pastex" style={{ padding: '12px 12px', gap: 4 }}>
             <div className="row between baseline"><div style={{ fontWeight: 700, fontSize: 17 }}>{x.name}</div>{x.felt && <span style={{ fontSize: 14, color: FELT_COLOR[x.felt] || '#C7C7CC' }}>{x.felt}</span>}</div>
             {x.lines.map((l, j) => <div key={j} className="muted" style={{ fontSize: 15 }}>{l}</div>)}
           </div>))}
@@ -1017,7 +1017,7 @@ function App({ pid, onSwitch }) {
         <div className="disp" style={{ fontSize: 34, paddingTop: 4 }}>Profile</div>
         <div className="card col10">
           <div className="lbl">Person</div>
-          <div className="row" style={{ gap: 6 }}>{PEOPLE.map(([id, nm]) => <button key={id} className={'chip grow' + (id === pid ? ' chip-on' : '')} onClick={() => { if (id !== pid) onSwitch(id); }}>{nm}</button>)}</div>
+          <div className="row" style={{ gap: 8 }}>{PEOPLE.map(([id, nm]) => <button key={id} className={'chip grow' + (id === pid ? ' chip-on' : '')} onClick={() => { if (id !== pid) onSwitch(id); }}>{nm}</button>)}</div>
           <div className="muted" style={{ fontSize: 14 }}>Each person has their own program, history and Sheet on this phone.</div>
         </div>
         {P.ready && <div className="card col6"><div className="row between baseline"><div className="lbl">Level {level}</div><div className="muted" style={{ fontSize: 14 }}>{s.xp} / {xpNext} XP</div></div><div style={{ fontWeight: 700 }}>{LEVELS[Math.min(level - 1, LEVELS.length - 1)]}</div>
@@ -1040,8 +1040,8 @@ function App({ pid, onSwitch }) {
           <div className="muted" style={{ fontSize: 14 }}>Saved on this phone only.</div>
         </div>
         <div className="card col">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><div style={{ fontWeight: 600 }}>Rest timer sound</div><div className="row" style={{ gap: 6 }}>{['Beep', 'Off'].map(l => <button key={l} className={'chip' + (st.sound === l ? ' chip-on' : '')} onClick={() => set({ settings: { ...st, sound: l } })}>{l}</button>)}</div></div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, paddingTop: 10, marginTop: 10, borderTop: '1px solid #3A3A3D' }}><div><div style={{ fontWeight: 600 }}>Ask how it felt after each exercise</div><div className="muted" style={{ fontSize: 14 }}>Off: only at the end of the workout</div></div><div className="row" style={{ gap: 6 }}>{['On', 'Off'].map(l => <button key={l} aria-label={'Ask after each exercise ' + l} className={'chip' + ((askEach ? 'On' : 'Off') === l ? ' chip-on' : '')} onClick={() => set({ settings: { ...st, askEach: l === 'On' } })}>{l}</button>)}</div></div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><div style={{ fontWeight: 600 }}>Rest timer sound</div><div className="row" style={{ gap: 8 }}>{['Beep', 'Off'].map(l => <button key={l} className={'chip' + (st.sound === l ? ' chip-on' : '')} onClick={() => set({ settings: { ...st, sound: l } })}>{l}</button>)}</div></div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingTop: 12, marginTop: 12, borderTop: '1px solid #3A3A3D' }}><div><div style={{ fontWeight: 600 }}>Ask how it felt after each exercise</div><div className="muted" style={{ fontSize: 14 }}>Off: only at the end of the workout</div></div><div className="row" style={{ gap: 8 }}>{['On', 'Off'].map(l => <button key={l} aria-label={'Ask after each exercise ' + l} className={'chip' + ((askEach ? 'On' : 'Off') === l ? ' chip-on' : '')} onClick={() => set({ settings: { ...st, askEach: l === 'On' } })}>{l}</button>)}</div></div>
         </div>
         <div className="card col6">
           <div className="row between"><div className="lbl">History</div>{pend > 0 && <button className="btn btn-g" onClick={syncPending}>Retry {pend}</button>}</div>
@@ -1108,12 +1108,12 @@ function App({ pid, onSwitch }) {
           </div>
           <div className="grow" />
           {ask && <div className="card col8 timerreps"><div className="lbl">How many reps? · {nm(fx)}</div>
-            <div className="row" style={{ gap: 10 }}><button className="step" aria-label="One rep less" onClick={() => put(String(Math.max(0, (val ?? guess) - 1)))}>−</button>
+            <div className="row" style={{ gap: 12 }}><button className="step" aria-label="One rep less" onClick={() => put(String(Math.max(0, (val ?? guess) - 1)))}>−</button>
               <input className="setin grow" aria-label="Reps done" inputMode="numeric" enterKeyHint="done" placeholder={String(guess)} onKeyDown={blurOnEnter} value={fx.rows[f.k].reps} onChange={ev => put(ev.target.value.replace(/[^0-9]/g, '').slice(0, 3))} />
               <button className="step" aria-label="One rep more" onClick={() => put(String(val == null ? guess : val + 1))}>+</button></div></div>}
           {fi != null && <div className="card col8 timerfelt" style={{ width: '100%', padding: 12 }}><div className="lbl">How did it feel? · {nm(w.ex[fi])}</div>
-            <div className="row" style={{ gap: 6 }}>{['easy', 'ok', 'hard'].map(v => <button key={v} className="chip grow tall" style={{ borderColor: FELT_COLOR[v], color: FELT_COLOR[v], fontWeight: 700 }} onClick={() => pickFelt(baseOf(w.ex[fi]), v)}>{v}</button>)}</div></div>}
-          <div className="row" style={{ gap: 10, width: '100%' }}>
+            <div className="row" style={{ gap: 8 }}>{['easy', 'ok', 'hard'].map(v => <button key={v} className="chip grow tall" style={{ borderColor: FELT_COLOR[v], color: FELT_COLOR[v], fontWeight: 700 }} onClick={() => pickFelt(baseOf(w.ex[fi]), v)}>{v}</button>)}</div></div>}
+          <div className="row" style={{ gap: 12, width: '100%' }}>
             {(W || R.auto) && <button className="btn grow big" onClick={() => set({ work: null, rest: null })}>Stop</button>}
             {!W && !R.auto && !over && <><button className="btn big" onClick={() => moveEnd(-15)}>−15</button><button className="btn big" onClick={() => moveEnd(15)}>+15</button></>}
             {W ? !lead && <button className="btn btn-p grow big" onClick={() => { set(p => finishWork(p, Date.now(), pickTick)); setUi(u => ({ ...u, navN: u.navN + 1 })); }}>Done early</button>

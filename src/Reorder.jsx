@@ -46,7 +46,7 @@ export default function Reorder({ items, custom, onMove, onReset, onDone }) {
       <div key={x.id} className="reorow" style={shift(i)}>
         <div className="reohandle" role="img" aria-label={'Drag ' + x.names[0]} {...handle(i)}><svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14" /></svg></div>
         <div style={{ flex: 1, minWidth: 0, padding: '8px 0' }}>
-          {x.names.map(n => <div key={n} className="clamp2 reoname">{n}</div>)}
+          {x.names.map(n => <div key={n} className="reoname">{n}</div>)}
           <div className="ellip" style={{ fontSize: 15, color: x.ss ? '#FFD600' : '#A6A6AB' }}>{x.ss ? 'Superset' : x.sec}</div>
         </div>
         <button className="reobtn" aria-label={'Move up ' + x.names[0]} disabled={i === 0} onClick={() => onMove(i, i - 1)}><Arrow up /></button>
