@@ -4,7 +4,7 @@ import { makePerson } from './programs.js';
 import { makeWorkout } from './logic.js';
 import { allKeys, addDays, buildSched, toMonday, growPlan } from './sched.js';
 
-export const PLAN_KEYS = ['prog', 'wk', 'wn', 'day', 'done', 'drafts', 'sched', 'ss', 'layout', 'offs', 'cur', 'pvWeek'];
+export const PLAN_KEYS = ['prog', 'wk', 'wn', 'day', 'done', 'drafts', 'sched', 'ss', 'ord', 'layout', 'offs', 'cur', 'pvWeek'];
 export const baseTab = pid => (pid === 'arnold' ? 'Ciklus 1' : 'Program');
 
 export function pausedCopy(s, pid, nowMs) {

@@ -148,3 +148,9 @@ textarea.in{min-height:96px;resize:vertical}
 /* history rows: some are buttons, so drop the browser's own button frame and font */
 .histrow{box-sizing:border-box;width:100%;justify-content:space-between;gap:8px;min-height:52px;padding:8px 0;border:0;border-top:1px solid #3A3A3D;background:none;color:inherit;font:inherit;text-align:left}
 button.histrow{cursor:pointer}
+.reolist{display:flex;flex-direction:column;gap:8px}
+.reorow{position:relative;display:flex;align-items:center;gap:4px;background:#1C1C1E;border:1px solid #3A3A3D;border-radius:14px;min-height:56px;padding-right:4px;user-select:none;-webkit-user-select:none}
+.reohandle{width:48px;align-self:stretch;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#A6A6AB;touch-action:none;cursor:grab}
+.reoname{font-size:17px;font-weight:600}
+.reobtn{width:44px;height:48px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border:0;background:none;color:#F2F2F2;cursor:pointer;padding:0}
+.reobtn[disabled]{opacity:.25}

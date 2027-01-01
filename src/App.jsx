@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ARNOLD, ARNOLD_PLANS, PEOPLE, makePerson, KEYS, aaronBody, migrateAaron, SS_RENAMED, renamePairs, wTxt, bandOptions, bandParts } from './programs.js';
 import { range, allKeys, iso, fromIso, addDays, dayDiff, toMonday, buildSched, growPlan } from './sched.js';
 import { switchPlan, baseTab, undoSkipIn } from './plans.js';
+import Reorder from './Reorder.jsx';
 import { LEAD, countsReps, startWork, timedNext, finishWork, autoStart } from './timer.js';
-import { linkPct, isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, fixLastSet, prevText, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED, warmShown, baseOf, dayTpl, ssGroup, ssAfterTick, ssRest, ssTickRest, toggleInGroup, leaveGroup, listOrder, fixDates } from './logic.js';
+import { linkPct, isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, fixLastSet, prevText, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED, warmShown, baseOf, dayTpl, ssGroup, ssAfterTick, ssRest, ssTickRest, toggleInGroup, leaveGroup, listOrder, orderBlocks, moveBlock, fixDates } from './logic.js';
 
 const RES_NEXT = { DA: 'NE', NE: 'POVECAO', POVECAO: 'DA' };
 const RES_LABEL = { DA: 'DA', NE: 'NE', POVECAO: 'POVEĆAO' };
@@ -79,7 +80,7 @@ function fitProgram(s, P) {
 function load(P) {
   try {
     const s = JSON.parse(localStorage.getItem(P.key));
-    if (s && s.v === 1) { renameOld(s); s.history = fixDates(s.history, iso, shortDate); if (SS_RENAMED[P.id]) s.ss = renamePairs(s.ss, SS_RENAMED[P.id]); const b = blank(P); return growPlan(fixLastSet(fitProgram(jelenaWeek2(anchorMonday(closeWeek1(fixDays(migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout, offs: s.offs }, P, buildSched), P), P), P), P), P)), P, iso(new Date())); }
+    if (s && s.v === 1) { renameOld(s); s.history = fixDates(s.history, iso, shortDate); if (SS_RENAMED[P.id]) { const m = SS_RENAMED[P.id]; s.ss = renamePairs(s.ss, m); if (s.ord) s.ord = Object.fromEntries(Object.entries(s.ord).map(([k, l]) => [k, l.map(b => m[b] || b)])); } const b = blank(P); return growPlan(fixLastSet(fitProgram(jelenaWeek2(anchorMonday(closeWeek1(fixDays(migrateAaron({ ...b, ...s, settings: { ...b.settings, ...s.settings }, prs: s.prs || [], bw: s.bw || [], xp: s.xp || 0, sched: s.sched || b.sched, layout: s.layout, offs: s.offs }, P, buildSched), P), P), P), P), P)), P, iso(new Date())); }
   } catch { /* fresh start */ }
   return blank(P);
 }
@@ -237,6 +238,9 @@ function App({ pid, onSwitch }) {
   const w = s.wk;
   // Supersets of the open day (same pairs every week for that day).
   const tpl = dayTpl(WEEKS, w.wn, w.day), pairs = (s.ss || {})[tpl] || [];
+  // Own order of the exercises, also per day template.
+  const order = (s.ord || {})[tpl];
+  const setOrder = fn => set(p => { const ord = { ...(p.ord || {}) }, v = fn(ord[tpl], p); if (v) ord[tpl] = v; else delete ord[tpl]; return { ord }; });
   const setPairs = fn => set(p => ({ ss: { ...(p.ss || {}), [tpl]: fn(((p.ss || {})[tpl]) || []) } }));
   // New PRs follow the ticked sets: untick, skip, remove or reset a PR set and the PR goes away (or drops to the next best done set).
   const fixPr = (wk, i) => {
@@ -260,7 +264,7 @@ function App({ pid, onSwitch }) {
     return { wk, cur: p.cur, rest: will && x.kind !== 'check' && restSec > 0 ? restFor(restSec) : will ? p.rest : null, info: null };
   };
   const setEx = (i, fn) => set(p => ({ wk: fixPr({ ...p.wk, ex: p.wk.ex.map((x, j) => (j === i ? fn(structuredClone(x)) : x)) }, i) }));
-  const go = (view, extra = {}) => { set({ view, ...extra }); setUi(u => ({ ...u, sheet: null, effOpen: false, noteOpen: false, navN: u.navN + 1 })); };
+  const go = (view, extra = {}) => { set({ view, ...extra }); setUi(u => ({ ...u, sheet: null, effOpen: false, noteOpen: false, reorder: false, navN: u.navN + 1 })); };
   const openDay = (wn, d) => set(p => {
     if (wn === p.wk.wn && d === p.wk.day) return {};
     const drafts = { ...p.drafts, [dayKey(p.wk.wn, p.wk.day)]: p.wk };
@@ -463,8 +467,13 @@ function App({ pid, onSwitch }) {
       </div>
       <div className="scroll" style={{ gap: 10 }}>
         {P.weekNote(w.wn) && <div className="card" style={{ fontSize: 15, padding: '10px 12px' }}>{P.weekNote(w.wn)}</div>}
-        <div className="muted" style={{ fontSize: 15 }}>Suggested order. Do them in any order you like.</div>
-        {listOrder(w.ex, pairs).map((i, pos, ord) => {
+        {ui.reorder ? <Reorder key={tpl} custom={!!order}
+          items={orderBlocks(w.ex, pairs, order).map(ix => ({ id: ix.join('_'), ss: !!ssGroup(w.ex, pairs, ix[0]), sec: w.ex[ix[0]].sec, names: [...new Set(ix.map(i => en(w.ex[i].swap || splitSide(w.ex[i].name).base)))] }))}
+          onMove={(from, to) => setOrder((o, p) => moveBlock(p.wk.ex, ((p.ss || {})[tpl]) || [], o, from, to))}
+          onReset={() => { setOrder(() => null); say('Order reset'); }} onDone={() => setUi(u => ({ ...u, reorder: false }))} /> : <>
+        <div className="row between" style={{ gap: 10 }}><div className="muted" style={{ fontSize: 15 }}>{order ? 'Your order.' : 'Suggested order.'} Do them in any order you like.</div>
+          <button className="btn" style={{ flexShrink: 0 }} onClick={() => setUi(u => ({ ...u, reorder: true }))}>Reorder</button></div>
+        {listOrder(w.ex, pairs, order).map((i, pos, ord) => {
           const e = w.ex[i], sd = splitSide(e.name), st = exState(e), g = ssGroup(w.ex, pairs, i), prev = pos ? w.ex[ord[pos - 1]] : null;
           const mate = g ? pairs.find(p => p.includes(baseOf(e))).find(b => b !== baseOf(e)) : null, firstOf = g && (pos === 0 || !g.includes(ord[pos - 1]));
           return (<div key={i} style={{ display: 'contents' }}>
@@ -479,7 +488,7 @@ function App({ pid, onSwitch }) {
               <span className="pill" style={st[1]}>{st[0]}</span>
             </button>
           </div>);
-        })}
+        })}</>}
       </div>
       {ui.sheet === 'restart' && <div className="sheetbg" onClick={() => setUi(u => ({ ...u, sheet: null }))}><div className="sheet" onClick={ev => ev.stopPropagation()}>
         <div style={{ fontSize: 20, fontWeight: 700 }}>Restart workout?</div>
@@ -536,7 +545,7 @@ function App({ pid, onSwitch }) {
     const rs = s.rest, running = rs && rs.endAt > now, over = rs && rs.endAt <= now;
     const restSel = e.restSel || e.rest, presets = [60, 90, 120, 180], isCustom = !!e.restCustom || !presets.includes(restSel);
     const ringOff = rs ? (364.4 * (1 - Math.max(0, Math.min(1, (rs.endAt - now) / (rs.dur || 1))))).toFixed(1) : 0;
-    const ord = listOrder(w.ex, pairs), opos = ord.indexOf(ci), queue = ord.slice(opos + 1).concat(ord.slice(0, opos)).filter(i => !finishedEx(w.ex[i]));
+    const ord = listOrder(w.ex, pairs, order), opos = ord.indexOf(ci), queue = ord.slice(opos + 1).concat(ord.slice(0, opos)).filter(i => !finishedEx(w.ex[i]));
     const g = ssGroup(w.ex, pairs, ci), gNext = g ? (() => { const pos = g.indexOf(ci); for (let k = 1; k < g.length; k++) { const j = g[(pos + k) % g.length]; if (!finishedEx(w.ex[j])) return j; } return null; })() : null;
     const nIdx = gNext != null ? gNext : queue.length ? queue[0] : null, openHere = finishedEx(e) ? 0 : left;
     // "How did it feel?" is asked in the bottom bar when the exercise is finished, in place of Next, and can be skipped.
@@ -1079,7 +1088,7 @@ function App({ pid, onSwitch }) {
         const upTo = W ? W.dur / 1000 : 0, up = W ? Math.min(upTo, Math.max(0, Math.floor((now - W.startAt) / 1000))) : 0;
         const time = lead ? String(Math.max(1, Math.ceil(ms / 1000))) : W ? clock(up * 1000) : over ? '0:00' : '−' + clock(ms);
         const left = Math.max(0, Math.min(1, ms / ((W || R).dur || 1))), pct = (lead ? 0 : W ? 1 - left : left) * 100;
-        const ord = listOrder(w.ex, pairs), at = ord.indexOf(s.cur), nxI = W ? null : !finishedEx(x) ? s.cur : ord.slice(at + 1).concat(ord.slice(0, at)).find(i => !finishedEx(w.ex[i]));
+        const ord = listOrder(w.ex, pairs, order), at = ord.indexOf(s.cur), nxI = W ? null : !finishedEx(x) ? s.cur : ord.slice(at + 1).concat(ord.slice(0, at)).find(i => !finishedEx(w.ex[i]));
         const nx = nxI == null ? null : w.ex[nxI], nk = nx ? nx.rows.findIndex(r => !r.done && !r.skipped) : -1;
         const name = W ? nm(x) : nx ? nm(nx) : 'All exercises done';
         if (tMin) return <div className={'timermini t-' + mode} aria-label="Timer, pull up for full screen" {...dragOn(-1)}>

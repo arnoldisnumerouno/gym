@@ -286,13 +286,36 @@ export function toggleInGroup(pairs, b, partner) {
   const mine = (pairs || []).find(p => p.includes(b));
   return mine && mine.includes(partner) ? leaveGroup(pairs, partner) : addToGroup(pairs, b, partner);
 }
-// Display order for the exercise list: a pair is shown together where its first exercise is.
-export function listOrder(ex, pairs) {
-  const seen = new Set(), out = [];
-  ex.forEach((x, i) => {
+// Own order of the exercises: saved per day template as a list of base names (state ord[tpl]). An exercise that is not
+// in the list (new in the program) stays right after the one it follows in the program.
+function baseOrder(ex, order) {
+  const all = [...new Set(ex.map(baseOf))]; if (!order?.length) return null;
+  const out = order.filter((b, k) => all.includes(b) && order.indexOf(b) === k);
+  all.forEach((b, k) => { if (!out.includes(b)) out.splice(k ? out.indexOf(all[k - 1]) + 1 : 0, 0, b); });
+  return out;
+}
+// Display order for the exercise list: a superset is shown together where its first exercise is.
+export function listOrder(ex, pairs, order) {
+  const seen = new Set(), out = [], own = baseOrder(ex, order);
+  const idx = own ? own.flatMap(b => ex.map((x, i) => (baseOf(x) === b ? i : -1)).filter(i => i >= 0)) : ex.map((_, i) => i);
+  idx.forEach(i => {
     if (seen.has(i)) return;
     const g = ssGroup(ex, pairs, i);
     (g || [i]).forEach(j => { if (!seen.has(j)) { seen.add(j); out.push(j); } });
   });
   return out;
+}
+// What moves as one: a whole superset, or one exercise with both its sides. Returns lists of indexes into ex.
+export function orderBlocks(ex, pairs, order) {
+  const out = [];
+  listOrder(ex, pairs, order).forEach(i => {
+    const last = out[out.length - 1], g = ssGroup(ex, pairs, i);
+    if (last && (g ? g.includes(last[0]) : !ssGroup(ex, pairs, last[0]) && baseOf(ex[last[0]]) === baseOf(ex[i]))) last.push(i); else out.push([i]);
+  });
+  return out;
+}
+export function moveBlock(ex, pairs, order, from, to) {
+  const bl = orderBlocks(ex, pairs, order); if (!bl[from] || to < 0 || to >= bl.length) return order || null;
+  bl.splice(to, 0, bl.splice(from, 1)[0]);
+  return [...new Set(bl.flat().map(i => baseOf(ex[i])))];
 }
