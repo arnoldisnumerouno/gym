@@ -634,8 +634,8 @@ function App({ pid, onSwitch }) {
         </div>
         {feltDone && feltCur && <div className="card col6 feltsaved"><div className="lbl">How did it feel?</div>{feltBox(feltName, feltCur)}</div>}
 
-        {!isCheck && <div className={'card col10' + (over ? ' restover' : '')} style={over ? { background: '#262628', borderColor: '#FFD600' } : running ? { borderColor: '#FF2B4A' } : {}}>
-          <div className="row between baseline"><div className="lbl" style={over ? { color: '#FF9F0A' } : {}}>Rest between sets</div><div className="muted" style={{ fontSize: 14 }}>Program: {fmtRest(e.rest)}</div></div>
+        {!isCheck && <div className={'restcard card col10' + (over ? ' restover' : '')}>
+          <div className="row between baseline"><div className="lbl">Rest between sets</div><div className="muted" style={{ fontSize: 14 }}>Program: {fmtRest(e.rest)}</div></div>
           {!rs && <>
             <div className="grid5" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>{presets.map(sec => <button key={sec} className={'chip' + (!isCustom && sec === restSel ? ' chip-on' : '')} style={{ padding: 0 }} onClick={() => setEx(ci, x => { x.restSel = sec; x.restCustom = false; return x; })}>{fmtRest(sec)}</button>)}
               <button className={'chip' + (isCustom ? ' chip-on' : '')} style={{ padding: 0 }} onClick={() => setEx(ci, x => { x.restCustom = true; x.restSel = restSel; return x; })}>Custom</button></div>
@@ -646,7 +646,7 @@ function App({ pid, onSwitch }) {
             <div className="row between">
               <button className="step" style={{ width: 56 }} onClick={() => set(p => ({ rest: { ...p.rest, endAt: Math.max(Date.now() + 1000, p.rest.endAt - 15000) } }))}>−15</button>
               <div className="ringwrap">
-                <svg width="132" height="132" viewBox="0 0 132 132" aria-hidden="true" style={{ position: 'absolute', inset: 0, transform: 'rotate(-90deg)' }}><circle cx="66" cy="66" r="58" fill="none" stroke="#262628" strokeWidth="10" /><circle className="ringfg" cx="66" cy="66" r="58" fill="none" stroke={rs.endAt - now <= 5000 ? '#FFD600' : '#FF2B4A'} strokeWidth="10" strokeLinecap="round" strokeDasharray="364.4" style={{ strokeDashoffset: ringOff }} /></svg>
+                <svg width="132" height="132" viewBox="0 0 132 132" aria-hidden="true" style={{ position: 'absolute', inset: 0, transform: 'rotate(-90deg)' }}><circle cx="66" cy="66" r="58" fill="none" stroke="#262628" strokeWidth="10" /><circle className="ringfg" cx="66" cy="66" r="58" fill="none" stroke="#F2F2F2" strokeWidth="10" strokeLinecap="round" strokeDasharray="364.4" style={{ strokeDashoffset: ringOff }} /></svg>
                 <div className={'num restnum' + (rs.endAt - now <= 5000 ? ' pulse' : '')} style={{ fontSize: 40, lineHeight: 1, position: 'relative' }}>{mmss(rs.endAt - now)}</div>
               </div>
               <button className="step" style={{ width: 56 }} onClick={() => set(p => ({ rest: { ...p.rest, endAt: p.rest.endAt + 15000, dur: Math.max(p.rest.dur || 0, p.rest.endAt + 15000 - Date.now()) } }))}>+15</button>
@@ -654,7 +654,7 @@ function App({ pid, onSwitch }) {
             <button className="btn" onClick={() => minimise(false)}>Full screen</button>
             <button className="btn" onClick={() => set({ rest: null })}>Stop rest, I'm ready</button>
           </>}
-          {over && <div className="row between"><div style={{ fontWeight: 700, color: '#FF9F0A' }}>Rest over. Next set!</div><button className="btn btn-g" onClick={() => set({ rest: null })}>OK</button></div>}
+          {over && <div className="row between"><div className="tstate" style={{ fontWeight: 700 }}><span className="tdot" aria-hidden="true" style={{ background: '#FF9F0A' }} />Rest over. Next set!</div><button className="btn" onClick={() => set({ rest: null })}>OK</button></div>}
         </div>}
 
         {!ui.effOpen ? <button className="btn row between" style={{ textAlign: 'left' }} onClick={() => setUi(u => ({ ...u, effOpen: true }))}><span>Effort (RPE / RIR)</span><span className="muted" style={{ fontWeight: 500, fontSize: 15 }}>{e.effort ? 'RPE ' + e.effort + ' · RIR ' + (10 - e.effort) : 'Not logged'} ›</span></button>
@@ -1082,7 +1082,7 @@ function App({ pid, onSwitch }) {
         const R = s.rest, ci = W ? W.ci : s.cur, x = w.ex[ci]; if (!x) return null;
         const nm = y => { const d = splitSide(y.name); return en(y.swap || d.base) + (d.side ? ' · ' + d.side : ''); };
         const n = W ? null : timedNext(w, s.cur), ms = (W ? (lead ? W.startAt : W.endAt) : R.endAt) - now, over = !W && ms <= 0;
-        const mode = W ? (lead ? 'lead' : 'work') : 'rest', color = { lead: '#FFD600', work: '#FF2B4A', rest: over ? '#FF9F0A' : '#F2F2F2' }[mode];
+        const mode = W ? (lead ? 'lead' : 'work') : 'rest', dot = <span className="tdot" aria-hidden="true" style={{ background: { lead: '#FFD600', work: '#30D158', rest: over ? '#FF9F0A' : '#A6A6AB' }[mode] }} />; // state = word + small dot; red is only for the main button
         const title = { lead: 'Get ready', work: 'Work', rest: over ? 'Rest over' : 'Rest' }[mode];
         // Work counts up to its time, rest counts down to zero.
         const upTo = W ? W.dur / 1000 : 0, up = W ? Math.min(upTo, Math.max(0, Math.floor((now - W.startAt) / 1000))) : 0;
@@ -1093,9 +1093,9 @@ function App({ pid, onSwitch }) {
         const name = W ? nm(x) : nx ? nm(nx) : 'All exercises done';
         if (tMin) return <div className={'timermini t-' + mode} aria-label="Timer, pull up for full screen" {...dragOn(-1)}>
           <div className="grab" /><div className="row" style={{ gap: 12, width: '100%' }}>
-            <div className="num" style={{ fontSize: 38, lineHeight: 1, color, minWidth: 84 }}>{time}</div>
-            <div className="grow" style={{ minWidth: 0 }}><div className="lbl" style={{ color }}>{title}</div><div className="ellip" style={{ fontSize: 15, fontWeight: 600 }}>{name}</div></div>
-            <button className="btn btn-g" onClick={() => set(W ? { work: null } : { rest: null })}>{over ? 'OK' : 'Stop'}</button></div>
+            <div className="num" style={{ fontSize: 38, lineHeight: 1, minWidth: 84 }}>{time}</div>
+            <div className="grow" style={{ minWidth: 0 }}><div className="lbl tstate">{dot}{title}</div><div className="ellip" style={{ fontSize: 15, fontWeight: 600 }}>{name}</div></div>
+            <button className="btn" onClick={() => set(W ? { work: null } : { rest: null })}>{over ? 'OK' : 'Stop'}</button></div>
         </div>;
         const setOf = (y, k) => 'Set ' + (k + 1) + ' of ' + y.rows.filter(r => !r.skipped).length + (y.meta?.minSets && k >= y.meta.minSets ? ' · optional' : '');
         const f = R?.from, fx = !W && f ? w.ex[f.ci] : null, ask = fx && countsReps(fx) && fx.rows[f.k], val = ask ? num(fx.rows[f.k].reps) : null;
@@ -1104,12 +1104,12 @@ function App({ pid, onSwitch }) {
         return <div className={'timer t-' + mode} role="dialog" aria-label="Timer">
           <div className="timerdrag" {...dragOn(1)}>
             <div className="grab" />
-            <div className="row between" style={{ width: '100%', minHeight: 44 }}><div className="lbl" style={{ color, fontSize: 18 }}>{title}</div>
-              <button className="btn btn-g row" aria-label="Minimise timer" style={{ gap: 4 }} onClick={() => minimise(true)}>Minimise <Chev dir="d" size={18} /></button></div>
+            <div className="row between" style={{ width: '100%', minHeight: 44 }}><div className="tstate" style={{ fontSize: 22, fontWeight: 700 }}>{dot}{title}</div>
+              <button className="btn btn-g row" aria-label="Minimise timer" style={{ gap: 4, color: '#C7C7CC' }} onClick={() => minimise(true)}>Minimise <Chev dir="d" size={18} /></button></div>
             <div className="timername">{!W && nx && <span className="muted">Next: </span>}{name}</div>
             <div className="muted" style={{ fontSize: 18 }}>{W ? setOf(x, W.k) : nx ? setOf(nx, nk) : ''}</div>
-            <div className={'num timernum' + (time.length > 5 ? ' long' : '')} style={{ color }}>{time}</div>
-            <div className="bar" style={{ width: '100%', height: 12 }}><div style={{ height: 12, width: pct + '%', background: color }} /></div>
+            <div className={'num timernum' + (time.length > 5 ? ' long' : '')}>{time}</div>
+            <div className="bar" style={{ width: '100%', height: 12 }}><div style={{ height: 12, width: pct + '%', background: '#F2F2F2' }} /></div>
             <div className="muted" style={{ fontSize: 18, minHeight: 24 }}>{W ? 'to ' + clock(W.dur) : ''}</div>
           </div>
           <div className="grow" />
