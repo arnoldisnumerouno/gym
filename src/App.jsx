@@ -119,6 +119,14 @@ const Name = ({ children }) => String(tr(children)).split(/(\S+-\S+)/).map((x, i
 // A workout with nothing ticked can be rebuilt from a reloaded program without losing anything.
 const touched = w => !!w?.ex?.some(x => (x.rows || []).some(r => r.done) || x.warm?.done || x.skipped);
 const loadSaved = pid => { try { return JSON.parse(localStorage.getItem(KEYS[pid])) || {}; } catch { return {}; } };
+// Everything of one person, without the Sheet key, packed into the address of the Kilov transfer page. Only the phone and Kilov see what is after #.
+async function kilovLink(pid, s) {
+  const { url, token, ...settings } = s.settings, lean = t => { const { prog, ...x } = t; return x; }; // eslint-disable-line no-unused-vars
+  const data = JSON.stringify({ pid, s: { ...lean(s), planTab: s.planTab || baseTab(pid), settings, sheetPlans: undefined, plans: (s.plans || []).map(t => ({ ...t, snap: lean(t.snap) })), history: s.history.map(({ body, ...h }) => h) } }); // eslint-disable-line no-unused-vars
+  const bytes = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+  let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); });
+  return 'https://gym.arnoldpismarovic.com/prijenos#' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
 async function fetchProgram(settings, tab) {
   if (!settings.url || !settings.token) throw new Error('Fill in the URL and key first.');
   const res = await fetch(settings.url + (settings.url.includes('?') ? '&' : '?') + 'action=program&token=' + encodeURIComponent(settings.token) + (tab ? '&tab=' + encodeURIComponent(tab) : ''));
@@ -1019,6 +1027,11 @@ function App({ pid, onSwitch }) {
     screen = (<>
       <div className="scroll">
         <div className="disp" style={{ fontSize: 34, paddingTop: 4 }}>Profile</div>
+        {P.ready && <div className="card col10">
+          <div className="lbl">Kilov</div>
+          <div className="muted" style={{ fontSize: 15 }}>Moves this person's workouts, weights and body weight to Kilov. Nothing is deleted here.</div>
+          <button className="btn btn-p" disabled={ui.busy === 'kilov'} onClick={async () => { setUi(u => ({ ...u, busy: 'kilov' })); try { window.location.href = await kilovLink(pid, s); } catch { say('This phone could not prepare the data'); } setUi(u => ({ ...u, busy: null })); }}>Move to Kilov</button>
+        </div>}
         <div className="card col10">
           <div className="lbl">Person</div>
           <div className="row" style={{ gap: 8 }}>{PEOPLE.map(([id, nm]) => <button key={id} className={'chip grow' + (id === pid ? ' chip-on' : '')} onClick={() => { if (id !== pid) onSwitch(id); }}>{nm}</button>)}</div>
