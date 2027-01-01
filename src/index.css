@@ -268,3 +268,7 @@ html,body,#root,.ph{background:#0F0F10}
 .eyebrow{font-size:15px}.toptitle{font-family:'Bebas Neue',Barlow,sans-serif;font-size:28px;line-height:1}.cur .ye{font-family:'Bebas Neue',Barlow,sans-serif;font-weight:400;font-size:28px;line-height:1}
 .card .muted.ellip{white-space:normal;overflow:visible}
 .chips .chipb{padding:0 8px}.sheet .grid4:has(.tall){grid-template-columns:repeat(3,minmax(0,1fr))}
+/* superset must be seen at a glance on a phone: yellow frame, lighter card, big label */
+.ssbox{background:#232327;box-shadow:0 0 0 2px #FFD600}.reorow.reoss{background:#232327;box-shadow:0 0 0 2px #FFD600}.reoss .ytag{display:inline-block;margin-bottom:4px}.sshead .muted{color:#D1D1D6}.sshead{gap:8px}.sshead .ytag{font-size:16px;line-height:20px}
+.ssbox .li{border-bottom-color:#4A4A50}.ssbox .li .num:first-child{color:#D1D1D6}.ssbox .li .lisub{color:#C7C7CC}
+.ssbox .li.curr,.sscard .ssrow.sson{background:#3A3A40}.sscard .ssrow{color:#D1D1D6}

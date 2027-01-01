@@ -43,11 +43,12 @@ export default function Reorder({ items, custom, onMove, onReset, onDone }) {
     <div className="abar"><b className="abtitle first">Reorder</b>{custom && <button className="btn smallbtn" onClick={onReset}>Reset</button>}</div>
     <div className="scroll"><div className="herosub">Drag, or use the arrows. Saved for this day, every week.</div>
     <div ref={box} className="reolist">{items.map((x, i) => (
-      <div key={x.id} className="reorow" style={shift(i)}>
+      <div key={x.id} className={'reorow' + (x.ss ? ' reoss' : '')} style={shift(i)}>
         <div className="reohandle" role="img" aria-label={'Drag ' + x.names[0]} {...handle(i)}><svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14" /></svg></div>
         <div style={{ flex: 1, minWidth: 0, padding: '8px 0' }}>
+          {x.ss && <span className="ytag">Superset</span>}
           {x.names.map(n => <div key={n} className="reoname">{n}</div>)}
-          <div className="ellip" style={{ fontSize: 15, color: x.ss ? '#FFD600' : '#A6A6AB' }}>{x.ss ? 'Superset' : x.sec}</div>
+          {!x.ss && <div className="ellip" style={{ fontSize: 15, color: '#A6A6AB' }}>{x.sec}</div>}
         </div>
         <button className="reobtn" aria-label={'Move up ' + x.names[0]} disabled={i === 0} onClick={() => onMove(i, i - 1)}><Arrow up /></button>
         <button className="reobtn" aria-label={'Move down ' + x.names[0]} disabled={i === items.length - 1} onClick={() => onMove(i, i + 1)}><Arrow /></button>
