@@ -139,10 +139,12 @@ textarea.in{min-height:96px;resize:vertical}
 .timer{animation:sheetUp .24s cubic-bezier(.2,.8,.2,1)}
 .timerdrag{width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;touch-action:none;user-select:none;-webkit-user-select:none}
 .grab{width:44px;height:5px;border-radius:99px;background:#6B6B70;flex-shrink:0}
-/* minimised: a bar above the bottom bar, in the layout so it never covers a button */
+/* minimised: one bar at the bottom, in the layout so it never covers a button; on the exercise screen it holds the next-exercise bar too */
 .timermini{order:1;flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 14px 10px;background:#262628;border-top:1px solid #4A4A4E;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;position:relative;z-index:3}
 .nextbar,.navbar{order:2}
+.timermini .nextbar{width:100%;padding:8px 0 4px;background:none;cursor:default}
 .ph:has(.timermini) .toast{bottom:calc(170px + env(safe-area-inset-bottom,0px))}
+.ph:has(.timermini .askfelt) .toast{bottom:calc(230px + env(safe-area-inset-bottom,0px))}
 .ph:has(.timer) .toast{bottom:40%}
 /* history rows: some are buttons, so drop the browser's own button frame and font */
 .histrow{box-sizing:border-box;width:100%;justify-content:space-between;gap:8px;min-height:52px;padding:8px 0;border:0;border-top:1px solid #3A3A3D;background:none;color:inherit;font:inherit;text-align:left}
