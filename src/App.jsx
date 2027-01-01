@@ -112,6 +112,9 @@ const Play = ({ size = 26 }) => <svg width={size} height={size} viewBox="0 0 24 
 
 const sideEn = t => (!t ? '' : /^lijev/i.test(t) ? 'Left' : /^desn/i.test(t) ? 'Right' : t);
 
+// "Pull-up" and the like stay in one piece when a title breaks into two lines.
+const Name = ({ children }) => String(children).split(/(\S+-\S+)/).map((x, i) => (i % 2 ? <span key={i} style={{ whiteSpace: 'nowrap' }}>{x}</span> : x));
+
 // A workout with nothing ticked can be rebuilt from a reloaded program without losing anything.
 const touched = w => !!w?.ex?.some(x => (x.rows || []).some(r => r.done) || x.warm?.done || x.skipped);
 const loadSaved = pid => { try { return JSON.parse(localStorage.getItem(KEYS[pid])) || {}; } catch { return {}; } };
@@ -492,7 +495,7 @@ function App({ pid, onSwitch }) {
         {P.weekNote(w.wn) && <div className="muted wknotetxt">{P.weekNote(w.wn)}</div>}
         {order && <div className="muted" style={{ fontSize: 15 }}>Your order.</div>}
         {blocks.map((b, i) => <div key={b.ix.join('_')}>
-          {(!i || blocks[i - 1].sec !== b.sec) && b.sec && <div className="sechead">{b.sec}</div>}
+          {(!i || blocks[i - 1].sec !== b.sec) && b.sec && <h2 className="sechead">{b.sec.split(' - ')[0]}{b.sec.includes(' - ') && <span>{b.sec.split(' - ').slice(1).join(' - ')}</span>}</h2>}
           {b.ss ? <div className="ssbox"><div className="sshead"><span className="ytag">Superset</span><span className="muted">{w.ex[b.ix[0]].meta?.restEach ? 'Rest after each' : 'No rest between'}</span></div>{units.filter(u => u.b === b).map(exRow)}</div> : units.filter(u => u.b === b).map(exRow)}
         </div>)}
       </div>
@@ -635,7 +638,7 @@ function App({ pid, onSwitch }) {
         {g && !isCheck && <div className="sscard ssbox"><div className="sshead"><span className="ytag">Superset</span><span className="muted">{w.ex[g[0]].meta?.restEach ? 'Rest after each: ' + g.map(j => fmtRest(w.ex[j].restSel || w.ex[j].rest)).join(', ') : (fin && gNext == null ? 'All rounds done' : 'Round ' + (Math.min(...g.filter(j => !finishedEx(w.ex[j])).map(j => nextOpen(w.ex[j]))) + 1) + ' of ' + Math.max(...g.map(j => w.ex[j].rows.filter(r => !r.skipped).length)) + ', then rest ' + fmtRest(ssRest(w.ex, g)))}</span></div>
           <div className="tabs2">{g.map((j, n) => { const x = w.ex[j], xs = splitSide(x.name), xf = finishedEx(x);
             return <button key={j} className={'ssrow' + (j === ci ? ' sson' : '')} aria-pressed={j === ci} onClick={() => j !== ci && go('exercise', { cur: j })}><small>{'ABCDEFGH'[n]}</small><span>{en(x.swap || xs.base)}{xs.side ? ', ' + sideEn(xs.side).toLowerCase() : ''}</span>{xf ? <i className="dk"><Tick size={16} /></i> : <small>{x.rows.filter(r => r.done).length}/{x.rows.filter(r => !r.skipped).length}</small>}</button>; })}</div></div>}
-        <div className="exhead"><div className="disp extitle">{en(e.swap || sd.base)}</div><button className="ibtn" aria-label="Exercise menu" onClick={() => setUi(u => ({ ...u, sheet: 'exmenu' }))}><More /></button></div>
+        <div className="exhead"><div className="disp extitle"><Name>{en(e.swap || sd.base)}</Name></div><button className="ibtn" aria-label="Exercise menu" onClick={() => setUi(u => ({ ...u, sheet: 'exmenu' }))}><More /></button></div>
         {sibs ? <div className="tabs2 sidetabs">{sibs.map(j => { const x = w.ex[j], xf = finishedEx(x); return <button key={j} className={'ssrow' + (j === ci ? ' sson' : '')} aria-pressed={j === ci} onClick={() => j !== ci && go('exercise', { cur: j })}><span>{sideEn(splitSide(x.name).side)}</span>{xf ? <i className="dk"><Tick size={16} /></i> : <small>{x.rows.filter(r => r.done).length}/{x.rows.filter(r => !r.skipped).length}</small>}</button>; })}</div> : sd.side && !g ? <div className="sidetag big">{sideEn(sd.side)}</div> : null}
         {e.swap && <div className="warntxt">Swapped from {en(sd.base)}. The result goes to its row in the Sheet.</div>}
         {e.painNote && <div className="warntxt">Last time you skipped this for pain or discomfort.</div>}
@@ -816,7 +819,7 @@ function App({ pid, onSwitch }) {
     const facts = (t, f) => { const q = f.Q; return q ? q.nWeeks + (q.nWeeks === 1 ? ' week' : ' weeks') + ' · ' + q.nDays + ' days/week · ' + q.minutes + ' min' : 'From the Sheet'; };
     const stColor = f => (f.state === 'active' ? '#30D158' : f.state === 'paused' ? '#FF9F0A' : '#A6A6AB');
     const Pill = ({ f }) => <span className="pill planpill" style={{ color: stColor(f) }}>{f.state === 'active' ? 'Active' : f.state === 'paused' ? 'Paused' : 'Not started'}</span>;
-    const Head = ({ t, f, big }) => <div className="col" style={{ gap: 4 }}><div className="row between"><div className="lbl">Plan {t.n}</div><Pill f={f} /></div><div className="disp" style={{ fontSize: big ? 44 : 32 }}>{short(t)}</div></div>;
+    const Head = ({ t, f, big }) => <div className="col" style={{ gap: 4 }}><div className="row between"><div className="muted eyebrow">Plan {t.n}</div><Pill f={f} /></div><div className="disp" style={{ fontSize: big ? 44 : 32 }}>{short(t)}</div></div>;
     const openT = all.find(t => t.tab === ui.planOpen);
     if (!openT) {
       screen = (<>
@@ -836,7 +839,7 @@ function App({ pid, onSwitch }) {
     } else if (openT.tab !== P.tab) {
       const f = infoOf(openT), q = f.Q, held = f.state === 'paused';
       screen = (<>
-        <TopBar left={<BackBtn label="Plans" onClick={() => setUi(u => ({ ...u, planOpen: null }))} />} center={<div style={{ fontSize: 17, fontWeight: 700 }}>Plan {openT.n}</div>} right={<span />} />
+        <TopBar left={<BackBtn label="Plans" onClick={() => setUi(u => ({ ...u, planOpen: null }))} />} center={<div className="toptitle">Plan {openT.n}</div>} right={<span />} />
         <div className="scroll">
           <div className="card col6"><Head t={openT} f={f} big /><div className="muted" style={{ fontSize: 15 }}>{facts(openT, f)}</div>{q?.focus && <div style={{ fontSize: 15, color: '#C7C7CC' }}>{q.focus}</div>}{f.total > 0 && <div className="muted" style={{ fontSize: 14 }}>{f.done} of {f.total} days done</div>}</div>
           <button className="btn btn-p" onClick={() => { setToast(null); setUi(u => ({ ...u, sheet: 'plan', planTo: openT })); }}>{held ? 'Resume this plan' : 'Start this plan'}</button>
@@ -850,7 +853,7 @@ function App({ pid, onSwitch }) {
       </>);
     } else {
     screen = (<>
-      <TopBar left={<BackBtn label="Plans" onClick={() => setUi(u => ({ ...u, planOpen: null }))} />} center={<div style={{ fontSize: 17, fontWeight: 700 }}>Plan {openT.n}</div>} right={<span />} />
+      <TopBar left={<BackBtn label="Plans" onClick={() => setUi(u => ({ ...u, planOpen: null }))} />} center={<div className="toptitle">Plan {openT.n}</div>} right={<span />} />
       <div className="scroll">
         <button className="card col6" style={{ borderColor: '#6B6B70', cursor: 'pointer' }} onClick={() => go('preview', { pvWeek: w.wn })}>
           <div className="lbl" style={{ color: '#30D158' }}>Active program</div>
@@ -885,7 +888,7 @@ function App({ pid, onSwitch }) {
     screen = (<>
       <TopBar left={<BackBtn label={back === 'preview' ? 'Weeks' : 'Plan'} onClick={() => go(back === 'preview' ? 'preview' : 'plans', back === 'preview' ? { pvWeek: n } : {})} />} center={<div style={{ fontSize: 17, fontWeight: 700 }}>{Q ? Q.dayName(n, d) : ''}</div>} right={<span />} />
       <div className="scroll">
-        <div><div className="lbl">{Q?.subtitle} · {Q?.weekName(n)}</div><div className="disp" style={{ fontSize: 40 }}>{Q?.dayName(n, d)}</div></div>
+        <div><div className="muted eyebrow">{Q?.subtitle} · {Q?.weekName(n)}</div><div className="disp" style={{ fontSize: 40 }}>{Q?.dayName(n, d)}</div></div>
         {D ? D.rows.map((r, i) => { if (typeof r === 'string') { return <div key={i} className="lbl" style={{ marginTop: 12 }}>{r}</div>; }
           const sd = splitSide(r[0]); if (isFollower(sd.side)) return null;
           const sets = r[3], first = typeof sets[0] === 'object' ? sets[0].label : sets[0], rest = Math.round((parseFloat(r[2]) || 1) * 60);

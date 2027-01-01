@@ -258,3 +258,11 @@ html,body,#root,.ph{background:#0F0F10}
 .hero{gap:0}.hero .herosub{margin-top:4px}.hero .main{margin-top:24px}.hero .pairbtn{margin-top:12px}.home{gap:12px}.home .calcard,.home .bwbox,.home .stats{margin-top:12px}
 .exscr>.facts{margin-top:0}.sumscr .stats{margin-top:0}.sumscr .huge{margin-top:-12px}.col8>.h2{margin-bottom:0}.reorow{gap:4px;padding-right:8px}.reohandle{width:44px}.reobtn+.reobtn{margin-left:4px}.reoname{overflow-wrap:break-word;line-height:1.25}
 .scroll{padding-left:24px;padding-right:24px}
+
+/* titles: screen 40, section 32, box and sheet 26, always larger than what they name (rows are 18) */
+.sechead,.abtitle,.h2,.sheettitle{font-family:'Bebas Neue',Barlow,sans-serif;font-weight:400;color:#FFF;line-height:1;letter-spacing:.01em}
+.wklist .sechead{font-size:32px;margin:0;padding:24px 0 8px}.sechead span{color:#A6A6AB;margin-left:12px}
+.sechead+.ssbox{margin-top:0!important}
+.abtitle{font-size:32px;position:relative;top:2px}.h2{font-size:28px}.sheettitle{font-size:28px}.caltitle{font-size:19px}
+.lbl{font-family:'Bebas Neue',Barlow,sans-serif;font-size:24px;font-weight:400;line-height:1.1;letter-spacing:.01em;color:#FFF}
+.eyebrow{font-size:15px}.toptitle{font-family:'Bebas Neue',Barlow,sans-serif;font-size:28px;line-height:1}.cur .ye{font-family:'Bebas Neue',Barlow,sans-serif;font-weight:400;font-size:28px;line-height:1}
