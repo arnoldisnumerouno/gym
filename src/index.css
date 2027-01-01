@@ -266,3 +266,5 @@ html,body,#root,.ph{background:#0F0F10}
 .abtitle{font-size:32px;position:relative;top:2px}.h2{font-size:28px}.sheettitle{font-size:28px}.caltitle{font-size:19px}
 .lbl{font-family:'Bebas Neue',Barlow,sans-serif;font-size:24px;font-weight:400;line-height:1.1;letter-spacing:.01em;color:#FFF}
 .eyebrow{font-size:15px}.toptitle{font-family:'Bebas Neue',Barlow,sans-serif;font-size:28px;line-height:1}.cur .ye{font-family:'Bebas Neue',Barlow,sans-serif;font-weight:400;font-size:28px;line-height:1}
+.card .muted.ellip{white-space:normal;overflow:visible}
+.chips .chipb{padding:0 8px}.sheet .grid4:has(.tall){grid-template-columns:repeat(3,minmax(0,1fr))}

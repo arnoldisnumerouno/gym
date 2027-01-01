@@ -1,11 +1,14 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { fileURLToPath } from 'node:url';
+const jsxFile = fileURLToPath(new URL('./src/jsx.js', import.meta.url));
 
 export default defineConfig({
   base: '/gym/',
+  resolve: { alias: { 'gym-jsx/jsx-runtime': jsxFile, 'gym-jsx/jsx-dev-runtime': jsxFile } },
   plugins: [
-    react(),
+    react({ jsxImportSource: 'gym-jsx' }),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon-192.png', 'icon-512.png'],

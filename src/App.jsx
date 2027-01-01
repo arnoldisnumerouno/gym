@@ -3,6 +3,7 @@ import { ARNOLD, ARNOLD_PLANS, PEOPLE, makePerson, KEYS, aaronBody, migrateAaron
 import { range, allKeys, iso, fromIso, addDays, dayDiff, toMonday, buildSched, growPlan } from './sched.js';
 import { switchPlan, baseTab, undoSkipIn } from './plans.js';
 import Reorder from './Reorder.jsx';
+import { tr, getLang, setLang } from './i18n.js';
 import { LEAD, countsReps, startWork, timedNext, nextOpen, finishWork, autoStart } from './timer.js';
 import { linkPct, isFollower, isLead, dayKey, makeWorkout, result, sheetRows, sheetText, nextDay, updateLog, fixLastSet, prevText, lastFelt, splitSide, num, fmt, en, ytUrl, saveBw, bwBars, RENAMED, warmShown, baseOf, dayTpl, ssGroup, ssAfterTick, ssRest, ssTickRest, toggleInGroup, leaveGroup, listOrder, orderBlocks, moveBlock, fixDates } from './logic.js';
 
@@ -113,7 +114,7 @@ const Play = ({ size = 26 }) => <svg width={size} height={size} viewBox="0 0 24 
 const sideEn = t => (!t ? '' : /^lijev/i.test(t) ? 'Left' : /^desn/i.test(t) ? 'Right' : t);
 
 // "Pull-up" and the like stay in one piece when a title breaks into two lines.
-const Name = ({ children }) => String(children).split(/(\S+-\S+)/).map((x, i) => (i % 2 ? <span key={i} style={{ whiteSpace: 'nowrap' }}>{x}</span> : x));
+const Name = ({ children }) => String(tr(children)).split(/(\S+-\S+)/).map((x, i) => (i % 2 ? <span key={i} style={{ whiteSpace: 'nowrap' }}>{x}</span> : x));
 
 // A workout with nothing ticked can be rebuilt from a reloaded program without losing anything.
 const touched = w => !!w?.ex?.some(x => (x.rows || []).some(r => r.done) || x.warm?.done || x.skipped);
@@ -413,7 +414,7 @@ function App({ pid, onSwitch }) {
             <button className="sqbtn" aria-label={mon ? 'Next month' : 'Next week'} disabled={!canNext} onClick={() => step(1)}><Chev dir="r" size={20} /></button>
             <button className="sqbtn calmore" aria-label={mon ? 'Show one week' : 'Show the whole month'} aria-expanded={mon} onClick={toggleMonth}><Chev dir={mon ? 'u' : 'd'} size={22} /></button>
           </div>
-          <div className="cal7 caldow">{'MTWTFSS'.split('').map((x, i) => <span key={i}>{x}</span>)}</div>
+          <div className="cal7 caldow">{(getLang() === 'hr' ? 'PUSČPSN' : 'MTWTFSS').split('').map((x, i) => <span key={i}>{x}</span>)}</div>
           <div className="cal7">{cells.map(c => <button key={c.t} data-day={c.t} className={'cald' + (c.did ? ' did' : c.today ? ' today' : c.planned ? ' plan' : '') + (c.out ? ' out' : '') + (ui.calDay === c.t ? ' sel' : '')}
             aria-label={niceDate(c.t) + (c.did ? ', done' : c.planned ? ', planned' : '') + (c.today ? ', today' : '')} onClick={() => setUi(u => ({ ...u, calDay: u.calDay === c.t ? null : c.t }))}><i>{c.did ? <Tick /> : c.num}</i></button>)}</div>
           {picked && <div className="calpanel">
@@ -492,7 +493,7 @@ function App({ pid, onSwitch }) {
         <div className="wktime"><div className="num bigtime">{mmss(elapsed)}</div>
           <button className="btn reobtnmain" onClick={() => setUi(u => ({ ...u, reorder: true }))}><Ic d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4" />Reorder</button></div>
         <div className="muted wkstat" style={{ fontSize: 15 }}>{P.weekName(w.wn)} · {WEEK_NAMES[w.wn - 1]} · {units.filter(unitFin).length} of {units.length} done</div>
-        {P.weekNote(w.wn) && <div className="muted wknotetxt">{P.weekNote(w.wn)}</div>}
+        {P.weekNote(w.wn) && <div translate="no" className="muted wknotetxt">{P.weekNote(w.wn)}</div>}
         {order && <div className="muted" style={{ fontSize: 15 }}>Your order.</div>}
         {blocks.map((b, i) => <div key={b.ix.join('_')}>
           {(!i || blocks[i - 1].sec !== b.sec) && b.sec && <h2 className="sechead">{b.sec.split(' - ')[0]}{b.sec.includes(' - ') && <span>{b.sec.split(' - ').slice(1).join(' - ')}</span>}</h2>}
@@ -642,8 +643,8 @@ function App({ pid, onSwitch }) {
         {sibs ? <div className="tabs2 sidetabs">{sibs.map(j => { const x = w.ex[j], xf = finishedEx(x); return <button key={j} className={'ssrow' + (j === ci ? ' sson' : '')} aria-pressed={j === ci} onClick={() => j !== ci && go('exercise', { cur: j })}><span>{sideEn(splitSide(x.name).side)}</span>{xf ? <i className="dk"><Tick size={16} /></i> : <small>{x.rows.filter(r => r.done).length}/{x.rows.filter(r => !r.skipped).length}</small>}</button>; })}</div> : sd.side && !g ? <div className="sidetag big">{sideEn(sd.side)}</div> : null}
         {e.swap && <div className="warntxt">Swapped from {en(sd.base)}. The result goes to its row in the Sheet.</div>}
         {e.painNote && <div className="warntxt">Last time you skipped this for pain or discomfort.</div>}
-        {e.how && <div className="exdesc"><div className={ui.descOpen === ci ? '' : 'clamp2'}>{e.how}</div>{e.how.length > 60 && <button className="sqbtn" aria-label={ui.descOpen === ci ? 'Show less' : 'Show the whole description'} aria-expanded={ui.descOpen === ci} onClick={() => setUi(u => ({ ...u, descOpen: u.descOpen === ci ? null : ci }))}><Chev dir={ui.descOpen === ci ? 'u' : 'd'} size={20} /></button>}</div>}
-        {e.note && <button className="notebox" onClick={() => setUi(u => ({ ...u, sheet: 'exnote', noteDraft: e.note }))}><Ic d="M4 20h4L19 9l-4-4L4 16v4z" size={18} /><span>{e.note}</span></button>}
+        {e.how && <div className="exdesc"><div translate="no" className={ui.descOpen === ci ? '' : 'clamp2'}>{e.how}</div>{e.how.length > 60 && <button className="sqbtn" aria-label={ui.descOpen === ci ? 'Show less' : 'Show the whole description'} aria-expanded={ui.descOpen === ci} onClick={() => setUi(u => ({ ...u, descOpen: u.descOpen === ci ? null : ci }))}><Chev dir={ui.descOpen === ci ? 'u' : 'd'} size={20} /></button>}</div>}
+        {e.note && <button className="notebox" onClick={() => setUi(u => ({ ...u, sheet: 'exnote', noteDraft: e.note }))}><Ic d="M4 20h4L19 9l-4-4L4 16v4z" size={18} /><span translate="no">{e.note}</span></button>}
         {!isCheck && <div className="chips"><button className="chipb restchip" aria-label={'Rest between sets ' + clock(restSel * 1000)} onClick={() => setUi(u => ({ ...u, sheet: 'rest' }))}><Ic d="M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z" size={18} />{clock(restSel * 1000)}</button>
           <button className="chipb" onClick={() => setUi(u => ({ ...u, sheet: 'swap', q: '' }))}><Ic d="M4 8h13l-3-3M20 16H7l3 3" size={18} />Swap</button>
           <button className="chipb" onClick={() => setUi(u => ({ ...u, sheet: 'ssPick', ssSel: (pairs.find(p => p.includes(baseOf(e))) || []).filter(b => b !== baseOf(e)) }))}><Ic d="M9 15l6-6M11 6l1.5-1.5a4 4 0 0 1 6 6L17 12M13 18l-1.5 1.5a4 4 0 0 1-6-6L7 12" size={18} />Superset</button></div>}
@@ -708,7 +709,7 @@ function App({ pid, onSwitch }) {
         <div className="muted" style={{ fontSize: 15 }}>Equipment busy? Pick another exercise from your program. The result is still written to this row.</div>
         <input className="in" placeholder="Search exercises" value={ui.q || ''} onChange={ev => setUi(u => ({ ...u, q: ev.target.value }))} />
         {e.swap && <button className="btn" onClick={() => { setEx(ci, x => { delete x.swap; return x; }); setUi(u => ({ ...u, sheet: null })); say('Back to ' + en(sd.base)); }}>Back to {en(sd.base)}</button>}
-        {LIB.filter(l => l.name !== sd.base && (l.name + ' ' + en(l.name)).toLowerCase().includes((ui.q || '').toLowerCase())).slice(0, 8).map(l => <button key={l.name} className="btn" style={{ textAlign: 'left' }} onClick={() => { setEx(ci, x => { x.swap = l.name; return x; }); setUi(u => ({ ...u, sheet: null })); say('Swapped to ' + en(l.name)); }}>{en(l.name)}</button>)}
+        {LIB.filter(l => l.name !== sd.base && (l.name + ' ' + en(l.name) + ' ' + tr(en(l.name))).toLowerCase().includes((ui.q || '').toLowerCase())).slice(0, 8).map(l => <button key={l.name} className="btn" style={{ textAlign: 'left' }} onClick={() => { setEx(ci, x => { x.swap = l.name; return x; }); setUi(u => ({ ...u, sheet: null })); say('Swapped to ' + en(l.name)); }}>{en(l.name)}</button>)}
         <button className="btn btn-g" onClick={() => setUi(u => ({ ...u, sheet: null }))}>Cancel</button>
       </div></div>}
       {ui.sheet === 'ssPick' && (() => { const me = baseOf(e), sel = ui.ssSel || [], opts = blocks.flatMap(b => b.names.map(n => ({ n, ix: b.ix.filter(i => baseOf(w.ex[i]) === n) }))).filter(o => o.n !== me && w.ex[o.ix[0]].kind !== 'check').filter((o, i, a) => a.findIndex(q => q.n === o.n) === i);
@@ -931,7 +932,7 @@ function App({ pid, onSwitch }) {
   // ---------------- EXERCISE LIBRARY ----------------
   else if (view === 'library') {
     const q = (s.libQ || '').toLowerCase(), f = s.libF || 'All';
-    const items = LIB.filter(l => (l.name + ' ' + en(l.name)).toLowerCase().includes(q) && (f === 'All' || l.days.includes(f)));
+    const items = LIB.filter(l => (l.name + ' ' + en(l.name) + ' ' + tr(en(l.name))).toLowerCase().includes(q) && (f === 'All' || l.days.includes(f)));
     screen = (<>
       <div className="scroll">
         <div className="disp" style={{ fontSize: 34, paddingTop: 4 }}>Exercises</div>
@@ -956,7 +957,7 @@ function App({ pid, onSwitch }) {
         <div className="disp" style={{ fontSize: 34 }}>{en(l.name)}</div>
         <a className="media" style={{ height: 150 }} href={ytUrl(l.name)} target="_blank" rel="noreferrer"><div className="playring"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg></div><div style={{ fontSize: 17, fontWeight: 600 }}>Watch how it's done</div></a>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>{l.days.map(x => <span key={x} className="tag">{x}</span>)}{l.sides && <span className="tag">{P.sides[0].toUpperCase() + P.sides.slice(1)}</span>}</div>
-        <div className="card"><div className="lbl" style={{ marginBottom: 8 }}>How to</div><div style={{ fontSize: 17, lineHeight: 1.45 }}>{l.how}</div></div>
+        <div className="card"><div className="lbl" style={{ marginBottom: 8 }}>How to</div><div translate="no" style={{ fontSize: 17, lineHeight: 1.45 }}>{l.how}</div></div>
         <div className="card col"><div className="lbl" style={{ marginBottom: 4 }}>Plan in {P.title}</div>
           {l.plan.map((p, i) => <div key={i} className="row between" style={{ minHeight: 34, borderTop: '1px solid #3A3A3D' }}><span>T{p.wk} · {p.d}</span><span className="num" style={{ fontSize: 17, color: '#C7C7CC' }}>{planLbl(p.sets, p.set)}</span></div>)}
         </div>
@@ -1000,7 +1001,7 @@ function App({ pid, onSwitch }) {
         <BackBtn label={back === 'preview' ? 'Plan' : 'Profile'} onClick={() => go(back)} />
         {!h ? <div className="muted">This workout is no longer in history.</div> : <>
           <div><div className="lbl">{h.date} · {h.dur} · {h.sets} sets</div><div className="disp" style={{ fontSize: 30 }}>{h.name}</div></div>
-          {h.note && <div className="card"><div className="lbl">Note</div><div style={{ fontSize: 16 }}>{h.note}</div></div>}
+          {h.note && <div className="card"><div className="lbl">Note</div><div translate="no" style={{ fontSize: 16 }}>{h.note}</div></div>}
           {items.map((x, i) => (<div key={i} className="card col pastex" style={{ padding: '12px 12px', gap: 4 }}>
             <div className="row between baseline"><div style={{ fontWeight: 700, fontSize: 17 }}>{x.name}</div>{x.felt && <span style={{ fontSize: 14, color: FELT_COLOR[x.felt] || '#C7C7CC' }}>{x.felt}</span>}</div>
             {x.lines.map((l, j) => <div key={j} className="muted" style={{ fontSize: 15 }}>{l}</div>)}
@@ -1022,6 +1023,10 @@ function App({ pid, onSwitch }) {
           <div className="lbl">Person</div>
           <div className="row" style={{ gap: 8 }}>{PEOPLE.map(([id, nm]) => <button key={id} className={'chip grow' + (id === pid ? ' chip-on' : '')} onClick={() => { if (id !== pid) onSwitch(id); }}>{nm}</button>)}</div>
           <div className="muted" style={{ fontSize: 14 }}>Each person has their own program, history and Sheet on this phone.</div>
+        </div>
+        <div className="card col10">
+          <div className="lbl">Language</div>
+          <div className="row" style={{ gap: 8 }}>{[['en', 'English'], ['hr', 'Hrvatski']].map(([id, nm]) => <button key={id} lang={id} className={'chip grow' + (getLang() === id ? ' chip-on' : '')} aria-pressed={getLang() === id} onClick={() => { setLang(id); setUi(u => ({ ...u })); }}>{nm}</button>)}</div>
         </div>
         {P.ready && <div className="card col6"><div className="row between baseline"><div className="lbl">Level {level}</div><div className="muted" style={{ fontSize: 14 }}>{s.xp} / {xpNext} XP</div></div><div style={{ fontWeight: 700 }}>{LEVELS[Math.min(level - 1, LEVELS.length - 1)]}</div>
           <div className="bar"><div style={{ width: Math.round(((s.xp - (level - 1) * 500) / 500) * 100) + '%' }} /></div></div>}
