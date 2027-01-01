@@ -122,7 +122,7 @@ const loadSaved = pid => { try { return JSON.parse(localStorage.getItem(KEYS[pid
 // Everything of one person, without the Sheet key, packed into the address of the Kilov transfer page. Only the phone and Kilov see what is after #.
 async function kilovLink(pid, s) {
   const { url, token, ...settings } = s.settings, lean = t => { const { prog, ...x } = t; return x; }; // eslint-disable-line no-unused-vars
-  const data = JSON.stringify({ pid, s: { ...lean(s), planTab: s.planTab || baseTab(pid), settings, sheetPlans: undefined, plans: (s.plans || []).map(t => ({ ...t, snap: lean(t.snap) })), history: s.history.map(({ body, ...h }) => h) } }); // eslint-disable-line no-unused-vars
+  const data = JSON.stringify({ pid, s: { ...lean(s), planTab: s.planTab || baseTab(pid), settings, sheetPlans: undefined, plans: (s.plans || []).map(t => ({ ...t, snap: lean(t.snap) })), history: s.history.map(({ body, ...h }) => (h.ex || !body?.rows ? h : { ...h, body: { rows: body.rows } })) } }); // workouts before 9.12.2026 only have the text that went to the Sheet
   const bytes = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
   let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); });
   return 'https://gym.arnoldpismarovic.com/prijenos#' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
