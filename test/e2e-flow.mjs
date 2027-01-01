@@ -12,7 +12,7 @@ const bad = new Map();
 const rules = async n => { await p.waitForTimeout(330);
   (await p.evaluate(() => { const out = [], box = document.querySelector('.fullpage,.sheet,.timer') || document.querySelector('.ph'), vis = e => e.getBoundingClientRect().width > 0;
     const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
-    const red = [...box.querySelectorAll('button')].filter(e => vis(e) && getComputedStyle(e).backgroundColor === 'rgb(255, 43, 74)'); if (red.length > 1) out.push('red buttons: ' + red.map(e => e.textContent).join(' / '));
+    const red = [...box.querySelectorAll('button')].filter(e => vis(e) && getComputedStyle(e).backgroundColor === 'rgb(224, 24, 58)'); if (red.length > 1) out.push('red buttons: ' + red.map(e => e.textContent).join(' / '));
     box.querySelectorAll('button,a,input').forEach(e => { if (!vis(e) || e.closest('.navbar')) return; const r = e.getBoundingClientRect(), id = (e.getAttribute('aria-label') || e.textContent).slice(0, 40);
       if (r.height < 43.5 || r.width < 40) out.push('small ' + id + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)); if (r.right > 361 || r.left < -1) out.push('off screen ' + id);
       if (e.matches('.btn') && ['rgba(0, 0, 0, 0)', 'transparent'].includes(getComputedStyle(e).backgroundColor) && !e.closest('.timer')) out.push('looks like text: ' + id); });

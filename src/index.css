@@ -11,7 +11,7 @@ a{color:#C7C7CC}
 .ph{height:100dvh;max-width:560px;margin:0 auto;position:relative;overflow:hidden;background:#121212;color:#F2F2F2;font-family:'Barlow',system-ui,sans-serif;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 .card{background:#1C1C1E;border:1px solid #3A3A3D;border-radius:16px;padding:12px;color:#F2F2F2;font-family:inherit;font-size:17px;text-align:left}
 .btn{font-family:inherit;font-size:17px;font-weight:600;border-radius:12px;min-height:44px;padding:0 12px;border:1px solid #4A4A4E;background:#1C1C1E;color:#F2F2F2;cursor:pointer}
-.btn-p,.btn-w{background:#FF2B4A;border-color:#FF2B4A;color:#121212}
+.btn-p,.btn-w{background:#E0183A;border-color:#E0183A;color:#FFF}
 .btn-g{background:transparent;border-color:transparent;color:#C7C7CC;padding:0 8px}
 .btn-o{background:transparent;color:#F2F2F2;border-color:#4A4A4E}
 .btn[disabled]{opacity:.45;cursor:default}
@@ -227,7 +227,7 @@ html,body,#root,.ph{background:#0F0F10}
 .cur{background:#1C1C1F;border-radius:20px;padding:12px;margin:12px -4px;display:flex;flex-direction:column;gap:12px;scroll-margin:20px}.curhead{display:flex;align-items:center;gap:8px}.curhead>div:first-child{flex:1;min-width:0}.ye{color:#FFD600;font-size:18px}.cursub{font-size:15px;line-height:1.3;margin-top:4px}
 .curgrid{display:grid;grid-template-columns:1fr 1fr;gap:24px;position:relative}.curgrid:not(.one)::after{content:'';position:absolute;left:50%;top:0;bottom:0;width:1px;background:#3C3C41}.curgrid.one{grid-template-columns:1fr}.curgrid>div{min-width:0}.curgrid .pm{gap:8px;margin-top:8px}.curgrid .pm .btn{font-size:24px;padding:0}
 .cur .bandbtn{font:600 15px/1.15 Barlow,sans-serif}
-.cur .donebtn,.tick.donebtn{height:auto;border:0;border-radius:16px}.cur .donebtn.btn-p{background:#FF2B4A;color:#0F0F10}.tick.donebtn.btn{width:100%}
+.cur .donebtn,.tick.donebtn{height:auto;border:0;border-radius:16px}.cur .donebtn.btn-p{background:#E0183A;color:#FFF}.tick.donebtn.btn{width:100%}
 .addrow{margin-top:0}.h2{font-size:18px;font-weight:700;line-height:1.25;display:block;margin-bottom:8px}.askfelt,.feltsaved{margin-top:8px;display:flex;flex-direction:column}.feltb{text-transform:capitalize;min-height:54px!important}.askfelt .muted{font-size:15px;margin:-4px 0 8px}
 .feltsaved .chip,.feltline .chip,.feltlocked span{text-transform:capitalize}.feltline{padding-bottom:12px;border-bottom:1px solid #34343A}
 .timermini{flex-direction:row;background:#FFD600;color:#0F0F10;border:0;padding:12px 12px 12px 24px;gap:8px;width:100%}.minititle{font-size:15px;font-weight:700}.timermini .minitime{font-size:60px;line-height:.9;min-width:86px}.timermini .bk{background:#0F0F10;border-color:#0F0F10;color:#FFF;font-weight:700;font-size:17px;border-radius:14px;min-height:52px!important;height:52px;width:auto;padding:0 12px;flex:none!important}.mininext{font-size:15px;font-weight:600;line-height:1.25;min-width:0}
@@ -245,7 +245,7 @@ html,body,#root,.ph{background:#0F0F10}
 .sscard.ssbox{padding:12px 8px 8px}.sscard .sshead{padding:0 8px}.sscard .tabs2{gap:0;margin-top:8px}.sscard .ssrow{background:none;min-height:46px;border-radius:10px;color:#C7C7CC}.sscard .ssrow.sson{background:#2C2C31;box-shadow:none;color:#FFF}.sscard .sson small:first-child{color:#FFD600;font-weight:700}
 .rnobtn{background:none;color:#C7C7CC}.r{min-height:54px}.r.d .field{border-color:transparent}.r.d .field:focus{border-color:#FFF}
 .cur{margin:12px -4px;padding:12px}.curgrid .pm{margin-top:12px}
-.donebar .donebtn.btn,.donebar .starttimer{flex:1 1 0;width:auto}.donebar .grow+.donebtn.btn{flex:0 0 150px;height:58px}.donebar .tick.donebtn.btn{min-height:58px}.donebar .donebtn:not(.btn-p){background:#36363C;color:#FFF}.donebar .donebtn.btn-p{background:#FF2B4A;color:#0F0F10}
+.donebar .donebtn.btn,.donebar .starttimer{flex:1 1 0;width:auto}.donebar .grow+.donebtn.btn{flex:0 0 150px;height:58px}.donebar .tick.donebtn.btn{min-height:58px}.donebar .donebtn:not(.btn-p){background:#36363C;color:#FFF}.donebar .donebtn.btn-p{background:#E0183A;color:#FFF}
 .wklist .sechead{padding:24px 0 8px}.wklist .wktime+.sechead,.wktime{margin-bottom:0}.wktime{margin-top:8px}.li{min-height:76px}.wklist .ssbox{margin-top:24px;padding-top:12px}
 .home{gap:12px}.home .calcard,.home .bwbox{margin-top:24px}.home .stats{margin-top:24px}
 .sumscr{gap:24px}
