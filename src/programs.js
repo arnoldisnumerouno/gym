@@ -67,12 +67,12 @@ export const SS_AARON = {
 export const SS_JELENA = {
   A: [['Hip Thrust (machine)', 'Face Pull'], ['Leg Press', 'Lat Pulldown'], ['Machine Chest Press', 'Hip Abduction Machine']],
   B: [['Bulgarian Split Squat', 'Seated Cable Row'], ['Cable Kickback', 'Machine Shoulder Press'], ['Hip Adduction Machine', 'Sit-Up']],
-  C: [['Smith Machine Squat', 'Low Row'], ['Seated Leg Curl', 'Dumbbell Biceps Curl'], ['Hip Abduction Machine', 'Triceps Pushdown']],
+  C: [['Smith Machine Squat', 'Close-Grip Lat Pulldown'], ['Seated Leg Curl', 'Dumbbell Biceps Curl'], ['Hip Abduction Machine', 'Triceps Pushdown']],
   D: [['Standing Calf Raise', 'Y Raise (bent over)'], ['Cable Kickback', 'Hammer Curl'], ['Cable Hip Abduction', 'Overhead Cable Triceps Extension']],
 };
 
-// Exercises swapped in a Sheet: saved superset pairs on the phone follow the new name (Jelena 2026-12-13, weeks 2-6).
-export const SS_RENAMED = { aaron: { 'Dead Bug': 'Back Extension' }, jelena: { 'Hip Thrust (machine) light': 'Smith Machine Squat', 'Glute Bridge (pause)': 'Standing Calf Raise' } };
+// Exercises swapped in a Sheet: saved superset pairs on the phone follow the new name (Jelena 2026-12-13, weeks 2-6; 2027-01-01 Low Row, weeks 4-6).
+export const SS_RENAMED = { aaron: { 'Dead Bug': 'Back Extension' }, jelena: { 'Low Row': 'Close-Grip Lat Pulldown', 'Hip Thrust (machine) light': 'Smith Machine Squat', 'Glute Bridge (pause)': 'Standing Calf Raise' } };
 export const renamePairs = (ss, map) => Object.fromEntries(Object.entries(ss || {}).map(([k, list]) => [k, (list || []).map(p => p.map(b => (map || {})[b] || b))]));
 
 // A Sheet tab can name its own days per week (row "DAYS: A, B, C"); 3 days = Mon, Wed, Fri.
