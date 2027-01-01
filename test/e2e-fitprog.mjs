@@ -3,7 +3,7 @@ import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
 const URL = 'http://localhost:4173/gym/';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const browser = await chromium.launch(); const page = await browser.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
-await page.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1')); // timer as a small bar
+await page.addInitScript(() => localStorage.getItem('gym_timer_bar') ?? localStorage.setItem('gym_timer_bar', '1')); // timer as a small bar
 await page.goto(URL); await page.waitForSelector('text=Open workout');
 // open Dan 2 via Plans, tick one set of Scapular pull-up, then strip Sklekovi to fake the old version
 await page.click('.navb >> text=Plans'); await page.click('.planon'); await page.click('text=Active program'); await page.click('text=Open Dan 2 >> nth=0');

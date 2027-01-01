@@ -2,7 +2,7 @@
 import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const br = await chromium.launch(), page = await (await br.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })).newPage();
-await page.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1'));
+await page.addInitScript(() => localStorage.getItem('gym_timer_bar') ?? localStorage.setItem('gym_timer_bar', '1'));
 await page.goto('http://localhost:4173/gym/'); await page.waitForSelector('.navb');
 await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_v1')), h = (n, i) => ({ ts: Date.now() - i * 864e5, key: '1_' + i, name: n, date: 'Thu 31.12.', dur: '65:12', sets: 25, synced: true, err: '' }); s.history = [h('Tjedan 2 · Dan 1', 0), h('Tjedan 1 · Dan 4', 1), { ...h('Tjedan 1 · Dan 3', 2), skip: true, reason: 'No time' }]; localStorage.setItem('gym_v1', JSON.stringify(s)); });
 await page.reload(); await page.waitForSelector('.navb');

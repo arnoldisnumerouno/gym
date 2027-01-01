@@ -6,7 +6,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
-await page.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1')); // timer as a small bar
+await page.addInitScript(() => localStorage.getItem('gym_timer_bar') ?? localStorage.setItem('gym_timer_bar', '1')); // timer as a small bar
 let posted = null, gets = 0;
 await ctx.route('https://script.google.com/**', async r => {
   const hd = { 'access-control-allow-origin': '*' };
@@ -28,23 +28,23 @@ await page.click('button.btn-p >> text=Load program'); await page.waitForSelecto
 await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_aaron_v1')); s.ss = {}; localStorage.setItem('gym_aaron_v1', JSON.stringify(s)); }); await page.reload(); await page.waitForSelector('text=Reload program from Sheet');
 ok(gets === 1, 'program fetched once');
 await page.click('.navb >> text=Home'); await page.waitForSelector('text=Hi, Aaron');
-ok(/DAY A/i.test(await page.locator('.card .disp').first().innerText()), 'home: next is Day A');
+ok(/DAY A/i.test(await page.locator('.hero .disp').first().innerText()), 'home: next is Day A');
 await page.screenshot({ path: 'test/aaron-home.png' });
 await page.click('text=Open workout'); await page.click('text=Start workout');
 await page.screenshot({ path: 'test/aaron-workout.png' });
 ok(await page.locator('text=Note for week 1.').count() === 1, 'week note shown');
 await page.click('.exrow >> text=Cat-Cow'); await page.locator('.setrow:not(.warmrow) .tick').first().click();
-ok(await page.locator('.ringwrap').count() === 0, 'warm-up tick does not start rest timer');
+ok(await page.locator('.timermini').count() === 0, 'warm-up tick does not start rest timer');
 await page.screenshot({ path: 'test/aaron-warmup.png' });
-await page.click('text=Exercises'); await page.click('.exrow >> text=Leg Press');
-await page.locator('.setrow:not(.warmrow) input').nth(1).fill('25'); await page.locator('.setrow:not(.warmrow) input').nth(1).blur();
+await page.click('.backbtn'); await page.click('.exrow >> text=Leg Press');
+await page.locator('[aria-label="Set 1 weight"]').fill('25'); await page.locator('[aria-label="Set 1 weight"]').blur();
 for (let k = 0; k < 2; k++) await page.locator('.setrow:not(.warmrow) .tick').nth(k).click();
-ok(await page.locator('.setrow:not(.warmrow) input').nth(3).inputValue() === '25', 'set 2 follows weight 25');
+ok(await page.locator('[aria-label="Set 2 weight"]').inputValue() === '25', 'set 2 follows weight 25');
 await page.screenshot({ path: 'test/aaron-exercise.png' });
-await page.click('text=Exercises'); await page.click('.exrow >> text=Single-Leg Leg Extension >> nth=0');
-ok(await page.locator('.sidetag.big >> text=Right').count() === 1 && await page.locator('.setrow:not(.warmrow)').count() === 3, 'leg extension right: 3 sets');
+await page.click('.backbtn'); await page.click('.exrow >> text=Single-Leg Leg Extension >> nth=0');
+ok(await page.locator('.sidetabs .sson >> text=Right').count() === 1 && await page.locator('.setrow:not(.warmrow)').count() === 3, 'leg extension right: 3 sets');
 await page.reload(); await page.waitForSelector('.setrow:not(.warmrow)'); ok(await page.locator('.setrow:not(.warmrow)').count() === 3, 'after reload still on Aaron exercise');
-await page.click('text=Exercises'); await page.click('text=Finish workout');
+await page.click('.backbtn'); await page.click('.finishbtn');
 await page.click('.chip >> text=ok >> nth=0');
 await page.screenshot({ path: 'test/aaron-summary.png', fullPage: true });
 await page.click('text=Save and close'); await page.waitForTimeout(800);
@@ -54,7 +54,7 @@ ok(lp && lp.weight === 25 && lp.done === true && lp.felt === 'ok', 'leg press ro
 ok(posted && posted.rows.find(r => r.name === 'Cat-Cow').done === true && posted.rows.find(r => r.name === 'Machine Chest Press').done === false, 'cat-cow done, chest press not');
 await page.click('.navb >> text=Profile'); await page.waitForTimeout(300);
 ok(await page.locator('text=in Sheet ✓').count() === 1, 'Aaron history synced');
-await page.click('.navb >> text=Home'); ok(/DAY B/i.test(await page.locator('.card .disp').first().innerText()), 'next session is Day B');
+await page.click('.navb >> text=Home'); ok(/DAY B/i.test(await page.locator('.hero .disp').first().innerText()), 'next session is Day B');
 for (const t of ['Plans', 'Exercises']) { await page.click('.navb >> text=' + t); await page.waitForTimeout(300); await page.screenshot({ path: 'test/aaron-' + t.toLowerCase() + '.png' }); }
 await page.click('.navb >> text=Plans'); await page.click('.planon'); await page.click('text=Active program'); ok(await page.locator('text=Open Day A').count() >= 1, 'preview opens');
 await page.screenshot({ path: 'test/aaron-preview.png' });

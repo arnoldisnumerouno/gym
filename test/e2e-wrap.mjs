@@ -7,7 +7,7 @@ const b = await chromium.launch(), seen = new Map(); let who = 'Arnold';
 const ctx = await b.newContext({ viewport: { width: W, height: 740 }, hasTouch: true, isMobile: true });
 await ctx.route('https://script.google.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, program: PROG[who] }) }));
 const p = await ctx.newPage(); p.setDefaultTimeout(8000);
-await p.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1'));
+await p.addInitScript(() => localStorage.getItem('gym_timer_bar') ?? localStorage.setItem('gym_timer_bar', '1'));
 const scan = async n => {
   await p.waitForTimeout(260);
   const r = await p.evaluate(() => {
@@ -16,7 +16,7 @@ const scan = async n => {
       const c = getComputedStyle(e), R = e.getBoundingClientRect(), t = (e.textContent || '').trim(); if (!R.width || !t) return;
       const own = [...e.childNodes].some(x => x.nodeType === 3 && x.textContent.trim()), id = ' ' + e.tagName + '.' + e.className + ' | ' + t.slice(0, 60);
       if (c.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1) out.push('CUT ' + id);
-      if (c.webkitLineClamp !== 'none' && e.scrollHeight > e.clientHeight + 2) out.push('CUT ' + id);
+      if (c.webkitLineClamp !== 'none' && !(e.closest('.exdesc') && e.nextElementSibling) && e.scrollHeight > e.clientHeight + 2) out.push('CUT ' + id);
       if (own && R.right > innerWidth + 1) out.push('OFF ' + id);
       if (own && e.closest('.btn,.chip,.lbl,.pill,.sidetag,.backbtn') && !e.closest('.nextname') && !e.querySelector('svg')) {
         const g = document.createRange(); g.selectNodeContents(e); const tops = [...g.getClientRects()].filter(q => q.width > 1).map(q => q.top);
@@ -37,17 +37,17 @@ for (who of ['Arnold', 'Kružni trening', 'Jelena', 'Aaron']) {
     await p.click('button.btn-p >> text=Load program'); await p.waitForSelector('text=Reload program from Sheet');
   }
   await scan('Profile'); for (const t of ['Plans', 'Exercises', 'Market', 'Home']) { await p.click('.navb >> text=' + t); await scan(t); }
-  const show = p.locator('text=Show days'); if (await show.count()) { await show.click(); await scan('Home days'); }
-  await p.locator('.card .btn-p').first().click(); await scan('workout');
-  await p.click('text=Reorder'); await scan('reorder'); await p.click('button >> text=/^Done$/'); await p.click('text=Start workout');
+  await p.locator('.cald.plan').first().click().catch(() => {}); await scan('Home day'); await p.click('.calmore'); await scan('Home month');
+  await p.locator('.hero .btn-p').first().click(); await scan('workout');
+  await p.click('text=Reorder'); await scan('reorder'); await p.click('text=Save order'); await p.click('text=Start workout');
   const n = await p.locator('.exrow').count();
   for (let i = 0; i < n; i++) {
     await p.locator('.exrow').nth(i).click(); await scan('exercise');
     const t = p.locator('.setrow:not(.warmrow) .tick');
-    if (await t.count()) { await t.first().click(); await scan('exercise + timer'); if (await p.locator('.ministop').count()) await p.click('.ministop'); else if (await p.locator('.timermini').count()) { await p.click('.timermini .feltskip'); if (await p.locator('.ministop').count()) await p.click('.ministop'); } }
+    if (await t.count()) { await t.first().click(); await scan('exercise + timer'); if (await p.locator('.ministop').count()) await p.click('.ministop');  }
     await p.locator('.backbtn').first().click();
   }
-  await scan('workout started'); await p.click('text=Finish workout'); await scan('summary');
+  await scan('workout started'); await p.click('.finishbtn'); await scan('summary');
   await p.evaluate(() => { for (const k of Object.keys(localStorage)) { try { const s = JSON.parse(localStorage[k]); if (s && s.view) { s.view = 'home'; s.rest = null; localStorage[k] = JSON.stringify(s); } } catch { /* other keys */ } } });
   await p.reload(); await p.waitForSelector('.navb');
 }

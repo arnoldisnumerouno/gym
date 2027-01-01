@@ -5,10 +5,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const page = await ctx.newPage();
-await page.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1')); // timer as a small bar
+await page.addInitScript(() => localStorage.getItem('gym_timer_bar') ?? localStorage.setItem('gym_timer_bar', '1')); // timer as a small bar
 await page.goto(URL); await page.evaluate(() => localStorage.clear()); await page.reload();
 await page.waitForSelector('text=Open workout');
-await page.fill('#bwin', '82.4'); await page.click('.card:has(#bwin) >> text=Save');
+await page.fill('#bwin', '82.4'); await page.click('.bwbox >> text=Save');
 const t = page.locator('.toast'); await t.waitFor(); await page.waitForTimeout(400);
 const b = await t.boundingBox(), nav = await page.locator('.navbar').boundingBox();
 ok(b.y > 915 / 2, 'toast in bottom half (y=' + Math.round(b.y) + ')');

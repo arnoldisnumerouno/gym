@@ -4,7 +4,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const page = await ctx.newPage();
-await page.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1')); // timer as a small bar
+await page.addInitScript(() => localStorage.getItem('gym_timer_bar') ?? localStorage.setItem('gym_timer_bar', '1')); // timer as a small bar
 const errs = []; page.on('pageerror', e => errs.push(e.message));
 let posted = null;
 await ctx.route('https://script.google.com/**', async r => { posted = JSON.parse(r.request().postData()); await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, written: (posted.rows || []).length }) }); });
@@ -17,17 +17,17 @@ await page.click('.navb >> text=Home');
 await page.click('text=Open workout'); await page.click('text=Start workout');
 await page.screenshot({ path: 'test/shot-workout.png' });
 await page.click('text=Barbell back squat');
-await page.locator('.setrow:not(.warmrow) input').nth(1).fill('87.5'); await page.locator('.setrow:not(.warmrow) input').nth(1).blur();
+await page.locator('[aria-label="Set 1 weight"]').fill('87.5'); await page.locator('[aria-label="Set 1 weight"]').blur();
 await page.locator('.setrow:not(.warmrow) .tick').first().click();
 await page.screenshot({ path: 'test/shot-exercise.png' }); await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 700)); await page.screenshot({ path: 'test/shot-exercise2.png' });
-const before = await page.locator('.setrow:not(.warmrow) input').nth(3).inputValue();
+const before = await page.locator('[aria-label="Set 2 weight"]').inputValue();
 // simulate phone lock: reload
 await page.reload(); await page.waitForSelector('.setrow:not(.warmrow)');
 ok((await page.locator('.scroll .disp').first().innerText()).toUpperCase() === 'BARBELL BACK SQUAT', 'after reload still on same exercise');
 ok(await page.locator('.setrow:not(.warmrow) .tick.on').count() === 1, 'after reload set 1 still done');
-ok(await page.locator('.setrow:not(.warmrow) input').nth(1).inputValue() === '87.5', 'after reload weight kept');
+ok(await page.locator('[aria-label="Set 1 weight"]').inputValue() === '87.5', 'after reload weight kept');
 ok(before === '87.5' || before === '87.5', 'next sets follow weight change: ' + before);
-ok(await page.locator('.ringwrap').count() === 1, 'rest timer survives reload');
+ok(await page.locator('.timermini').count() === 1, 'rest timer survives reload');
 // offline
 await page.evaluate(() => navigator.serviceWorker.ready);
 await page.reload(); // ensure SW controls page
@@ -39,7 +39,7 @@ await ctx.setOffline(false);
 const man = await page.evaluate(async () => { const l = document.querySelector('link[rel=manifest]'); return l ? (await fetch(l.href)).json() : null; });
 ok(man && man.display === 'standalone' && man.icons.some(i => i.sizes === '512x512') && man.start_url === '/gym/', 'manifest installable fields');
 // finish & sync
-await page.click('text=Exercises'); await page.click('text=Finish workout');
+await page.click('.backbtn'); await page.click('.finishbtn');
 await page.screenshot({ path: 'test/shot-summary.png' });
 await page.click('text=Save and close');
 await page.waitForTimeout(800);
@@ -48,7 +48,7 @@ ok(posted && posted.rows[6].name === 'Cucanj sa sipkom' && posted.rows[6].values
 await page.waitForTimeout(500); await page.click('.navb >> text=Profile');
 ok(await page.locator('text=in Sheet ✓').count() === 1, 'history shows synced');
 await page.click('.navb >> text=Home');
-ok(/DAN 2/i.test(await page.locator('.card .disp').first().innerText()), 'home moves to Dan 2');
+ok(/DAN 2/i.test(await page.locator('.hero .disp').first().innerText()), 'home moves to Dan 2');
 ok(errs.length === 0, 'no page errors ' + errs.join('; '));
 for (const t of ['Plans', 'Exercises', 'Market', 'Profile']) { await page.click('.navb >> text=' + t); await page.waitForTimeout(400); await page.screenshot({ path: 'test/shot-' + t.toLowerCase() + '.png' }); }
 await page.click('.navb >> text=Exercises'); await page.click('text=Conventional deadlift'); ok(await page.locator('text=Plan in Back to gym').count() === 1, 'exercise detail opens'); await page.screenshot({ path: 'test/shot-detail.png' });

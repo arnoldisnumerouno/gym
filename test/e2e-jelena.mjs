@@ -6,7 +6,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
-await page.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1')); // timer as a small bar
+await page.addInitScript(() => localStorage.getItem('gym_timer_bar') ?? localStorage.setItem('gym_timer_bar', '1')); // timer as a small bar
 let posted = null;
 await ctx.route('https://script.google.com/**', async r => {
   const hd = { 'access-control-allow-origin': '*' };
@@ -22,19 +22,19 @@ await page.click('button.btn-p >> text=Load program'); await page.waitForSelecto
 // supersets off here: this test checks one exercise at a time (supersets: test/e2e-superset.mjs)
 await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_jelena_v1')); s.ss = {}; localStorage.setItem('gym_jelena_v1', JSON.stringify(s)); }); await page.reload(); await page.waitForSelector('text=Reload program from Sheet');
 await page.click('.navb >> text=Home'); await page.waitForSelector('text=Hi, Jelena');
-ok(/DAY A/i.test(await page.locator('.card .disp').first().innerText()), 'home: next is Day A');
+ok(/DAY A/i.test(await page.locator('.hero .disp').first().innerText()), 'home: next is Day A');
 await page.screenshot({ path: 'test/jelena-home.png' });
 // go to Day B through Plans
 await page.click('.navb >> text=Plans'); await page.click('.planon'); await page.click('text=Active program'); await page.click('text=Open Day B >> nth=0');
 await page.waitForTimeout(300); if (await page.locator('text=Start workout').count()) await page.click('text=Start workout');
 await page.screenshot({ path: 'test/jelena-dayb.png', fullPage: true });
 ok(await page.locator('.exrow >> text=Romanian Deadlift').count() === 1, 'Day B has RDL');
-ok(await page.locator('.exrow >> text=Bulgarian Split Squat').count() === 2, 'Bulgarian right and left');
+ok(await page.locator('.exrow >> text=Bulgarian Split Squat').count() === 1 && /left/.test(await page.locator('.exrow', { hasText: 'Bulgarian Split Squat' }).innerText()) && /right/.test(await page.locator('.exrow', { hasText: 'Bulgarian Split Squat' }).innerText()), 'Bulgarian is one row, left and right');
 await page.click('.exrow >> text=Romanian Deadlift');
-await page.locator('.setrow:not(.warmrow) input').nth(1).fill('8'); await page.locator('.setrow:not(.warmrow) input').nth(1).blur();
+await page.locator('[aria-label="Set 1 weight"]').fill('8'); await page.locator('[aria-label="Set 1 weight"]').blur();
 for (let k = 0; k < 3; k++) await page.locator('.setrow:not(.warmrow) .tick').nth(k).click();
 await page.screenshot({ path: 'test/jelena-rdl.png' });
-await page.click('text=Exercises'); await page.click('text=Finish workout');
+await page.click('.backbtn'); await page.click('.finishbtn');
 await page.click('text=Save and close'); await page.waitForTimeout(800);
 ok(posted && posted.token === 'jkey' && posted.week === 1 && posted.day === 'B', 'posted to Jelena sheet: week 1 Day B');
 const rdl = posted && posted.rows.find(r => r.name === 'Romanian Deadlift (dumbbells)');

@@ -9,7 +9,7 @@ const dow = t => { const [y, m, d] = t.split('-').map(Number); return new Date(y
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
 const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
-await page.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1')); // timer as a small bar
+await page.addInitScript(() => localStorage.getItem('gym_timer_bar') ?? localStorage.setItem('gym_timer_bar', '1')); // timer as a small bar
 await ctx.route('https://script.google.com/**', async r => { await new Promise(f => setTimeout(f, 700)); r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, program: PROG }) }); });
 await page.goto(URL); await page.waitForSelector('text=Open workout');
 await page.click('.navb >> text=Profile'); await page.click('.chip >> text=Jelena');
@@ -40,7 +40,7 @@ st = await page.evaluate(() => JSON.parse(localStorage.getItem('gym_jelena_v1'))
 ok(['1_0', '1_1', '1_2', '1_3'].every(k => st.done[k]) && st.done['1_1'] === true && st.done['1_0'] === 'skip', 'week 1 closed: open days skipped, done days stay done');
 ok(st.wk.wn === 2 && st.wk.day === 0 && st.wn === 2, 'workout moved to week 2 Day A');
 await page.click('.navb >> text=Home'); await page.waitForTimeout(300);
-const lbl = await page.locator('.card .lbl').first().innerText();
+const lbl = await page.locator('.hero .when').innerText();
 ok(/Mon 14\.12\./i.test(lbl) && /week 2/i.test(lbl), 'home: next is Mon 14.12. week 2 (' + lbl + ')');
 // her real phone (photo 13.12): week 1 Day A moved to today (Sunday), B/C/D done, app shows week 1 Day A today
 st = await page.evaluate(() => JSON.parse(localStorage.getItem('gym_jelena_v1')));
@@ -53,7 +53,7 @@ const nm = add(today, (8 - new Date().getDay()) % 7);
 ok(st.sched['2_0'] === nm && st.sched['2_1'] === add(nm, 1) && st.sched['2_2'] === add(nm, 3) && st.sched['2_3'] === add(nm, 5), 'photo case: week 2 A Mon ' + nm + ', D Tue, B Thu, C Sat');
 ok(st.sched['3_0'] === add(nm, 7), 'photo case: week 3 a week later');
 await page.click('.navb >> text=Home'); await page.waitForTimeout(300);
-const lbl2 = await page.locator('.card .lbl').first().innerText();
+const lbl2 = await page.locator('.hero .when').innerText();
 ok(!/today/i.test(lbl2) && /week 2/i.test(lbl2), 'photo case home: ' + lbl2);
 // her phone after 8efd478 (photo 18:02): week 1 closed, flags set, but week 2 Day A on Mon 21.12. -> back to Mon 14.12.
 st = await page.evaluate(() => JSON.parse(localStorage.getItem('gym_jelena_v1')));

@@ -8,6 +8,7 @@ ok((await bg('Beep'))[0] && !(await bg('Off'))[0], 'Beep is on and yellow, Off i
 await page.locator('.chip', { hasText: /^Off$/ }).first().click(); await page.waitForTimeout(100); ok(!(await bg('Beep'))[0] && (await bg('Off'))[0], 'tap Off: yellow moves');
 await page.locator('.chip', { hasText: /^Beep$/ }).click(); await page.locator('.card', { hasText: 'Rest timer sound' }).last().screenshot({ path: '/tmp/c1.png' });
 await page.screenshot({ path: '/tmp/c0.png' });
-await page.click('.navb >> text=Home'); await page.click('text=Open workout'); await page.locator('.exrow').nth(3).click(); await page.waitForTimeout(500);
-await page.locator('.card', { hasText: 'Rest between sets' }).last().screenshot({ path: '/tmp/c2.png' });
+await page.click('.navb >> text=Home'); await page.click('text=Open workout'); await page.locator('.exrow').nth(3).click(); await page.click('.restchip'); await page.waitForTimeout(500);
+ok(await page.locator('.restcard .chip-on').count() === 1, 'one rest time is picked');
+await page.locator('.restcard').screenshot({ path: '/tmp/c2.png' });
 await br.close(); process.exit(fails ? 1 : 0);

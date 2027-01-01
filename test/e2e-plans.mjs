@@ -5,7 +5,7 @@ const URL = 'http://localhost:4173/gym/', OUT = process.env.SHOTS || '/tmp', m =
 let fails = 0, oldScript = true; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) fails++; };
 const browser = await chromium.launch(), ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const page = await ctx.newPage(), errs = []; page.on('pageerror', e => errs.push(e.message));
-await page.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1')); // timer as a small bar
+await page.addInitScript(() => localStorage.getItem('gym_timer_bar') ?? localStorage.setItem('gym_timer_bar', '1')); // timer as a small bar
 await ctx.route('https://script.google.com/**', async r => {
   const q = Object.fromEntries(new globalThis.URL(r.request().url()).searchParams);
   let out = r.request().method() === 'GET' ? m.get(oldScript ? { ...q, tab: 'Program' } : q) : m.post(r.request().postData());
@@ -22,7 +22,7 @@ await page.click('button.btn-p >> text=Load program'); await page.waitForSelecto
 await tab('Plans'); await page.click('text=Look for new plans'); await page.waitForSelector('text=Update it first'); ok(true, 'old script: clear message');
 oldScript = false;
 await tab('Home'); await page.click('text=Open workout'); await page.click('text=Start workout'); await page.click('.exrow >> text=Leg Press');
-await page.locator('.setrow:not(.warmrow) input').nth(1).fill('40'); await page.locator('.setrow:not(.warmrow) input').nth(1).blur(); await page.locator('.setrow:not(.warmrow) .tick').nth(0).click(); await page.waitForTimeout(300);
+await page.locator('[aria-label="Set 1 weight"]').fill('40'); await page.locator('[aria-label="Set 1 weight"]').blur(); await page.locator('.setrow:not(.warmrow) .tick').nth(0).click(); await page.waitForTimeout(300);
 const exBefore = JSON.stringify((await st()).wk.ex);
 await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_aaron_v1')); s.view = 'plans'; localStorage.setItem('gym_aaron_v1', JSON.stringify(s)); }); await page.reload();
 await page.click('text=Look for new plans'); await page.waitForSelector('.plangal >> text=Bands'); await page.waitForTimeout(400); await page.screenshot({ path: OUT + '/plans-new.png' });
@@ -38,7 +38,7 @@ ok((await page.locator('.bandbtn').allInnerTexts()).every(t => /Green/.test(t)),
 ok(await page.locator('text=+5 kg set').count() === 0 && await page.locator('.warmrow').count() === 0, 'no +5 kg and no 50% warm-up on bands');
 for (let k = 0; k < 2; k++) await page.locator('.setrow .tick').nth(k).click(); await page.waitForTimeout(3200); await page.screenshot({ path: OUT + '/band-set.png' });
 const box = await page.locator('.bandbtn').first().boundingBox(); ok(box.height >= 44 && box.width >= 60, 'band button big enough to tap ' + Math.round(box.width) + 'x' + Math.round(box.height));
-await page.click('text=Exercises >> nth=0'); await page.click('text=Finish workout'); await page.click('text=Save and close'); await page.waitForTimeout(800);
+await page.click('.backbtn'); await page.click('.finishbtn'); await page.click('text=Save and close'); await page.waitForTimeout(800);
 ok(m.posts[0]?.tab === 'Bands' && m.sheets.Bands.data.find(r => r[0] === 'Band Chest Press')[7] === 'Green', 'workout written to tab Bands as Green');
 ok(m.sheets.Program.data.every(r => r[0] === 'Exercise' || !r[7]), 'tab Program untouched');
 await tab('Plans'); await page.click('.plangal >> text=Block 1'); await page.click('text=Resume this plan'); await page.click('text=Pause and resume'); await page.waitForTimeout(400);

@@ -6,7 +6,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
-await page.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1')); // timer as a small bar
+await page.addInitScript(() => localStorage.getItem('gym_timer_bar') ?? localStorage.setItem('gym_timer_bar', '1')); // timer as a small bar
 await ctx.route('https://script.google.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(r.request().method() === 'GET' ? { ok: true, program: PROG } : { ok: true, written: 1 }) }));
 await page.goto(URL); await page.waitForSelector('text=Open workout');
 await page.click('.navb >> text=Profile'); await page.click('.chip >> text=Jelena');
@@ -22,14 +22,14 @@ const seeded = await page.evaluate(() => {
   s.wk = { ...s.wk, startedAt: Date.now() - 56 * 6e4, ex: [x(R), x(L)] }; s.view = 'exercise'; s.cur = 0; s.ss = {};
   localStorage.setItem(key, JSON.stringify(s)); return key;
 });
-await page.reload(); await page.waitForSelector('text=Previous'); await page.waitForTimeout(700);
-const prev = page.locator('.card', { has: page.locator('.lbl', { hasText: /^Previous$/ }) }).last(), t = await prev.innerText();
+await page.reload(); await page.waitForSelector('.facts'); await page.waitForTimeout(700);
+const prev = page.locator('.facts'), t = await prev.innerText();
 ok(/6\.8 kg/i.test(t) && t.includes('12 × 6.8, 12 × 6.8, 12 × 6.8, 12 × 4.5'), 'right: ' + JSON.stringify(t));
 ok((await page.locator('.felthint').innerText()).includes('at 6.8 kg it felt ok'), 'felt hint at 6.8 kg');
-ok(await page.locator('.setrow:not(.warmrow) input').nth(1).inputValue() === '6.8', 'first set offers 6.8 kg');
+ok(await page.locator('[aria-label="Set 1 weight"]').inputValue() === '6.8', 'first set offers 6.8 kg');
 await page.screenshot({ path: '/tmp/lastset.png' });
 await page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k)); s.cur = 1; localStorage.setItem(k, JSON.stringify(s)); }, seeded);
-await page.reload(); await page.waitForSelector('text=Previous');
+await page.reload(); await page.waitForSelector('.facts');
 ok((await prev.innerText()).includes('15 × 6.8, 15 × 6.8, 15 × 6.8, 12 × 4.5'), 'left shows 15 × 6.8');
 ok(!errs.length, 'no page errors ' + errs.join());
 await browser.close(); process.exitCode = fails ? 1 : 0;

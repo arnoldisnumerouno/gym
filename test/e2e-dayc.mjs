@@ -6,7 +6,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
-await page.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1')); // timer as a small bar
+await page.addInitScript(() => localStorage.getItem('gym_timer_bar') ?? localStorage.setItem('gym_timer_bar', '1')); // timer as a small bar
 let posted = null;
 await ctx.route('https://script.google.com/**', async r => {
   const hd = { 'access-control-allow-origin': '*' };
@@ -28,10 +28,10 @@ await page.screenshot({ path: 'test/dayc-workout.png', fullPage: true });
 const wtxt = await page.locator('body').innerText();
 ok(['Seated Dumbbell Curl', 'Hammer Curl', 'Reverse Wrist Curl', "Farmer's Hold", 'Stretching'].every(t => wtxt.includes(t)), 'Day C exercises listed');
 await page.click('text=Start workout');
-await page.click('.exrow >> text=Hammer Curl'); await page.locator('.setrow:not(.warmrow) input').nth(1).fill('10'); await page.locator('.setrow:not(.warmrow) input').nth(1).blur();
+await page.click('.exrow >> text=Hammer Curl'); await page.locator('[aria-label="Set 1 weight"]').fill('10'); await page.locator('[aria-label="Set 1 weight"]').blur();
 for (let k = 0; k < 2; k++) await page.locator('.setrow:not(.warmrow) .tick').nth(k).click();
 await page.screenshot({ path: 'test/dayc-hammer.png' });
-await page.click('text=Exercises'); await page.click('text=Finish workout'); await page.click('text=Save and close'); await page.waitForTimeout(800);
+await page.click('.backbtn'); await page.click('.finishbtn'); await page.click('text=Save and close'); await page.waitForTimeout(800);
 ok(posted && posted.week === 1 && posted.day === 'C', 'posted to Week 1 Day C');
 const h = posted && posted.rows.find(r => r.name === 'Hammer Curl');
 ok(h && h.weight === 10 && h.done, 'hammer curl 10 kg done ' + JSON.stringify(h));

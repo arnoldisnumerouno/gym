@@ -8,7 +8,7 @@ const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, is
 const posts = [];
 await ctx.route('https://script.google.com/**', r => { const b = r.request().postData(); if (b) posts.push(JSON.parse(b)); r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, written: 9 }) }); });
 const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
-await page.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1')); // timer as a small bar
+await page.addInitScript(() => localStorage.getItem('gym_timer_bar') ?? localStorage.setItem('gym_timer_bar', '1')); // timer as a small bar
 await page.goto(URL); await page.waitForSelector('text=Open workout');
 await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_v1')); s.settings = { ...(s.settings || {}), url: 'https://script.google.com/macros/s/X/exec', token: 't' }; localStorage.setItem('gym_v1', JSON.stringify(s)); });
 await page.reload(); await page.click('.navb >> text=Plans');
@@ -22,23 +22,22 @@ ok(st.planTab === 'Ciklus 2' && st.ss.d1[0].length === 3, 'default tri-set saved
 await page.click('.navb >> text=Home'); await page.click('text=Open workout'); await page.click('text=Start workout');
 await page.click('.exrow >> text=Barbell upright row');
 ok(await page.locator('.sscard .ssrow').count() === 2, 'upright row + hammer curl is a default superset');
-await page.click('.sscard >> text=Change'); await page.click('.sheet button >> text=Barbell bench press -30%'); await page.click('.sheet >> text=Done');
+await page.click('.chipb >> text=Superset'); await page.click('.pickrow >> text=Barbell bench press -30%'); await page.click('text=Save superset');
 ok(await page.locator('.sscard .ssrow').count() === 3, 'picker made a tri-set');
-ok(/1Barbell upright row.*2Dumbbell hammer curl.*3Barbell bench press -30%/s.test((await page.locator('.sscard').innerText()).replace(/\n/g, '')), 'tri-set numbered 1, 2, 3');
-ok(await page.locator('.topbar').innerText().then(t => !/done/.test(t)), 'top bar has no progress text');
-ok(/Exercise \d+ of 12, \d+ done/i.test(await page.locator('.nextinfo').getAttribute('aria-label')), 'progress in the bottom bar: ' + await page.locator('.nextinfo').getAttribute('aria-label'));
+ok(/ABarbell upright row.*BDumbbell hammer curl.*CBarbell bench press -30%/s.test((await page.locator('.sscard').innerText()).replace(/\n/g, '')), 'tri-set lettered A, B, C');
+ok(/^\d+ of \d+$/.test(await page.locator('.abtitle').innerText()) && await page.locator('.seg i').count() > 8, 'progress on top: ' + await page.locator('.abtitle').innerText());
 // Next follows the shown order: from the last of the group to the next listed exercise
-await page.click('text=Exercises');
+await page.click('.backbtn');
 const names = await page.locator('.exrow .clamp2').allInnerTexts();
 { const u = names.findIndex(n => /upright/i.test(n)); ok(u > 0 && /hammer/i.test(names[u + 1]) && /-30%/.test(names[u + 2]), 'list shows the group together: ' + names.join(' | ')); }
 await page.click('.exrow >> text=Barbell bench press -30%');
-ok(/^Next:\s+Barbell upright row/.test(await page.locator('.nextbtn').innerText()), 'last of the group: Next goes back to the first of the group (' + (await page.locator('.nextbtn').innerText()).replace(/\n/g, ' ') + ')');
+ok(await page.locator('.nextbar').count() === 0, 'no Next while the exercise is not finished');
 await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_v1')); s.wk.ex.filter(x => /Upright|Cekic|-30%/.test(x.name)).forEach(x => x.rows.forEach(r => { r.done = true; r.w = r.w || '30'; })); localStorage.setItem('gym_v1', JSON.stringify(s)); });
 await page.reload(); await page.waitForSelector('.nextbtn');
-ok(/incline dumbbell curl/i.test(await page.locator('.nextbtn').innerText()), 'group finished: Next is the next listed exercise (' + (await page.locator('.nextbtn').innerText()).replace(/\n/g, ' ') + ')');
+ok(/incline dumbbell curl/i.test(await page.locator('.nextname').innerText()), 'group finished: Next is the next listed exercise (' + (await page.locator('.nextname').innerText()).replace(/\n/g, ' ') + ')');
 // tick everything and finish
 await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('gym_v1')); s.wk.ex.forEach(x => x.rows.forEach(r => { r.done = true; if (x.kind === 'kg' && r.w === '') r.w = '40'; })); s.wk.ex.forEach(x => { if (x.warm) x.warm.skipped = true; }); s.view = 'workout'; localStorage.setItem('gym_v1', JSON.stringify(s)); });
-await page.reload(); await page.click('text=Finish workout'); await page.waitForTimeout(300);
+await page.reload(); await page.click('.finishbtn'); await page.waitForTimeout(300);
 const fin = page.locator('button.btn-p >> text=/Save|Finish/').first(); await fin.click(); await page.waitForTimeout(1500);
 const p = posts.find(x => x.cell);
 ok(p && p.tab === 'Ciklus 2' && p.cell === 'G7', 'sent to tab Ciklus 2 from G7: ' + JSON.stringify(p && { tab: p.tab, cell: p.cell }));

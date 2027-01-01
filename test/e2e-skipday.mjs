@@ -6,7 +6,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
-await page.addInitScript(() => localStorage.getItem('gym_timer_min') ?? localStorage.setItem('gym_timer_min', '1')); // timer as a small bar
+await page.addInitScript(() => localStorage.getItem('gym_timer_bar') ?? localStorage.setItem('gym_timer_bar', '1')); // timer as a small bar
 const posts = [];
 await ctx.route('https://script.google.com/**', async r => {
   const hd = { 'access-control-allow-origin': '*' };
@@ -17,18 +17,18 @@ await page.goto(URL); await page.waitForSelector('text=Open workout');
 await page.click('.navb >> text=Profile'); await page.click('.chip >> text=Jelena');
 await page.fill('input >> nth=0', 'https://script.google.com/macros/s/JELENA/exec'); await page.fill('input >> nth=1', 'jkey');
 await page.click('button.btn-p >> text=Load program'); await page.waitForSelector('text=Reload program from Sheet');
-const head = async () => (await page.locator('.card .disp').first().innerText()).toUpperCase();
+const head = async () => (await page.locator('.hero .disp').first().innerText()).toUpperCase();
 // do Day D: 2 sets of the first exercise
 await page.click('.navb >> text=Plans'); await page.click('.planon'); await page.click('text=Active program'); await page.click('text=Open Day D >> nth=0');
 await page.waitForTimeout(300); if (await page.locator('text=Start workout').count()) await page.click('text=Start workout');
 await page.click('.exrow >> text=Glute Bridge');
 for (let k = 0; k < 2; k++) await page.locator('.setrow:not(.warmrow) .tick').nth(k).click();
-await page.click('text=Exercises'); await page.click('text=Finish workout'); await page.click('text=Save and close'); await page.waitForTimeout(800);
+await page.click('.backbtn'); await page.click('.finishbtn'); await page.click('text=Save and close'); await page.waitForTimeout(800);
 ok(posts.length === 1 && posts[0].day === 'D', 'Day D saved and sent');
 await page.click('.navb >> text=Home'); await page.waitForSelector('text=Hi, Jelena');
 ok(/DAY A/.test(await head()), 'home: Day A still open after Day D');
 // skip Day A
-await page.click('.card >> button:text-is("Skip")'); await page.waitForSelector('text=Skip Day A');
+await page.click('.hero >> button:text-is("Skip")'); await page.waitForSelector('text=Skip Day A');
 await page.screenshot({ path: 'test/skipday-sheet.png' });
 await page.click("text=Couldn't get to the gym"); await page.waitForTimeout(300);
 ok(/DAY B/.test(await head()), 'home: Day B is next after skipping A (' + await head() + ')');

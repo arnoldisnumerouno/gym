@@ -11,7 +11,7 @@ const txt = () => page.locator('.scroll').innerText();
 await state(4); let t = await txt();
 ok(!/missed/i.test(t) && !/Open workout/.test(t), 'all done: nothing missed, no Open workout');
 ok(/plan finished/i.test(t) && /4 of 8 days done · 4 skipped/.test(t), 'all done: Plan finished, 4 of 4');
-await page.click('text=Show days'); await page.waitForTimeout(300); ok(await page.locator('text=Done ✓').count() === 4, 'calendar still shows 4 done'); await page.screenshot({ path: '/tmp/over.png' });
+ok(await page.locator('.cald.did').count() === 4, 'calendar still shows 4 done'); await page.screenshot({ path: '/tmp/over.png' });
 await page.click('text=Choose next plan'); ok(await page.locator('.plangal').count() === 2, 'button opens Plans');
 await state(3); t = await txt(); ok(/DAN 4/i.test(t) && /Open workout/.test(t) && !/plan finished/i.test(t), '3 of 4 done: Dan 4 is next');
 await state(0); t = await txt(); ok(/missed/i.test(t) && /DAN 1/i.test(t), 'really missed day still shows as missed');
